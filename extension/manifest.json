@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Nutkin",
+  "version": "0.1.0",
+  "description": "Partage. Nutkin range. Enregistre la page courante dans tes playlists.",
+  "action": { "default_popup": "popup.html", "default_title": "Ranger dans Nutkin" },
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["https://*.supabase.co/*"],
+  "background": { "service_worker": "background.js" }
+}

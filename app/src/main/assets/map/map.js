@@ -1,0 +1,920 @@
+/*
+ * Carte Nutkin : MapLibre GL JS 5 dans une WebView. Globe 3D vu de l'espace quand on dézoome, carte détaillée de près.
+ * Rendu à la demande : aucune boucle d'images permanente (rotation d'accueil limitée à quelques secondes), rendu
+ * suspendu quand l'onglet est caché, densité de pixels plafonnée, couches inutiles au loin coupées.
+ * Qualité : « full » (atmosphère, densité 1,5), « lite » (densité 1, atmosphère réduite, pas de relief, peu d'étiquettes),
+ * « auto » (full, puis lite si les premières images sont trop lentes). Dans tous les cas la carte est le globe 3D :
+ * jamais de carte plate, sauf la transition automatique de MapLibre quand on zoome tout près.
+ *
+ * Globe instantané : le style de départ est construit ici, sans réseau : fond océan + tuiles raster embarquées
+ * (basemap/{z}/{x}/{y}.webp, zoom 0-3, relief ombré Natural Earth), frontières et étiquettes locales (GeoJSON),
+ * glyphes locaux (fonts/). Après la première image (`idle`), si on est en ligne, le style détaillé (CARTO / OpenFreeMap)
+ * est ajouté couche par couche (addSource / addLayer, jamais setStyle) sous les épingles, puis le relief et le
+ * satellite. Les épingles vivent sur le style de départ et ne sont jamais recréées.
+ *
+ * Kotlin → JS : NutkinMap.init / setLook / setPins / setSelected / flyTo / fitBounds / lookAt / resetNorth / setTilt /
+ *               setUserLocation / setPadding / pause / resume / setQuality / state (arguments JSON uniquement).
+ * JS → Kotlin : NutkinBridge.onEvent(json) : loaded, ready, select, deselect, camera, bearing, styleError, tilesError,
+ *               userInteracted, lite, contextLost, fatal.
+ */
+(function () {
+  'use strict';
+
+  var map = null;
+  var opts = {
+    styles: { dark: '', light: '' }, satellite: '', dem: '', dark: true, mode: 'plan',
+    center: [10, 30], zoom: 1.75, pitch: 20, bearing: 0, spin: true, quality: 'auto', relief: false, warm: false
+  };
+  var quality = 'full';          // qualité effective
+  var pins = [];
+  var pinsKey = '';
+  var selected = null;
+  var me = null;
+  var BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');   // dossier de la page (https://appassets…/assets/map/)
+  var LOCAL_FONT = ['NotoSans-Regular'], LOCAL_BOLD = ['NotoSans-Bold'];  // glyphes embarqués (fonts/)
+  var LOCAL_GLYPHS = BASE + 'fonts/{fontstack}/{range}.pbf';
+  var font = LOCAL_FONT;
+  var boldFont = LOCAL_BOLD;
+  var detail = { url: '', ids: [], sources: [], ready: false, loading: false, swapped: false, gen: 0, timer: null, tries: 0, glyphs: LOCAL_GLYPHS };
+  var themeDirty = false;
+  var rasterGone = false;       // le fond embarqué s'efface de près (détail prêt)
+  var styleLoaded = false;
+  var paused = false;
+  var touched = false;
+  var spinUntil = 0;
+  var spinning = false;
+  var errors = 0;
+  var lost = 0;
+  var pendingCamera = null;      // ordre de caméra reçu avant la carte
+  var originals = {};            // valeurs d'origine des propriétés modifiées (retour Plan ↔ Satellite sans recharger)
+  var MAX_IMAGES = 60;
+  var shown = true;              // la carte est à l'écran (faux pendant le préchauffage de la WebView, hors écran)
+  var idleSent = false;          // première image complète dessinée : c'est seulement alors qu'on ajoute les détails (relief)
+  var spun = false;
+  var probing = false;
+  var probed = false;
+
+  function send(ev) {
+    try {
+      var s = JSON.stringify(ev);
+      if (window.NutkinBridge && window.NutkinBridge.onEvent) window.NutkinBridge.onEvent(s);
+    } catch (e) { /* pont absent (navigateur de test) */ }
+  }
+
+  function num(x, d) { x = Number(x); return isFinite(x) ? x : d; }
+  function dpr() { return Math.max(1, Math.min(window.devicePixelRatio || 1, quality === 'lite' ? 1 : 1.5)); }
+
+  var C = {
+    dark: {
+      ink: '#FFFFFF', muted: '#C3CBDA', halo: '#0B1428', cluster: '#FFFFFF', clusterText: '#0B0B0C',
+      ring: 'rgba(255,255,255,0.25)', blue: '#5B8CFF', flag: '#3D7BFF',
+      land: '#2C3D5B', water: '#15284C', water2: '#1A2F57', border: 'rgba(205,218,240,0.42)', label: '#E3E8F2', labelHalo: 'rgba(8,16,36,0.85)',
+      continent: 'rgba(214,224,242,0.55)', shadow: '#081226', highlight: '#5D7398', accent: '#24406F', bg: '#10234a', nkBorder: 'rgba(205,218,240,0.38)'
+    },
+    light: {
+      ink: '#0B0B0D', muted: '#5E6472', halo: '#FFFFFF', cluster: '#0B0B0D', clusterText: '#FFFFFF',
+      ring: 'rgba(11,11,13,0.18)', blue: '#2F6BFF', flag: '#2F6BFF',
+      land: null, water: '#C6D7EE', continent: 'rgba(60,72,96,0.45)', shadow: '#8C9AB3', highlight: '#FFFFFF', accent: '#9DB6DA',
+      label: '#1B2740', labelHalo: 'rgba(255,255,255,0.85)', bg: '#B9CCE8', nkBorder: 'rgba(40,56,92,0.35)'
+    }
+  };
+  function darkLook() { return opts.dark || opts.mode === 'satellite'; }
+  function pal() { return darkLook() ? C.dark : C.light; }
+
+  // ---------- WebGL disponible ? ----------
+
+  function webglOk() {
+    try {
+      var c = document.createElement('canvas');
+      return !!(c.getContext('webgl2') || c.getContext('webgl'));
+    } catch (e) { return false; }
+  }
+
+  // ---------- épingles : autocollant emoji + fanion, une image par emoji, en cache ----------
+
+  function iconId(emoji) {
+    var out = [];
+    for (var i = 0; i < emoji.length; i++) out.push(emoji.charCodeAt(i).toString(16));
+    return 'nk-e-' + out.join('-');
+  }
+
+  var canvases = null;
+  function drawPin(emoji) {
+    // image finale <= 64 px (lite : 42 px) : peu de mémoire GPU même avec 60 émojis
+    var ratio = quality === 'lite' ? 1 : 1.5;
+    var size = Math.round(30 * ratio), pad = Math.round(6 * ratio), full = size + pad * 2;
+    if (!canvases || canvases.full !== full) {
+      canvases = { full: full, out: document.createElement('canvas'), em: document.createElement('canvas'), sil: document.createElement('canvas') };
+      canvases.out.width = full; canvases.out.height = full;
+      canvases.em.width = size; canvases.em.height = size;
+      canvases.sil.width = size; canvases.sil.height = size;
+    }
+    var g = canvases.out.getContext('2d'), e = canvases.em.getContext('2d'), s = canvases.sil.getContext('2d');
+    g.clearRect(0, 0, full, full); e.clearRect(0, 0, size, size); s.clearRect(0, 0, size, size);
+    var cx = full / 2, cy = full / 2;
+    e.textAlign = 'center'; e.textBaseline = 'middle';
+    e.font = Math.round(size * 0.72) + 'px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif';
+    e.fillText(emoji, size / 2, size / 2 + size * 0.04);
+    s.globalCompositeOperation = 'source-over';
+    s.drawImage(canvases.em, 0, 0);
+    s.globalCompositeOperation = 'source-in';
+    s.fillStyle = '#FFFFFF'; s.fillRect(0, 0, size, size);
+    g.save();
+    g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 5 * ratio; g.shadowOffsetY = 2 * ratio;
+    g.drawImage(canvases.sil, cx - size / 2, cy - size / 2);
+    g.restore();
+    var o = 2 * ratio;
+    for (var k = 0; k < 12; k++) {
+      var a = Math.PI * 2 * k / 12;
+      g.drawImage(canvases.sil, cx - size / 2 + Math.cos(a) * o, cy - size / 2 + Math.sin(a) * o);
+    }
+    g.drawImage(canvases.em, cx - size / 2, cy - size / 2);
+    var fx = cx + size * 0.30, fy = cy - size * 0.50, fw = 9 * ratio, fh = 12 * ratio;
+    g.fillStyle = '#FFFFFF';
+    flag(g, fx - 1.5 * ratio, fy - 1.5 * ratio, fw + 3 * ratio, fh + 3 * ratio, 2 * ratio);
+    g.fillStyle = C.dark.flag;
+    flag(g, fx, fy, fw, fh, 1.5 * ratio);
+    return { data: g.getImageData(0, 0, full, full), ratio: ratio };
+  }
+
+  function flag(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h); g.lineTo(x + w / 2, y + h * 0.72); g.lineTo(x, y + h);
+    g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath(); g.fill();
+  }
+
+  /** Ajoute les images manquantes, retire celles qui ne servent plus (plafond [MAX_IMAGES]). */
+  function syncImages() {
+    var want = {};
+    pins.forEach(function (p) { want[iconId(p.emoji)] = p.emoji; });
+    var ids = Object.keys(want).slice(0, MAX_IMAGES);
+    ids.forEach(function (id) {
+      if (!map.hasImage(id)) { var img = drawPin(want[id]); map.addImage(id, img.data, { pixelRatio: img.ratio }); }
+    });
+    (map.listImages ? map.listImages() : []).forEach(function (id) {
+      if (id.indexOf('nk-e-') === 0 && !want[id]) { try { map.removeImage(id); } catch (e) { } }
+    });
+  }
+
+  function features() {
+    return {
+      type: 'FeatureCollection',
+      features: pins.map(function (p) {
+        return {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
+          properties: { id: p.id, name: p.title, cat: p.subtitle, icon: iconId(p.emoji), sel: p.id === selected }
+        };
+      })
+    };
+  }
+
+  // ---------- polices : locales au départ (fonts/), celles du style détaillé ensuite ----------
+
+  function pickDetailFonts(layers) {
+    var stacks = [];
+    (layers || []).forEach(function (l) {
+      var f = l.layout && l.layout['text-font'];
+      if (Array.isArray(f) && f.length && f.every(function (x) { return typeof x === 'string'; })) stacks.push(f);
+    });
+    if (!stacks.length) return { regular: LOCAL_FONT, bold: LOCAL_BOLD };
+    function find(re) { for (var i = 0; i < stacks.length; i++) if (re.test(stacks[i][0]) && !/italic/i.test(stacks[i][0])) return stacks[i]; return null; }
+    var reg = find(/regular|book/i) || find(/medium/i) || stacks[0];
+    return { regular: reg, bold: find(/semibold|bold/i) || find(/medium/i) || reg };
+  }
+
+  function pinTextField() {
+    return ['format', ['get', 'name'], { 'text-font': ['literal', boldFont] }, '\n', {}, ['get', 'cat'], { 'font-scale': 0.82, 'text-color': pal().muted }];
+  }
+
+  var LABEL_IDS = [];                       // étiquettes locales (pays, villes) : remplacées par celles du style détaillé
+  function lset(id, prop, v) { if (map.getLayer(id)) { try { map.setLayoutProperty(id, prop, v); } catch (e) { } } }
+  function pset(id, prop, v) { if (map.getLayer(id)) { try { map.setPaintProperty(id, prop, v); } catch (e) { } } }
+
+  /** Police (et serveur de glyphes) des couches de l'app : les épingles gardent donc leur texte après la mise à niveau. */
+  function useFonts(reg, bold, glyphs) {
+    font = reg; boldFont = bold;
+    if (glyphs && glyphs !== detail.glyphs) { try { map.setGlyphs(glyphs); } catch (e) { } detail.glyphs = glyphs; }
+    LABEL_IDS.concat(['nk-continents']).forEach(function (id) { lset(id, 'text-font', font); });
+    lset('nk-cluster-count', 'text-font', boldFont);
+    ['nk-pins', 'nk-pin-selected'].forEach(function (id) { lset(id, 'text-font', font); lset(id, 'text-field', pinTextField()); });
+  }
+
+  // ---------- modifications réversibles du style (Plan ↔ Satellite sans recharger) ----------
+
+  function setProp(id, kind, prop, value) {
+    var key = id + '|' + kind + '|' + prop;
+    try {
+      if (!(key in originals)) originals[key] = kind === 'p' ? map.getPaintProperty(id, prop) : map.getLayoutProperty(id, prop);
+      if (kind === 'p') map.setPaintProperty(id, prop, value); else map.setLayoutProperty(id, prop, value);
+    } catch (e) { /* propriété absente pour ce type */ }
+  }
+  function setZoom(id, minz, maxz) {
+    var key = id + '|z';
+    var l = map.getLayer(id);
+    if (!l) return;
+    if (!(key in originals)) originals[key] = [l.minzoom, l.maxzoom];
+    try { map.setLayerZoomRange(id, minz, maxz); } catch (e) { }
+  }
+  function restoreAll() {
+    Object.keys(originals).forEach(function (key) {
+      var parts = key.split('|');
+      if (!map.getLayer(parts[0])) return;
+      try {
+        if (parts[1] === 'z') map.setLayerZoomRange(parts[0], originals[key][0] == null ? 0 : originals[key][0], originals[key][1] == null ? 24 : originals[key][1]);
+        else if (parts[1] === 'p') map.setPaintProperty(parts[0], parts[2], originals[key]);
+        else map.setLayoutProperty(parts[0], parts[2], originals[key]);
+      } catch (e) { }
+    });
+    originals = {};
+  }
+
+  function isWater(l) { return /water|ocean|sea|lake|river/i.test(l.id) && !/label|name/i.test(l.id); }
+  function isBoundary(l) { return /boundar|admin|border/i.test(l.id); }
+  function isPlaceLabel(l) { return l.type === 'symbol' && /place|country|state|city|town|continent|capital/i.test(l.id); }
+  function isCountryLabel(l) { return l.type === 'symbol' && /country/i.test(l.id); }
+  function isMajorPlace(l) { return l.type === 'symbol' && /country|continent|capital|city/i.test(l.id) && !/town|village|hamlet|suburb|neighbou?rhood/i.test(l.id); }
+
+  function restyle() {
+    var p = pal();
+    var sat = opts.mode === 'satellite';
+    var lite = quality === 'lite';
+    (map.getStyle().layers || []).forEach(function (l) {
+      var id = l.id;
+      if (id.indexOf('nk-') === 0) return;
+      // budget : bâtiments, petites routes et lieux d'intérêt seulement de près
+      if (/building/i.test(id)) setZoom(id, lite ? 15 : 14, 24);
+      else if (l.type === 'line' && /road|street|highway|path|rail|minor|service|track|bridge|tunnel/i.test(id)) setZoom(id, Math.max(l.minzoom || 0, /motorway|trunk|major|primary/i.test(id) ? (lite ? 7 : 5) : (lite ? 13 : 11)), 24);
+      else if (l.type === 'symbol' && /poi|housenum|road|street|transit|airport|water_?name|park/i.test(id)) setZoom(id, Math.max(l.minzoom || 0, lite ? 15 : 13), 24);
+      else if (l.type === 'symbol' && lite && !isMajorPlace(l)) setZoom(id, Math.max(l.minzoom || 0, 6), 24);
+      else if (l.type !== 'symbol' && !(l.type === 'line' && isBoundary(l))) setZoom(id, Math.max(l.minzoom || 0, 2.8), 24);   // sous le fond embarqué avant : inutile
+      if (l.type === 'symbol') setProp(id, 'l', 'text-padding', lite ? 8 : 4);
+
+      if (sat) {
+        var keep = l.type === 'symbol' || isBoundary(l) || l.type === 'background';
+        if (!keep) setProp(id, 'l', 'visibility', 'none');
+        if (l.type === 'symbol') { setProp(id, 'p', 'text-color', p.label); setProp(id, 'p', 'text-halo-color', 'rgba(0,0,0,0.75)'); }
+        if (isBoundary(l) && l.type === 'line') setProp(id, 'p', 'line-color', 'rgba(255,255,255,0.55)');
+        if (l.type === 'background') setProp(id, 'p', 'background-color', '#0b1530');
+        return;
+      }
+      if (!opts.dark) {
+        if (l.type === 'fill' && isWater(l)) setProp(id, 'p', 'fill-color', p.water);
+        return;
+      }
+      // océans bleus, terres bleu ardoise, frontières claires : un relief « peint » sans tuiles d'altitude
+      if (l.type === 'background') setProp(id, 'p', 'background-color', p.land);
+      else if (l.type === 'fill' && isWater(l)) setProp(id, 'p', 'fill-color', p.water);
+      else if (l.type === 'line' && isWater(l)) setProp(id, 'p', 'line-color', p.water2);
+      else if (l.type === 'fill' && /landcover|landuse|park|wood|grass|glacier|ice/i.test(id)) setProp(id, 'p', 'fill-color', 'rgba(70,92,128,0.35)');
+      else if (l.type === 'fill' && /building/i.test(id)) setProp(id, 'p', 'fill-color', '#34476A');
+      else if (l.type === 'line' && isBoundary(l)) setProp(id, 'p', 'line-color', p.border);
+      else if (l.type === 'line' && /road|street|highway|motorway|bridge|tunnel|path/i.test(id)) setProp(id, 'p', 'line-color', 'rgba(140,160,198,0.22)');
+      if (isPlaceLabel(l)) {
+        setProp(id, 'p', 'text-color', p.label);
+        setProp(id, 'p', 'text-halo-color', p.labelHalo);
+        setProp(id, 'p', 'text-halo-width', 1.4);
+      }
+    });
+    (map.getStyle().layers || []).forEach(function (l) {
+      if (!isCountryLabel(l)) return;
+      setZoom(l.id, 1.4, l.maxzoom || 24);
+      setProp(l.id, 'l', 'text-transform', 'none');
+    });
+  }
+
+  function addRelief() {
+    if (!idleSent || !opts.relief || !opts.dem || quality === 'lite' || opts.mode === 'satellite' || !onlineNow() || map.getSource('nk-dem')) return;
+    var p = pal();
+    try {
+      map.addSource('nk-dem', { type: 'raster-dem', tiles: [opts.dem], encoding: 'terrarium', tileSize: 256, maxzoom: 10 });
+      // sous le fond embarqué (qui s'efface de près) : aucune tuile d'altitude n'est demandée avant le zoom 3
+      map.addLayer({
+        id: 'nk-hillshade', type: 'hillshade', source: 'nk-dem', minzoom: 3,
+        paint: { 'hillshade-exaggeration': opts.dark ? 0.45 : 0.3, 'hillshade-shadow-color': p.shadow, 'hillshade-highlight-color': p.highlight, 'hillshade-accent-color': p.accent }
+      }, 'nk-base');
+    } catch (e) { }
+  }
+  function removeRelief() {
+    if (map.getLayer('nk-hillshade')) map.removeLayer('nk-hillshade');
+    if (map.getSource('nk-dem')) map.removeSource('nk-dem');
+  }
+
+  /** Première couche de frontières du style détaillé (le satellite se place juste sous elle). */
+  function firstDetailBoundary() {
+    var ls = map.getStyle().layers || [];
+    for (var i = 0; i < ls.length; i++) if (ls[i].id.indexOf('nk-') !== 0 && ls[i].type === 'line' && isBoundary(ls[i])) return ls[i].id;
+    return map.getLayer('nk-borders') ? 'nk-borders' : 'nk-me-halo';   // avant addExtras : sous les épingles, les frontières embarquées viendront au-dessus
+  }
+  function addSatellite() {
+    if (!idleSent || opts.mode !== 'satellite' || !opts.satellite || !onlineNow() || map.getSource('nk-sat')) return;
+    try {
+      map.addSource('nk-sat', { type: 'raster', tiles: [opts.satellite], tileSize: 256, maxzoom: quality === 'lite' ? 16 : 18 });
+      map.addLayer({ id: 'nk-sat', type: 'raster', source: 'nk-sat', paint: { 'raster-fade-duration': 0 } }, firstDetailBoundary());
+    } catch (e) { }
+  }
+  function removeSatellite() {
+    if (map.getLayer('nk-sat')) map.removeLayer('nk-sat');
+    if (map.getSource('nk-sat')) map.removeSource('nk-sat');
+  }
+
+  // ---------- style de départ : globe, sans aucun réseau ----------
+
+  var CONTINENTS = [
+    ['Afrique', 18, 4], ['Europe', 15, 52], ['Asie', 90, 45], ['Amérique du Nord', -100, 45], ['Amérique du Sud', -60, -18],
+    ['Océanie', 135, -25], ['Antarctique', 0, -78]
+  ];
+  var FIRST_SOURCES = ['nk-base', 'nk-places'];
+  var COUNTRY_Z = [1.5, 2, 2.5, 3, 3.4], PLACE_Z = [2.8, 3.3];   // niveaux de basemap/labels.geojson (propriété z)
+
+  function onlineNow() { return navigator.onLine !== false; }
+
+  function rasterPaint() {
+    // les tuiles embarquées sont en demi-teintes bleues : assombries en sombre, éclaircies en clair
+    return darkLook()
+      ? { 'raster-brightness-min': 0, 'raster-brightness-max': 0.82, 'raster-saturation': 0.05, 'raster-contrast': 0.05 }
+      : { 'raster-brightness-min': 0.3, 'raster-brightness-max': 1, 'raster-saturation': 0.3, 'raster-contrast': 0.2 };
+  }
+
+  function skySpec() {
+    var light = !darkLook();
+    // « lite » garde le halo (c'est le globe), mais plus discret et sur moins de zooms
+    var blend = quality === 'lite' ? ['interpolate', ['linear'], ['zoom'], 0, 0.7, 3.5, 0.7, 5, 0] : ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0];
+    return light
+      ? { 'sky-color': '#bcd2f2', 'horizon-color': '#ffffff', 'fog-color': '#ffffff', 'atmosphere-blend': blend }
+      : { 'sky-color': '#0a1a3a', 'horizon-color': '#4f8fe6', 'fog-color': '#0d1b38', 'atmosphere-blend': blend };
+  }
+
+  function labelLayer(kind, z) {
+    var p = pal();
+    var id = 'nk-lbl-' + kind + '-' + String(z).replace('.', '_');
+    LABEL_IDS.push(id);
+    return {
+      id: id, type: 'symbol', source: 'nk-labels', minzoom: z, maxzoom: 8,
+      filter: ['all', ['==', ['get', 'k'], kind], ['==', ['get', 'z'], z]],
+      layout: {
+        'text-field': ['get', 'n'], 'text-font': font, 'text-max-width': 7, 'text-padding': 8,
+        'text-size': kind === 'c' ? ['interpolate', ['linear'], ['zoom'], 1, 10, 4, 14] : 11.5
+      },
+      paint: { 'text-color': p.label, 'text-halo-color': p.labelHalo, 'text-halo-width': 1.3 }
+    };
+  }
+
+  function baseStyle() {
+    var p = pal();
+    // départ minimal : océan + fond raster embarqué. Frontières, étiquettes et continents suivent juste après la première image
+    // (addExtras) : le chemin critique du premier affichage ne garde que le fond, les glyphes et les épingles.
+    return {
+      version: 8, name: 'nutkin-globe',
+      projection: { type: 'globe' }, sky: skySpec(), glyphs: LOCAL_GLYPHS,
+      sources: {
+        'nk-base': { type: 'raster', tiles: [BASE + 'basemap/{z}/{x}/{y}.webp'], tileSize: 256, minzoom: 0, maxzoom: 3 }
+      },
+      layers: [
+        { id: 'nk-bg', type: 'background', paint: { 'background-color': p.bg } },
+        { id: 'nk-base', type: 'raster', source: 'nk-base', paint: Object.assign({ 'raster-fade-duration': 0, 'raster-opacity-transition': { duration: 600, delay: 0 } }, rasterPaint()) }
+      ]
+    };
+  }
+
+  var extrasAdded = false;
+  /** Frontières, noms de pays et de villes, continents (GeoJSON embarqués), sous les épingles. */
+  function addExtras() {
+    if (extrasAdded || !map || !styleLoaded) return;
+    extrasAdded = true;
+    var p = pal();
+    LABEL_IDS = [];
+    try {
+      map.addSource('nk-borders', { type: 'geojson', data: BASE + 'basemap/borders.geojson' });
+      map.addSource('nk-labels', { type: 'geojson', data: BASE + 'basemap/labels.geojson' });
+      map.addSource('nk-continents', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: CONTINENTS.map(function (c) { return { type: 'Feature', geometry: { type: 'Point', coordinates: [c[1], c[2]] }, properties: { name: c[0].toUpperCase() } }; }) }
+      });
+      var before = 'nk-me-halo';
+      map.addLayer({
+        id: 'nk-borders', type: 'line', source: 'nk-borders', layout: { 'line-join': 'round' },
+        paint: { 'line-color': p.nkBorder, 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.5, 4, 1.1] }
+      }, before);
+      map.addLayer({
+        id: 'nk-continents', type: 'symbol', source: 'nk-continents', maxzoom: 3.2,
+        layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 14, 'text-letter-spacing': 0.28 },
+        paint: { 'text-color': p.continent, 'text-halo-color': 'rgba(0,0,0,0.25)', 'text-halo-width': 1 }
+      }, before);
+      COUNTRY_Z.forEach(function (z) { map.addLayer(labelLayer('c', z), before); });
+      PLACE_Z.forEach(function (z) { map.addLayer(labelLayer('p', z), before); });
+    } catch (e) { }
+    syncLocal();
+  }
+
+  /** Couleurs de l'app selon le thème (clair / sombre), sans recharger quoi que ce soit. */
+  function applyTheme() {
+    if (!map || !styleLoaded) return;
+    var p = pal();
+    pset('nk-bg', 'background-color', p.bg);
+    var rp = rasterPaint();
+    Object.keys(rp).forEach(function (k) { pset('nk-base', k, rp[k]); });
+    pset('nk-borders', 'line-color', p.nkBorder);
+    pset('nk-continents', 'text-color', p.continent);
+    LABEL_IDS.forEach(function (id) { pset(id, 'text-color', p.label); pset(id, 'text-halo-color', p.labelHalo); });
+    pset('nk-me-halo', 'circle-color', p.blue);
+    pset('nk-clusters', 'circle-color', p.cluster); pset('nk-clusters', 'circle-stroke-color', p.ring);
+    pset('nk-cluster-count', 'text-color', p.clusterText);
+    ['nk-pins', 'nk-pin-selected'].forEach(function (id) {
+      pset(id, 'text-color', p.ink); pset(id, 'text-halo-color', p.halo); lset(id, 'text-field', pinTextField());
+    });
+    applySky();
+  }
+
+  /** Étiquettes et frontières embarquées : seules au départ, puis remplacées par celles du style détaillé. */
+  function syncLocal() {
+    if (!map || !styleLoaded) return;
+    var gone = detail.ready && detail.swapped;
+    var lite = quality === 'lite';
+    lset('nk-borders', 'visibility', gone ? 'none' : 'visible');
+    LABEL_IDS.forEach(function (id) { lset(id, 'visibility', gone || (lite && id.indexOf('nk-lbl-p-') === 0) ? 'none' : 'visible'); });
+    // le fond embarqué s'efface en douceur quand on s'approche (si le détail est là) ; sinon il reste, même flou
+    if (gone !== rasterGone) {
+      rasterGone = gone;
+      pset('nk-base', 'raster-opacity', gone ? ['interpolate', ['linear'], ['zoom'], 3.4, 1, 5, 0] : 1);
+      try { map.setLayerZoomRange('nk-base', 0, gone ? 5.5 : 24); } catch (e) { }
+    }
+  }
+
+  // ---------- couches de l'app (ajoutées au style de départ, jamais retirées) ----------
+
+  function addLayers() {
+    var p = pal();
+    map.addSource('nk-me', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'nk-me-halo', type: 'circle', source: 'nk-me', paint: { 'circle-color': p.blue, 'circle-opacity': 0.2, 'circle-radius': 20 } });
+    map.addLayer({ id: 'nk-me', type: 'circle', source: 'nk-me', paint: { 'circle-color': '#4A86FF', 'circle-radius': 9, 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 4 } });
+    map.addSource('nk-places', { type: 'geojson', data: features(), cluster: true, clusterMaxZoom: 11, clusterRadius: 50, buffer: 32, tolerance: 1 });
+    map.addLayer({
+      id: 'nk-clusters', type: 'circle', source: 'nk-places', filter: ['has', 'point_count'],
+      paint: { 'circle-color': p.cluster, 'circle-radius': ['step', ['get', 'point_count'], 17, 5, 21, 15, 26, 50, 32], 'circle-stroke-color': p.ring, 'circle-stroke-width': 6 }
+    });
+    map.addLayer({
+      id: 'nk-cluster-count', type: 'symbol', source: 'nk-places', filter: ['has', 'point_count'],
+      layout: { 'text-field': ['to-string', ['get', 'point_count']], 'text-font': boldFont, 'text-size': 15, 'text-allow-overlap': true, 'text-ignore-placement': true },
+      paint: { 'text-color': p.clusterText }
+    });
+    function pinLayer(id, sel) {
+      return {
+        id: id, type: 'symbol', source: 'nk-places',
+        filter: ['all', ['!', ['has', 'point_count']], ['==', ['get', 'sel'], sel]],
+        layout: {
+          'icon-image': ['get', 'icon'], 'icon-size': sel ? 1.5 : 1.15, 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+          'text-field': pinTextField(),
+          'text-font': font, 'text-size': sel ? 16 : 14, 'text-anchor': 'left', 'text-justify': 'left',
+          'text-offset': [sel ? 1.9 : 1.55, 0.1], 'text-optional': true, 'text-max-width': 11, 'text-allow-overlap': sel, 'text-padding': 4
+        },
+        paint: { 'text-color': p.ink, 'text-halo-color': p.halo, 'text-halo-width': 1.8 }
+      };
+    }
+    map.addLayer(pinLayer('nk-pins', false));
+    map.addLayer(pinLayer('nk-pin-selected', true));
+    if (me) showMe();
+  }
+
+  function refresh() {
+    if (!styleLoaded || !map) return;
+    syncImages();
+    var src = map.getSource('nk-places');
+    if (src) src.setData(features());
+  }
+
+  function applySky() {
+    try { if (!map.getProjection || (map.getProjection() || {}).type !== 'globe') map.setProjection({ type: 'globe' }); } catch (e) { }
+    try { map.setSky(skySpec()); } catch (e) { }
+  }
+
+  // ---------- détails : le style CARTO / OpenFreeMap, ajouté couche par couche après la première image ----------
+
+  function fetchJson(url) {
+    return fetch(url, { credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+  }
+
+  /** Charge d'avance les glyphes latins du style détaillé : les épingles gardent leur texte quand on change de serveur de glyphes. */
+  function preloadGlyphs(glyphs, fonts) {
+    if (!glyphs) return Promise.resolve();
+    var names = [fonts.regular.join(',')];
+    if (fonts.bold.join(',') !== names[0]) names.push(fonts.bold.join(','));
+    return Promise.all(names.map(function (n) {
+      return fetch(glyphs.replace('{fontstack}', encodeURIComponent(n)).replace('{range}', '0-255'), { credentials: 'omit' }).then(function (r) { return r.arrayBuffer(); }).catch(function () { return null; });
+    }));
+  }
+
+  /** Planifie le chargement du détail : seulement après la première image, en ligne, carte à l'écran. */
+  function scheduleDetail(delay) {
+    clearTimeout(detail.timer);
+    if (!map || !idleSent || detail.ready || detail.loading || !onlineNow()) return;
+    detail.timer = setTimeout(loadDetail, delay == null ? 700 : delay);
+  }
+
+  function loadDetail() {
+    if (!map || !idleSent || detail.ready || detail.loading || !onlineNow()) return;
+    if (paused || !shown) return;                        // reprise : resume() replanifie
+    var url = styleUrl(), gen = ++detail.gen;
+    detail.loading = true;
+    fetchJson(url).then(function (st) {
+      if (gen !== detail.gen) return;
+      var fonts = pickDetailFonts(st.layers);
+      return preloadGlyphs(st.glyphs, fonts).then(function () { if (gen === detail.gen) installDetail(st, url, fonts, gen); });
+    }).catch(function () {
+      if (gen !== detail.gen) return;
+      detail.loading = false;
+      if (++detail.tries <= 3) scheduleDetail(6000 * detail.tries);
+    });
+  }
+
+  function installDetail(st, url, fonts, gen) {
+    addExtras();                       // ancres des couches (nk-borders, nk-continents) : au cas où la première image n'a pas eu lieu
+    detail.url = url;
+    var srcs = st.sources || {}, keep = {};
+    Object.keys(srcs).forEach(function (k) {
+      if (srcs[k] && srcs[k].type === 'vector') {
+        try { map.addSource('d-' + k, srcs[k]); detail.sources.push('d-' + k); keep[k] = true; } catch (e) { }
+      }
+    });
+    if (st.sprite) { try { map.setSprite(st.sprite); } catch (e) { } }
+    var layers = (st.layers || []).filter(function (l) { return l.type !== 'background' && l.type !== 'raster' && l.source && keep[l.source]; });
+    var flat = layers.filter(function (l) { return l.type !== 'symbol'; });
+    var syms = layers.filter(function (l) { return l.type === 'symbol'; });
+    var i = 0;
+    function addOne(l, before) {
+      var spec = JSON.parse(JSON.stringify(l));
+      spec.source = 'd-' + l.source;
+      try { map.addLayer(spec, before); detail.ids.push(l.id); } catch (e) { }
+    }
+    // fonds, routes… sous le fond embarqué (il s'efface en fondu) ; frontières au-dessus du satellite ; étiquettes sous les épingles
+    function chunk() {
+      if (gen !== detail.gen) return;
+      for (var n = 0; i < flat.length && n < 24; n++, i++) {
+        var l = flat[i];
+        addOne(l, l.type === 'line' && isBoundary(l) ? 'nk-borders' : (map.getLayer('nk-hillshade') ? 'nk-hillshade' : 'nk-base'));
+      }
+      if (i < flat.length) { setTimeout(chunk, 16); return; }
+      finish();
+    }
+    function finish() {
+      if (gen !== detail.gen) return;
+      useFonts(fonts.regular, fonts.bold, st.glyphs);
+      syms.forEach(function (l) { addOne(l, 'nk-continents'); });
+      detail.ready = true; detail.loading = false; detail.tries = 0; detail.swapped = false;
+      restyle();
+      addRelief();
+      send({ type: 'detail' });
+      // quand les tuiles du détail sont là (ou au bout de 4 s), on retire les étiquettes embarquées et le fond s'efface
+      var done = false;
+      function swapCheck() {
+        if (done || gen !== detail.gen) { map.off('render', swapCheck); return; }
+        if (map.isStyleLoaded() && map.areTilesLoaded()) swap();
+      }
+      function swap() {
+        if (done) return;
+        done = true; map.off('render', swapCheck);
+        if (gen !== detail.gen) return;
+        detail.swapped = true;
+        syncLocal();
+      }
+      map.on('render', swapCheck);
+      setTimeout(swap, 4000);
+      map.triggerRepaint();
+    }
+    chunk();
+  }
+
+  /** Retire le style détaillé (changement clair ↔ sombre) : le globe embarqué reprend, les épingles ne bougent pas. */
+  function teardownDetail() {
+    detail.gen++;
+    clearTimeout(detail.timer);
+    detail.loading = false;
+    detail.ids.slice().reverse().forEach(function (id) { if (map.getLayer(id)) map.removeLayer(id); });
+    detail.sources.forEach(function (id) { if (map.getSource(id)) map.removeSource(id); });
+    detail.ids = []; detail.sources = [];
+    detail.ready = false; detail.swapped = false; originals = {};
+    useFonts(LOCAL_FONT, LOCAL_BOLD, LOCAL_GLYPHS);
+    syncLocal();
+  }
+
+  // ---------- rotation d'accueil : 8 s au plus, jamais cachée, stoppée au premier toucher ----------
+
+  function startSpin(ms) {
+    if (!opts.spin || touched || paused || spinning) return;
+    spinUntil = performance.now() + ms;
+    spinning = true;
+    step();
+  }
+  function step() {
+    if (!spinning || !map) return;
+    if (paused || touched || performance.now() > spinUntil || map.getZoom() > 3.5) { spinning = false; return; }
+    var c = map.getCenter();
+    // un petit pas animé : MapLibre ne dessine que pendant le mouvement
+    map.easeTo({ center: [c.lng + 3, c.lat], duration: 1000, easing: function (t) { return t; }, essential: false });
+    map.once('moveend', function () { setTimeout(step, 0); });
+  }
+  function stopSpin(user) {
+    spinning = false;
+    if (user && !touched) { touched = true; send({ type: 'userInteracted' }); }
+  }
+
+  // ---------- sonde : si les premières images sont lentes, mode léger ----------
+
+  /**
+   * Si les images du globe sont lentes (médiane > 40 ms sur 2 s), mode léger. Ne démarre qu'une fois la carte à l'écran
+   * et dessinée ; ignore les 4 premières images (compilation des shaders) et celles d'une page suspendue (> 250 ms).
+   */
+  function probe() {
+    if (opts.quality !== 'auto' || quality === 'lite' || probing || probed || !shown || paused) return;
+    probing = true;
+    var frames = [], last = 0, end = 0, skip = 4;
+    function f(t) {
+      if (paused || !shown) { probing = false; return; }
+      if (last) { var d = t - last; if (d < 250) { if (skip > 0) skip--; else frames.push(d); } }
+      last = t;
+      if (!end) end = t + 2000;
+      if (t < end) { requestAnimationFrame(f); return; }
+      probing = false; probed = true;
+      if (frames.length < 20) return;
+      frames.sort(function (a, b) { return a - b; });
+      if (frames[frames.length >> 1] > 40) setQuality('lite', true);
+    }
+    requestAnimationFrame(f);
+  }
+
+  function setQuality(q, auto) {
+    q = q === 'lite' ? 'lite' : 'full';
+    if (q === quality) return;
+    quality = q;
+    if (!map) return;
+    try { map.setPixelRatio(dpr()); } catch (e) { }
+    if (styleLoaded) { restoreAll(); removeRelief(); restyle(); addRelief(); applySky(); syncLocal(); }
+    send({ type: 'lite', on: q === 'lite', auto: !!auto });
+  }
+
+  // ---------- création ----------
+
+  function styleUrl() { return opts.mode === 'satellite' ? opts.styles.dark : (opts.dark ? opts.styles.dark : opts.styles.light); }
+  function bodyClass() { document.body.className = (darkLook() ? 'dark' : 'light') + (quality === 'lite' ? ' lite' : ''); }
+
+  var spinFallback = null;
+  function markReady() { document.getElementById('map').className = 'ready'; }
+
+  function create() {
+    if (!webglOk()) { send({ type: 'fatal', reason: 'webgl' }); return; }
+    bodyClass();
+    map = new maplibregl.Map({
+      container: 'map', style: baseStyle(), center: opts.center, zoom: opts.zoom, pitch: opts.pitch, bearing: opts.bearing,
+      minZoom: 0.6, maxZoom: 17, maxPitch: 50, attributionControl: false, dragRotate: true,
+      touchPitch: true, pitchWithRotate: true, fadeDuration: 0, antialias: false, pixelRatio: dpr(),
+      maxTileCacheSize: quality === 'lite' ? 40 : 80, refreshExpiredTiles: false, renderWorldCopies: false, trackResize: true,
+      cancelPendingTileRequestsWhileZooming: true
+    });
+    window.__map = map;
+    window.__detail = detail;
+    map.touchZoomRotate.enableRotation();
+    map.doubleClickZoom.enable();
+
+    map.on('style.load', function () {
+      if (styleLoaded) return;
+      styleLoaded = true;
+      originals = {};
+      addLayers();
+      if (themeDirty) { themeDirty = false; applyTheme(); }
+      syncLocal();
+      refresh();
+      send({ type: 'ready', dark: opts.dark, mode: opts.mode, quality: quality });
+      if (pendingCamera) { var pc = pendingCamera; pendingCamera = null; pc(); }
+      // le fond ne s'affiche pas avant sa première image complète (au plus 2,5 s après le style) ; la rotation attend cette image
+      spinFallback = setTimeout(function () {
+        if (idleSent) return;
+        map.off('render', firstFrameCheck);
+        firstFrame();
+      }, 2500);
+    });
+    // première image complète (style, tuiles du globe et étiquettes dessinés, épingles comprises si elles sont à l'écran).
+    // On n'attend pas l'événement `idle` de MapLibre : le globe mesure son erreur de projection ~1 s de plus, inutile ici.
+    var loadedAt = 0;
+    function firstFrameCheck() {
+      if (idleSent || !styleLoaded) return;
+      // les sources du globe embarqué sont là (map.loaded() attend en plus tout ce que le style détaillé ajoute : trop tard)
+      for (var i = 0; i < FIRST_SOURCES.length; i++) if (!map.getSource(FIRST_SOURCES[i]) || !map.isSourceLoaded(FIRST_SOURCES[i])) return;
+      var now = performance.now();
+      if (!loadedAt) loadedAt = now;
+      if (pins.length && now - loadedAt < 400) {
+        var n = 0;
+        try { n = map.queryRenderedFeatures({ layers: ['nk-pins', 'nk-clusters'] }).length; } catch (e) { }
+        if (!n) return;
+      }
+      map.off('render', firstFrameCheck);
+      firstFrame();
+    }
+    map.on('render', firstFrameCheck);
+    function firstFrame() {
+      idleSent = true;
+      clearTimeout(spinFallback);
+      markReady();
+      var drawnPins = 0;
+      try { drawnPins = map.queryRenderedFeatures({ layers: ['nk-pins', 'nk-clusters'] }).length; } catch (e) { }
+      send({ type: 'idle', ms: Math.round(performance.now()), pins: drawnPins });
+      if (!touched && shown && !spun) { spun = true; startSpin(8000); }
+      // les détails viennent après, seulement en ligne : satellite, relief, style détaillé, puis la sonde de fluidité
+      setTimeout(addExtras, 0);
+      addSatellite();
+      addRelief();
+      scheduleDetail(700);
+      probe();
+    }
+    window.addEventListener('online', function () {
+      if (!idleSent) return;
+      addSatellite(); addRelief(); scheduleDetail(500);
+    });
+    map.on('styleimagemissing', function (e) {
+      var p = pins.filter(function (x) { return iconId(x.emoji) === e.id; })[0];
+      if (p && !map.hasImage(e.id)) { var img = drawPin(p.emoji); map.addImage(e.id, img.data, { pixelRatio: img.ratio }); }
+    });
+    map.on('error', function (e) {
+      var msg = String((e && e.error && e.error.message) || 'erreur');
+      if (!styleLoaded) send({ type: 'styleError', message: msg.slice(0, 200) });
+      else if (++errors <= 3) send({ type: 'tilesError', message: msg.slice(0, 200) });
+    });
+    var canvas = map.getCanvas();
+    canvas.addEventListener('webglcontextlost', function (ev) {
+      ev.preventDefault();
+      lost++;
+      send({ type: 'contextLost', count: lost });
+      if (lost >= 3) send({ type: 'fatal', reason: 'context' });
+    });
+    canvas.addEventListener('webglcontextrestored', function () {
+      // MapLibre recrée ses ressources ; les images d'épingles reviennent par styleimagemissing
+      refresh();
+    });
+    ['mousedown', 'touchstart', 'wheel', 'dragstart'].forEach(function (n) { map.on(n, function () { stopSpin(true); }); });
+
+    // caméra : un seul message à la fin du mouvement (anti-rebond), cap au plus 10 fois par seconde
+    var camTimer = null, lastBearing = 0, lastBearingAt = 0;
+    map.on('moveend', function () {
+      clearTimeout(camTimer);
+      camTimer = setTimeout(function () {
+        var c = map.getCenter();
+        send({ type: 'camera', lat: c.lat, lon: c.lng, zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() });
+      }, 250);
+    });
+    map.on('rotate', function () {
+      var now = performance.now(), b = map.getBearing();
+      if (now - lastBearingAt < 100 || Math.abs(b - lastBearing) < 1) return;
+      lastBearingAt = now; lastBearing = b;
+      send({ type: 'bearing', bearing: b, pitch: map.getPitch() });
+    });
+    map.on('click', function (e) {
+      var r = 24;
+      var box = [[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]];
+      var hits = [];
+      try { hits = map.queryRenderedFeatures(box, { layers: ['nk-pin-selected', 'nk-pins', 'nk-clusters'] }); } catch (err) { }
+      if (!hits.length) { if (selected != null) { selected = null; refresh(); send({ type: 'deselect' }); } return; }
+      var f = hits[0];
+      if (f.properties && f.properties.cluster) {
+        var src = map.getSource('nk-places');
+        var center = f.geometry.coordinates;
+        var go = function (z) { map.easeTo({ center: center, zoom: Math.min(num(z, map.getZoom() + 2) + 0.5, 16), duration: 600 }); };
+        try {
+          var res = src.getClusterExpansionZoom(f.properties.cluster_id);
+          if (res && typeof res.then === 'function') res.then(go, function () { go(map.getZoom() + 2); });
+          else go(map.getZoom() + 2);
+        } catch (err) { go(map.getZoom() + 2); }
+        return;
+      }
+      if (selected === f.properties.id) return;
+      selected = f.properties.id;
+      refresh();
+      send({ type: 'select', id: selected });
+    });
+  }
+
+  function setLook(dark, mode, relief) {
+    var prevUrl = map ? styleUrl() : '';
+    opts.dark = !!dark;
+    opts.mode = mode === 'satellite' ? 'satellite' : 'plan';
+    opts.relief = !!relief;
+    bodyClass();
+    if (!map) return;
+    if (!styleLoaded) { themeDirty = true; return; }
+    applyTheme();
+    if (styleUrl() !== prevUrl) {
+      // clair ↔ sombre : autre style détaillé. Le globe embarqué reste (épingles intactes), le détail est rechargé en arrière-plan.
+      restoreAll(); removeSatellite(); removeRelief();
+      teardownDetail();
+      addSatellite(); addRelief();
+      scheduleDetail(300);
+    } else {
+      // même style (Plan sombre ↔ Satellite, relief) : on change les couches sans recharger
+      restoreAll(); removeSatellite(); removeRelief();
+      restyle(); addSatellite(); addRelief(); applySky();
+    }
+    send({ type: 'ready', dark: opts.dark, mode: opts.mode, quality: quality });
+  }
+
+  function showMe() {
+    var src = map && map.getSource('nk-me');
+    if (!src || !me) return;
+    src.setData({ type: 'Feature', geometry: { type: 'Point', coordinates: [me.lon, me.lat] }, properties: {} });
+  }
+
+  function camera(fn) { if (map && styleLoaded) fn(); else pendingCamera = fn; }
+
+  document.addEventListener('visibilitychange', function () { if (document.hidden) NutkinMap.pause(); });
+
+  // ---------- API appelée par Kotlin ----------
+
+  window.NutkinMap = {
+    init: function (o) {
+      o = o || {};
+      if (o.styles) opts.styles = { dark: String(o.styles.dark || ''), light: String(o.styles.light || '') };
+      opts.satellite = String(o.satellite || '');
+      opts.dem = String(o.dem || '');
+      opts.dark = !!o.dark;
+      opts.mode = o.mode === 'satellite' ? 'satellite' : 'plan';
+      opts.relief = !!o.relief;
+      opts.spin = o.spin !== false;
+      opts.warm = !!o.warm;
+      shown = !opts.warm;
+      opts.quality = o.quality === 'lite' || o.quality === 'full' ? o.quality : 'auto';
+      quality = opts.quality === 'lite' ? 'lite' : 'full';
+      if (o.center) opts.center = [num(o.center[1], 10), num(o.center[0], 30)];
+      if (o.zoom != null) opts.zoom = num(o.zoom, 1.75);
+      if (o.pitch != null) opts.pitch = Math.min(50, num(o.pitch, 20));
+      if (o.bearing != null) opts.bearing = num(o.bearing, 0);
+      if (map) return;
+      create();
+    },
+    setLook: setLook,
+    setQuality: function (q) { opts.quality = q; setQuality(q === 'lite' ? 'lite' : 'full', false); },
+    setPins: function (list) {
+      var next = (Array.isArray(list) ? list : []).filter(function (p) {
+        return p && isFinite(p.lat) && isFinite(p.lon);
+      }).map(function (p) {
+        return { id: String(p.id), lat: +p.lat, lon: +p.lon, emoji: String(p.emoji || '📍'), title: String(p.title || ''), subtitle: String(p.subtitle || '') };
+      });
+      var key = JSON.stringify(next);
+      if (key === pinsKey) return;   // rien n'a changé : pas de nouveau calcul de la source
+      pinsKey = key; pins = next;
+      refresh();
+    },
+    setSelected: function (id) {
+      var v = id == null ? null : String(id);
+      if (v === selected) return;
+      selected = v; refresh();
+    },
+    flyTo: function (lat, lon, zoom) {
+      stopSpin(false);
+      camera(function () {
+        var z = zoom == null ? map.getZoom() : num(zoom, map.getZoom());
+        map.flyTo({ center: [num(lon, 0), num(lat, 0)], zoom: Math.min(z, 17), pitch: z > 12 ? 40 : map.getPitch(), speed: 1.2, curve: 1.4, essential: true });
+      });
+    },
+    fitBounds: function (points, animate) {
+      if (!Array.isArray(points) || !points.length) return; stopSpin(false);
+      camera(function () {
+        if (points.length === 1) { map.flyTo({ center: [num(points[0][1], 0), num(points[0][0], 0)], zoom: 11, essential: true }); return; }
+        var b = new maplibregl.LngLatBounds();
+        points.forEach(function (p) { b.extend([num(p[1], 0), num(p[0], 0)]); });
+        map.fitBounds(b, { padding: { top: 120, bottom: 140, left: 60, right: 60 }, maxZoom: 14, duration: animate === false ? 0 : 1200 });
+      });
+    },
+    lookAt: function (lat, lon) { camera(function () { map.jumpTo({ center: [num(lon, 0), num(lat, 0)] }); }); },
+    resetNorth: function () { if (map) map.easeTo({ bearing: 0, pitch: 0, duration: 500 }); },
+    setTilt: function (on) { if (map) map.easeTo({ pitch: on ? 50 : 0, duration: 600 }); },
+    setUserLocation: function (lat, lon, acc) {
+      me = { lat: num(lat, 0), lon: num(lon, 0), acc: num(acc, 0) };
+      stopSpin(false);
+      showMe();
+      camera(function () { map.flyTo({ center: [me.lon, me.lat], zoom: Math.max(map.getZoom(), 12.5), essential: true }); });
+    },
+    setPadding: function (bottom) {
+      var b = Math.max(0, Math.round(num(bottom, 0)));
+      if (!map) return;
+      var cur = map.getPadding();
+      if (cur && cur.bottom === b) return;
+      map.setPadding({ top: 0, left: 0, right: 0, bottom: b });
+    },
+    /** Onglet caché, appli en arrière-plan : plus aucune image demandée. */
+    pause: function () { paused = true; spinning = false; if (map) map.stop(); },
+    resume: function () {
+      paused = false; shown = true;
+      if (!map) return;
+      map.resize(); map.triggerRepaint();
+      if (styleLoaded && idleSent && !touched && !spun) { spun = true; startSpin(8000); }
+      if (idleSent) { probe(); addSatellite(); addRelief(); scheduleDetail(500); }
+    },
+    state: function () {
+      if (!map) return null;
+      var c = map.getCenter();
+      return { lat: c.lat, lon: c.lng, zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(), styleLoaded: styleLoaded, mode: opts.mode, quality: quality, pixelRatio: map.getPixelRatio ? map.getPixelRatio() : null, images: map.listImages ? map.listImages().filter(function (i) { return i.indexOf('nk-e-') === 0; }).length : null, projection: (map.getProjection && map.getProjection()) || null, detail: detail.ready, swapped: detail.swapped, idle: idleSent, layers: (map.getStyle().layers || []).length };
+    }
+  };
+
+  // les workers de MapLibre démarrent maintenant, pendant que Kotlin répond « loaded » par init (le démarrage d'un worker coûte cher sur téléphone)
+  try { if (maplibregl.prewarm) maplibregl.prewarm(); } catch (e) { }
+  send({ type: 'loaded' });
+})();

@@ -1,0 +1,5 @@
+Nutkin — dernière version
+Archive générée le 2026-10-25 10:47 UTC
+Empreinte des sources : 3d1825e26d
+Contient : code complet, APK de test à jour (Nutkin-debug.apk, même version que ces sources), tests, docs, fonction serveur IA, outils.
+local.properties contient ta clé OpenRouter (Jev) : garde cette archive pour toi.

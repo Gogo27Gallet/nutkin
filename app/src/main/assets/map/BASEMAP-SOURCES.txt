@@ -1,0 +1,4 @@
+Fond de carte embarqué (basemap/, fonts/) : généré par tools/map-assets/build.py.
+- Relief ombré, frontières, noms de pays et de villes : Natural Earth (domaine public), https://www.naturalearthdata.com
+- Glyphes fonts/NotoSans-* : Noto Sans, SIL Open Font License 1.1, via https://github.com/openmaptiles/fonts
+- Style détaillé chargé en ligne (hors de l'APK) : CARTO / OpenFreeMap, (c) les contributeurs d'OpenStreetMap (ODbL).

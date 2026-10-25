@@ -1,0 +1,101 @@
+# Svenska (å/ä/ö → a/a/o)
+
+[cuisine]
+#recept, #receptidé, #matlagning, #middag, #middagstips, #lunch, #frukost, #bakning, #baka, #hembakat, #fika, #kakor, #tårta, #mat, #matglad, #enkelrecept, #snabbmat, #nyttigmat, #vegetariskt, #veganskt, #airfryerrecept
+recept, recepten, enkelt recept, snabbt recept, enkla recept, receptidé, matlagning, laga mat, lagar mat, middag, middagstips, vardagsmiddag, lunch tips, frukost, bakning, baka, bakar, hembakat, hembakad, fika, fikabröd, kanelbullar, kardemummabullar, semlor, semla, kladdkaka, prinsesstårta, tårta, tårtor, kakor, småkakor, chokladbollar, sockerkaka, bröd, surdeg, knäckebröd, köttbullar, pyttipanna, ärtsoppa, pannkakor, raggmunk, kåldolmar, laxpudding, janssons frestelse, sill, gravlax, smörgåstårta, tacos fredag, fredagsmys, kyckling, kycklingfilé, köttfärs, fläsk, fisk recept, räkor, potatis, potatismos, pasta recept sv, ris, grönsaker, sallad, soppa, gryta, ugnsrätt, gratäng, smör, mjöl, socker, vegetarisk mat, vegansk mat, glutenfri, laktosfri, proteinrik, airfryer recept, ugn, stekpanna, matlåda, matlådor, meal prep sv, vad blir det för middag, veckomeny, ica recept, arla recept
+
+[escapades]
+#resa, #resor, #semester, #resetips, #reseblogg, #weekendresa, #roadtrip, #vandring, #fjällen, #skärgården, #sverige, #visitsweden, #norrland, #gotland, #camping, #vanlife
+resa, resor, reser, resmål, resetips, reseguide, semestern, sommarsemester, weekendresa, storstadsresa, utflykt, utflykter, dagsutflykt, sevärdheter, smultronställe, smultronställen, packlista, resväska, handbagage, flygplats, flyg, flygresa, billiga flyg, tåg, tågresa, sj, färja, kryssning, hotell, stuga, stugor, vandrarhem, camping, husbil, tält, tälta, allemansrätten, vandring, vandra, vandringsled, fjällen, fjäll, kungsleden, abisko, lappland, norrland, skärgården, gotland, öland, bohuslän, kusten, strand, stränder, hav, sjö, sjöar, vattenfall, utsikt, solnedgång, soluppgång, natur sverige, norrsken, stockholm, göteborg, malmö, visby, åre, kiruna
+
+[tables]
+#restaurang, #restauranger, #matställe, #fika, #kafé, #kafe, #café, #kaffe, #brunch, #bar, #afterwork, #stockholmfood, #göteborgfood, #malmöfood, #streetfood
+restaurang, restauranger, restaurangtips, matställe, bästa restaurangen, var äta, äta ute, gå ut och äta, kafé, kafe, kafeer, kaffe, fika ute, fikaställe, konditori, bageri, glassbar, brunch stockholm, frukostställe, bar sverige, vinbar, cocktailbar sv, ölbar, hantverksöl, pub sv, afterwork sv, krog, krogar, kvarterskrog, gatukök, hamburgare, pizzeria sv, sushi sv, lunchrestaurang, dagens lunch, lunchtips, michelinstjärna, white guide, recension restaurang, nyöppnat, nyöppnad, värt det, prisvärt, boka bord
+
+[mouvement]
+#träning, #traning, #gym, #styrketräning, #löpning, #lopning, #yoga, #pilates, #hemmaträning, #fitness, #viktnedgång, #hälsa, #motivation
+träning, traning, träna, tränar, gymmet, på gymmet, styrketräning, träningsprogram, personlig tränare, hemmaträning, träna hemma, utan utrustning, muskler, magmuskler, platt mage, rumpa, ben träning, benträning, rygg, axlar, armar, knäböj, marklyft, bänkpress, armhävningar, plankan, löpning, lopning, springa, löpare, maraton sv, halvmaraton, cykla, cykling, simning, simma, klättring, boxning, fotboll, innebandy, ishockey, padel sv, golf sv, viktnedgång, gå ner i vikt, kaloriunderskott, protein sv, stretching, rörlighet, uppvärmning, återhämtning, fysioterapi, sjukgymnast, yoga sv, meditation, välmående, hälsosam livsstil, före och efter, promenad, promenader
+
+[inspirations]
+#inredning, #inredningsinspiration, #inredningsdetaljer, #hem, #hemma, #vardagsrum, #sovrum, #kök, #badrum, #renovering, #diy, #görsjälv, #städning, #städtips, #organisering, #minimalism, #skandinaviskstil
+inredning, inreda, inredningsinspiration, inredningstips, hemmet, mitt hem, lägenhet, liten lägenhet, villa sv, hus, renovering, renovera, före och efter renovering, vardagsrum, sovrum, köket, badrum, hall sv, balkong, altan, hemmakontor, städning, städa, städtips, storstädning, organisering, förvaring, garderob, lådor, gör det själv, pyssel, pyssla, möbler, soffa, hylla, lampa, belysning, krukväxter, kuddar, gardiner, tavelvägg, spegel, tapet, måla väggar, minimalism, skandinavisk stil, mysigt, hygge sv, livshack, smarta tips, knep
+
+[style]
+#mode, #outfit, #ootd, #stil, #kläder, #smink, #makeup, #skönhet, #hudvård, #hudvårdsrutin, #naglar, #hår, #frisyr, #parfym, #secondhand, #vintage
+mode sv, outfit sv, stil sv, kläder, klänning, klänningar, kjol, byxor, jeans sv, skjorta, blus, tröja, stickad tröja, kofta, jacka, kavaj, kostym, skor, sneakers sv, stövlar, klackar, sandaler, väska, väskor, handväska, smycken, örhängen, halsband, armband, ring sv, solglasögon, mössa, bälte, halsduk, secondhand sv, loppis, vintage sv, smink, sminka, sminkning, foundation sv, concealer sv, puder sv, rouge sv, ögonskugga, mascara sv, fransar, ögonbryn, läppstift, hudvård, hudvårdsrutin, ansiktskräm, solskydd, akne sv, torr hy, fet hy, rynkor, naglar, gelnaglar, nagellack, hårvård, frisyr, frisyrer, klippning, lockigt hår, långt hår, kort hår, hårfärg, färga håret, schampo, parfym, doft, frisör, barberare, skägg
+
+[culture]
+#böcker, #bok, #läsning, #booktoksverige, #bokstagram, #boktips, #roman, #deckare, #poesi, #podcast, #teater, #museum, #utställning, #kultur
+böcker, bok, läsa, läsning, läser, boktips, bokrecension, roman sv, deckare, deckartips, fantasy bok, poesi, dikter, litteratur, författare, förlag, bokhandel, bibliotek, bokhylla, serietidning, teater sv, föreställning, musikal, opera sv, museum sv, museer, utställning, galleri, kultur sv, podcast sv, poddar, podd, ljudbok, ljudböcker, astrid lindgren, selma lagerlöf
+
+[apprendre]
+#plugga, #studier, #student, #universitet, #högskola, #tenta, #engelska, #språk, #vetenskap, #visstedu, #fakta, #historia
+plugga, pluggar, plugga med mig, studier, studera, student sv, universitet, högskola, tentor, tentaplugg, gymnasiet, högskoleprovet, studietips, anteckningar, språk, lära sig språk, engelska, svenska språket, glosor, grammatik sv, uttal, vetenskap, fysik, kemi, biologi sv, matematik, astronomi, filosofi, psykologi sv, visste du, fakta, kul fakta, söka jobb, anställningsintervju, cv tips sv, karriär
+
+[shopping]
+#shopping, #rea, #rabatt, #rabattkod, #erbjudande, #fynd, #haul, #blackfriday
+handla, shoppa, köpte, reor, rabatt, rabattkod, erbjudande, erbjudanden, fynd, fyndat, billigt, fri frakt, länk i bio, var köpte, köptips, produkttest, uppackning, blocket, tradera, loppisfynd, lindex, åhléns, normal haul, clas ohlson, rusta
+
+[musique]
+#musik, #konsert, #festival, #låt, #ny_musik, #svenskmusik, #sång, #gitarr, #piano, #cover
+musik sv, låtar, ny låt, ny musik, nytt album, låttext, sjunga, sång, sångerska, sångare, band sv, konsert, konserter, turné, festival sv, festivaler, way out west, sommarturné, melodifestivalen, mello, eurovision sv, gitarr, gitarrist, piano sv, trummor, bas sv, fiol, ackord, noter sv, musiklektion, abba, avicii, zara larsson, tove lo, robyn, veronica maggio, miss li, hov1, yung lean
+
+[cinema]
+#film, #filmtips, #serie, #serier, #netflixsverige, #bio, #anime
+filmtips, serietips, serier, tv serie, säsong, ny säsong, avsnitt, sträckkolla, bio sv, på bio, biopremiär, trailer sv, filmrecension, skräckfilm, actionfilm, komedi sv, romantisk film, tecknad film, dokumentär, skådespelare, regissör, undertexter, svt play, viaplay, tv4 play
+
+[gaming]
+#gaming, #gamer, #spel, #tvspel, #datorspel, #ps5, #xbox, #nintendo, #twitch, #streamer, #minecraft, #brädspel
+tv spel, tvspel, datorspel, spelare, gamer sv, konsol sv, nytt spel, spelrecension, bästa spelen, gratis spel, brädspel, sällskapsspel, kortspel, spelkväll, streamer sv
+
+[humour]
+#roligt, #humor, #skämt, #memes, #svenskamemes, #komedi
+roligt, roliga klipp, jätteroligt, humor sv, skämt, dåliga skämt, ordvits, ordvitsar, skratta, skrattar, asgarv, garv, sketch sv, parodi sv, memes sv, svenska memes, buskis
+
+[animaux]
+#hund, #hundar, #hundliv, #valp, #katt, #katter, #kattliv, #kattunge, #husdjur, #djur, #djurliv, #hundträning
+hund, hundar, hunden, min hund, valp, valpar, hundträning, hundpromenad, katt, katter, katten, min katt, kattunge, kattungar, husdjur, djur, djurvänner, djurskydd, adoptera, veterinär, kanin, hamster sv, undulat, papegoja, fåglar, häst, hästar, ridning, sköldpadda, akvarium sv, hundmat, kattmat, roliga djur, söta djur
+
+[famille]
+#mamma, #mammaliv, #gravid, #graviditet, #bebis, #bebisar, #nyfödd, #föräldraskap, #pappa, #pappaliv, #familj, #familjeliv, #amning
+familj, familjeliv, min familj, mamma, mammaliv, mammaledig, pappa, pappaliv, pappaledig, föräldrar, föräldraskap, föräldraledig, uppfostran, gravid, graviditet, gravidvecka, förlossning, kejsarsnitt, bvc, mvc, amning, ammar, välling, blöjor, bebis, bebisar, nyfödd, bebismat, smakportioner, småbarn, barnen, mina barn, son, dotter, syskon, tvillingar, förskola, dagis, leksaker, barnkalas, trotsålder, tonåring, mormor, farmor, morfar, farfar
+
+[auto]
+#bil, #bilar, #bilentusiast, #motorcykel, #mc, #motor, #raggare, #epatraktor, #mekanik, #verkstad
+bilar, min bil, ny bil, sportbil, motorcykel, mc sv, moped, epa, epatraktor, a traktor, raggare, raggarbil, verkstad, mekaniker, byta olja, bromsar, däck, fälgar, avgassystem, biltvätt, köra bil, körkort, körskola, uppkörning, elbil, hybridbil, provkörning, biltest, köpa bil, begagnad bil, volvo, saab, koenigsegg
+
+[tech]
+#teknik, #tech, #prylar, #ai, #artificiellintelligens, #programmering, #utvecklare, #mobil, #iphone, #android, #dator
+teknik sv, prylar, artificiell intelligens, ai verktyg, programmering, programmerare, utvecklare, systemutvecklare, lära sig koda, mobil sv, mobiltelefon, iphone tips sv, appar, smarta appar, dator, laptop sv, bygga dator, grafikkort, hörlurar, smartklocka, it säkerhet, lösenord, prylrecension
+
+[argent]
+#pengar, #ekonomi, #privatekonomi, #sparande, #investera, #aktier, #fonder, #börsen, #krypto, #företagare, #entreprenör, #bostad
+pengar, privatekonomi, spara pengar, sparande, spartips, budget sv, skulder, tjäna pengar, extrainkomst, sidoinkomst, passiv inkomst, investera, investering, aktier, aktie, utdelning, fonder, indexfond, isk, börsen, krypto sv, ekonomisk frihet, företagare, eget företag, starta företag, entreprenör, försäljning, marknadsföring, bostad, köpa lägenhet, bolån, hyra, löneförhandling, skatt, bank sv
+
+[sante]
+#hälsa, #psykiskhälsa, #psykologi, #terapi, #ångest, #depression, #läkare, #sjuksköterska, #kost, #dietist, #adhd
+hälsa, psykisk hälsa, psykisk ohälsa, psykolog, terapeut, terapi sv, ångest, panikångest, depression sv, stress sv, utbrändhet, utmattning, självkänsla, känslor, adhd sv, autism, trauma sv, sorg, läkare, vårdcentral, sjukhus, akuten, sjuksköterska, apotek, medicin, mediciner, symtom, sjukdom, huvudvärk, migrän, förkylning, feber, allergi, diabetes sv, blodtryck, cancer sv, kvinnohälsa, gynekolog, klimakteriet, dietist, sömn, sömnproblem, sova bättre, tandläkare, hudläkare, första hjälpen
+
+[nature]
+#natur, #trädgård, #trädgårdsliv, #växter, #krukväxter, #odling, #odla, #blommor, #miljö, #hållbarhet, #klimat, #skog
+natur, naturen, trädgård, trädgårdsliv, trädgårdstips, växter, växt, krukväxter, växtvård, sticklingar, omplantering, jord sv, gödsel, odling, odla, odlingslåda, köksträdgård, skörd, frön, blommor, rosor, skog, skogen, svamp plockning, svampplockning, fåglar sv, insekter, fjärilar, miljö, hållbarhet, hållbart, klimatet, klimatförändringar, återvinning, sopsortering, solceller, livet på landet
+
+[danse]
+#dans, #dansa, #dansare, #koreografi, #balett, #dansskola
+dansa, dansar, dansare, dansskola, danskurs, dansträning, koreografi sv, balett, foxtrot sv, salsa sv, hiphop dans, dansband, dansbandsmusik
+
+[art]
+#konst, #konstnär, #teckning, #teckna, #måleri, #målning, #akvarell, #illustration, #hantverk, #handgjort, #stickning, #virkning, #broderi, #keramik, #fotografi, #fotograf, #tatuering
+konst, konstnär, konstnärer, teckning, teckna, tecknar, skiss, skissbok, illustration sv, måleri, målning, måla tavlor, akvarell, akrylmålning, oljemålning, hantverk, handgjort, slöjd, stickning, stickat, virkning, virka, virkat, broderi, brodera, sömnad, sy, symaskin, keramik, drejning, fotografi, fotograf, fotografering, kalligrafi, tatuering, tatueringar, graffiti sv, skulptur
+
+[actu]
+#nyheter, #politik, #historia, #val, #regeringen, #ekonomi, #samhälle
+nyheter, senaste nytt, journalist sv, journalistik, svt nyheter, politik, politiker, regeringen, riksdagen, statsminister, val sv, valet, rösta, lagar, demonstration sv, strejk, partier, ekonomi sv, inflation sv, kris, krig, konflikt sv, samhälle, mänskliga rättigheter, invandring, svensk historia, vikingar, vikingatiden, stormaktstiden, andra världskriget, historiska fakta
+
+[spiritualite]
+#andlighet, #astrologi, #horoskop, #stjärntecken, #tarot, #meditation, #gud, #tro, #bön, #bibeln, #jesus, #kyrkan
+andlighet, andligt, astrologi, horoskop, stjärntecken, väduren, tvillingarna, kräftan, lejonet, jungfrun, skorpionen, skytten, stenbocken, vattumannen, fiskarna, tarotkort, manifestera, attraktionslagen, affirmationer, kristaller sv, fullmåne, meditation sv, gud, be till gud, bibeln, jesus kristus, kyrkan, gudstjänst
+
+[evenements]
+#bröllop, #brud, #bröllopsklänning, #förlovning, #möhippa, #svensexa, #födelsedag, #fest, #kalas, #jul, #midsommar, #nyår, #påsk, #studenten
+bröllop, bröllopet, brud, brudgum, brudpar, bröllopsklänning, brudbukett, tärna, tärnor, bestman sv, vigselringar, förlovningsring, förlovning, frieri, vigsel, bröllopsfest, möhippa, svensexa, födelsedag, grattis på födelsedagen, fest, kalas, födelsedagskalas, tårtkalas, ballonger, konfirmation, jul, god jul, julafton, julbord, julgran, nyår, gott nytt år, nyårsafton, påsk, glad påsk, midsommar, midsommarafton, kräftskiva, alla hjärtans dag, mors dag, fars dag

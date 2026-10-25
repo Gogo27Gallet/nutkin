@@ -1,0 +1,192 @@
+package app.nutkin
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import app.nutkin.ui.appViewModel
+import app.nutkin.ui.UndoDeletes
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import app.nutkin.ui.components.NavItem
+import app.nutkin.ui.components.NkNavBar
+import app.nutkin.ui.components.bottomInset
+import app.nutkin.ui.container
+import app.nutkin.ui.screens.*
+import app.nutkin.ui.theme.NK
+import app.nutkin.ui.theme.NutkinTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        app.nutkin.ui.theme.Theming.init(this)
+        setContent { NutkinTheme { NutkinNav() } }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        (application as NutkinApp).container.billing.refresh()
+    }
+}
+
+private object Route {
+    const val ONBOARDING = "onboarding"
+    const val HOME = "home"
+    const val SEARCH = "search"
+    const val MAP = "map?focus={focus}"
+    const val MAP_TAB = "map"
+    const val SETTINGS = "settings"
+    const val COLLECTION = "collection/{id}?tab={tab}"
+    const val DECIDE = "decide/{id}"
+    const val CLEAN = "clean/{id}"
+    const val TRIPS = "trips/{id}"
+    const val DETAIL = "detail/{id}"
+    const val PAYWALL = "paywall"
+}
+
+private val allTabs = listOf(
+    NavItem(Route.HOME, "Bibliothèque", "collections_bookmark"),
+    NavItem(Route.SEARCH, "Rechercher", "search"),
+    NavItem(Route.MAP_TAB, "Carte", "public"),
+    NavItem(Route.SETTINGS, "Profil", "person"),
+)
+
+private val tabs = allTabs.filter { app.nutkin.core.Features.PLACES || it.route != Route.MAP_TAB }
+
+private fun NavHostController.tab(route: String) = navigate(route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
+/** Outils (accueil, playlist) : [cid] 0 = toute la bibliothèque. « Au hasard » ouvre une trouvaille tirée au sort. */
+private fun NavHostController.tool(t: HomeTool, cid: Long) {
+    when (t) {
+        HomeTool.Decide -> navigate("decide/$cid")
+        HomeTool.Clean -> navigate("clean/$cid")
+        HomeTool.Trips -> navigate("trips/$cid")
+        HomeTool.Todo -> navigate("collection/$cid?tab=Todo")
+        HomeTool.Random -> {
+            val repo = context.container.repository
+            kotlinx.coroutines.MainScope().launch {
+                val all = repo.observeAll().first().filterNot { it.id in UndoDeletes.hidden }
+                all.randomOrNull()?.let { navigate("detail/${it.id}") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NutkinNav() {
+    val nav = rememberNavController()
+    val container = LocalContext.current.container
+    val start = if (container.prefs.onboardingDone) Route.HOME else Route.ONBOARDING
+    val entry by nav.currentBackStackEntryAsState()
+    val route = entry?.destination?.route?.substringBefore('?') ?: start
+    var adding by remember { mutableStateOf(false) }
+
+    // Un seul thème pour tout l'écran (réglage « Apparence » de Profil) : plus de bascule clair/sombre entre
+    // l'onboarding et la bibliothèque, qui faisait clignoter la sortie de l'onboarding. Barres système : NutkinTheme.
+    var leftOnboarding by remember { mutableStateOf(false) }
+
+    Box(Modifier.fillMaxSize().background(NK.canvas)) {
+        NavHost(
+            nav, startDestination = start, modifier = Modifier.fillMaxSize(),
+            enterTransition = { fadeIn() + slideInHorizontally { it / 12 } },
+            exitTransition = { fadeOut() },
+            popEnterTransition = { fadeIn() },
+            popExitTransition = { fadeOut() + slideOutHorizontally { it / 12 } },
+        ) {
+            composable(Route.ONBOARDING) {
+                OnboardingScreen(onDone = {
+                    // une seule sortie, même si « Fermer » et l'achat arrivent ensemble (double appel = deux accueils empilés)
+                    if (!leftOnboarding) {
+                        leftOnboarding = true
+                        nav.navigate(Route.HOME) { popUpTo(Route.ONBOARDING) { inclusive = true }; launchSingleTop = true }
+                    }
+                })
+            }
+            composable(Route.HOME) {
+                HomeScreen(
+                    onOpen = { nav.navigate("detail/$it") }, onSearch = { nav.tab(Route.SEARCH) }, onAdd = { adding = true },
+                    onCollection = { nav.navigate("collection/$it") }, onAll = { nav.navigate("collection/0") },
+                    onMap = { id -> nav.navigate(if (id != null) "map?focus=$id" else Route.MAP_TAB) },
+                    onTool = { t -> nav.tool(t, 0L) },
+                )
+            }
+            composable(Route.SEARCH) { SearchScreen(onOpen = { nav.navigate("detail/$it") }) }
+            composable(Route.MAP, listOf(navArgument("focus") { type = NavType.LongType; defaultValue = -1L })) {
+                MapScreen(it.arguments?.getLong("focus")?.takeIf { f -> f > 0 }, onOpen = { id -> nav.navigate("detail/$id") })
+            }
+            composable(Route.COLLECTION, listOf(navArgument("id") { type = NavType.LongType }, navArgument("tab") { type = NavType.StringType; defaultValue = "All" })) {
+                CollectionDetailScreen(
+                    it.arguments!!.getLong("id"), onBack = { nav.popBackStack() }, onOpen = { id -> nav.navigate("detail/$id") },
+                    onTool = { t, cid -> nav.tool(t, cid) }, onAdd = { adding = true },
+                    startTab = PlaylistTab.entries.firstOrNull { t -> t.name == it.arguments?.getString("tab") } ?: PlaylistTab.All,
+                )
+            }
+            composable(Route.DETAIL, listOf(navArgument("id") { type = NavType.LongType })) {
+                DetailScreen(
+                    it.arguments!!.getLong("id"), onBack = { nav.popBackStack() }, onMap = { id -> nav.navigate("map?focus=$id") },
+                    onOpenSave = { id -> nav.navigate("detail/$id") },
+                )
+            }
+            composable(Route.DECIDE, listOf(navArgument("id") { type = NavType.LongType })) {
+                DecideScreen(it.arguments!!.getLong("id"), onBack = { nav.popBackStack() }, onOpen = { id -> nav.navigate("detail/$id") })
+            }
+            composable(Route.CLEAN, listOf(navArgument("id") { type = NavType.LongType })) {
+                CleanScreen(it.arguments!!.getLong("id"), onBack = { nav.popBackStack() }, onOpen = { id -> nav.navigate("detail/$id") })
+            }
+            composable(Route.TRIPS, listOf(navArgument("id") { type = NavType.LongType })) {
+                TripsScreen(
+                    it.arguments!!.getLong("id"), onBack = { nav.popBackStack() }, onOpen = { id -> nav.navigate("detail/$id") },
+                    onMap = { id -> nav.navigate("map?focus=$id") },
+                )
+            }
+            composable(Route.PAYWALL) {
+                val vm = appViewModel { c -> PaywallViewModel(c.billing) }
+                PaywallScreen(vm, onClose = { nav.popBackStack() }, onUnlocked = { nav.popBackStack() })
+            }
+            composable(Route.SETTINGS) {
+                SettingsScreen(
+                    onPaywall = { nav.navigate(Route.PAYWALL) },
+                    onWiped = { leftOnboarding = false; nav.navigate(Route.ONBOARDING) { popUpTo(0) { inclusive = true } } },
+                )
+            }
+        }
+
+        if (route in tabs.map { it.route }) {
+            NkNavBar(
+                tabs, route, onSelect = { nav.tab(it) },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).padding(bottom = bottomInset() - 8.dp),
+            )
+        }
+        if (adding) AddLinkSheet(
+            onDismiss = { adding = false },
+            onSaved = { id -> adding = false; nav.navigate("detail/$id") },
+            onLimit = { adding = false; nav.navigate(Route.PAYWALL) },
+        )
+    }
+}

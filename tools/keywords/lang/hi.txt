@@ -1,0 +1,125 @@
+# हिन्दी (devanagari, matras gardées) + hinglish
+
+[cuisine]
+#रेसिपी, #खाना, #खानाखज़ाना, #भारतीयखाना, #देसीखाना, #नाश्ता, #मिठाई, #recipe_hindi, #hindirecipe, #indianfood, #indianrecipe, #desikhana, #khana, #nashta, #easyrecipe_india, #homemadefood_india, #ghar_ka_khana, #gharkakhana
+रेसिपी, रेसिपीज़, खाना, खाना बनाना, खाना बनाने, घर का खाना, स्वादिष्ट, बनाने की विधि, नाश्ता, नाश्ते, दोपहर का खाना, रात का खाना, मिठाई, मिठाइयाँ, हलवा, खीर, लड्डू, गुलाब जामुन, जलेबी, बर्फी, रसगुल्ला, केक, बिस्कुट, रोटी, पराठा, परांठा, पूरी, नान, चावल, बिरयानी, पुलाव, खिचड़ी, दाल, दाल मखनी, राजमा, छोले, सब्ज़ी, सब्जी, आलू, आलू की सब्जी, पनीर, पनीर की सब्जी, पालक पनीर, मटर पनीर, भिंडी, बैंगन, गोभी, चिकन, चिकन करी, बटर चिकन, मटन, मछली, अंडा, अंडे, अंडा करी, कढ़ी, पकोड़े, पकौड़े, समोसा, कचौरी, चाट, पानी पूरी, गोलगप्पे, भेलपुरी, ढोकला, इडली, डोसा, उपमा, पोहा, उत्तपम, सांभर, चटनी, अचार, रायता, लस्सी, चाय, मसाला चाय, मसाला, मसाले, घी, तड़का, कुकर, प्रेशर कुकर, एयर फ्रायर, आसान रेसिपी, झटपट रेसिपी, हेल्दी रेसिपी, वजन घटाने की रेसिपी
+khana, khana banana, ghar ka khana, nashta, recipe in hindi, hindi recipe, easy recipe hindi, sabzi, sabji, dal tadka, dal makhani, rajma chawal, chole bhature, aloo paratha, paneer recipe, paneer butter masala, palak paneer, matar paneer, butter chicken recipe, chicken curry recipe, biryani recipe, pulao, khichdi, poha, upma, idli, dosa, sambar, chutney, achar, raita, lassi, kheer, halwa, gajar ka halwa, ladoo, laddu, gulab jamun, jalebi, barfi, rasgulla, pakode, pakora, samosa recipe, kachori, chaat, pani puri, golgappe, bhel puri, dhokla, paratha, roti, chapati, puri recipe, tadka, masala chai recipe, tiffin recipe, lunch box recipe, dinner recipe, breakfast recipe, nashta recipe, mithai, healthy recipe hindi, kabita s kitchen, ranveer brar, sanjeev kapoor
+
+[escapades]
+#यात्रा, #घूमना, #सफर, #ट्रैवल, #पर्यटन, #incredibleindia, #travelindia, #indiatravel, #ghumakkad, #yatra, #roadtripindia, #himachal, #manali, #kashmir, #ladakh, #goa, #kerala, #rajasthan, #uttarakhand, #rishikesh
+यात्रा, सफर, सफ़र, घूमना, घूमने, घूमने की जगह, ट्रैवल, पर्यटन, पर्यटक, छुट्टी, छुट्टियाँ, होटल, ट्रेन, फ्लाइट, हवाई जहाज, पहाड़, पहाड़ों, समुद्र, समुंदर, नदी, झील, झरना, मंदिर दर्शन, किला, महल, ट्रेकिंग, कैंपिंग, सूर्यास्त, सूर्योदय, नज़ारा
+ghumna, ghumne ki jagah, ghumakkad, yatra, safar, trip plan, travel vlog hindi, budget trip india, himachal trip, manali trip, kasol, shimla, spiti, ladakh trip, leh ladakh, kashmir trip, srinagar, gulmarg, goa trip, kerala trip, munnar, rajasthan trip, jaipur, udaipur, jaisalmer, rishikesh, haridwar, varanasi, banaras, kedarnath, badrinath, char dham, vaishno devi, andaman, darjeeling, sikkim, meghalaya, ooty, coorg, pahad, pahadi, train journey, irctc, tatkal, hill station
+
+[tables]
+#स्ट्रीटफूड, #streetfoodindia, #indianstreetfood, #delhifood, #mumbaifood, #foodiesofindia, #dhaba, #cafe_india, #delhicafe
+स्ट्रीट फूड, ढाबा, रेस्टोरेंट, कैफे, होटल का खाना, थाली
+street food india, indian street food, delhi street food, mumbai street food, dhaba, dhaba style, thali, veg thali, chole kulche, vada pav, pav bhaji, momos, chowmein, golgappa wala, chaat wala, food vlog hindi, delhi food, mumbai food, kolkata food, lucknow food, old delhi, chandni chowk, best cafe in delhi, cafe in mumbai, restaurant review hindi
+
+[mouvement]
+#योग, #व्यायाम, #फिटनेस, #वजनकमकरें, #fitnessindia, #gymindia, #yogaindia, #weightlossindia, #desifitness
+योग, योगा, योगासन, प्राणायाम, व्यायाम, कसरत, फिटनेस, जिम, वर्कआउट, वजन कम, वजन घटाना, पेट की चर्बी, मोटापा, दौड़, दौड़ना, सेहत, सूर्य नमस्कार, ध्यान योग
+yoga asana, yogasan, pranayam, surya namaskar, kasrat, vyayam, vajan kam, vajan kam kaise kare, weight loss tips hindi, pet ki charbi, motapa, gym workout hindi, fitness tips hindi, desi diet, diet plan hindi, morning walk, cardio hindi
+
+[inspirations]
+#घरकीसजावट, #homedecorindia, #indianhomes, #jugaad, #lifehackshindi, #kitchenhacks_india
+घर की सजावट, सजावट, जुगाड़, घरेलू नुस्खे, घर की सफाई, सफाई, किचन टिप्स, उपयोगी टिप्स
+jugaad, ghar ki safai, ghar ki sajawat, gharelu nuskhe, kitchen tips hindi, life hacks hindi, home decor india, diwali decoration, rangoli design, rangoli
+
+[style]
+#फैशन, #मेकअप, #साड़ी, #लहंगा, #मेहंदी, #fashionindia, #indianfashion, #ethnicwear, #saree, #sareelove, #lehenga, #kurti, #kurta, #mehndi, #mehendi, #indianwear, #desistyle, #indianmakeup, #skincareindia
+फैशन, मेकअप, साड़ी, लहंगा, कुर्ती, कुर्ता, सलवार सूट, दुपट्टा, चूड़ियाँ, झुमके, बिंदी, मेहंदी, बालों, बालों की देखभाल, त्वचा, त्वचा की देखभाल, चेहरे पर, ग्लोइंग स्किन, फेस पैक, नाखून
+saree, saree draping, lehenga, kurti, kurta, salwar suit, anarkali, dupatta, ethnic wear, indo western, chudiyan, jhumka, jhumke, bindi, mehndi design, mehendi design, bridal mehndi, makeup tutorial hindi, skin care hindi, glowing skin tips, face pack, ubtan, multani mitti, hair care hindi, hair oil india, baal, nykaa, meesho haul, myntra haul
+
+[culture]
+#किताबें, #कविता, #शायरी, #हिंदीसाहित्य, #booktokindia, #bookstagramindia, #shayari, #hindipoetry
+किताब, किताबें, पढ़ना, कविता, कविताएँ, शायरी, कहानियाँ, उपन्यास, साहित्य, हिंदी साहित्य, लेखक, कवि, रंगमंच, पॉडकास्ट
+shayari, hindi shayari, urdu shayari, ghazal, kahani, hindi kahani, upanyas, premchand, gulzar, hindi podcast
+
+[apprendre]
+#पढ़ाई, #शिक्षा, #ज्ञान, #upsc, #ssc, #neet, #studytipshindi, #gk, #gkinhindi, #englishspeaking, #spokenenglish
+पढ़ाई, शिक्षा, ज्ञान, सामान्य ज्ञान, परीक्षा, छात्र, विद्यार्थी, अंग्रेज़ी सीखें, अंग्रेजी, इंग्लिश, विज्ञान, इतिहास जानकारी, रोचक तथ्य, क्या आप जानते हैं
+padhai, padhai kaise kare, upsc preparation, ias, ssc cgl, neet preparation, jee preparation, board exam, gk in hindi, general knowledge hindi, spoken english, english speaking practice, english seekhe, rochak tathya, facts in hindi, study motivation hindi
+
+[shopping]
+#meeshohaul, #amazonhaul_india, #flipkart, #myntrahaul, #shoppinghaul_india
+सस्ता, ऑफर, छूट, डिस्काउंट, खरीदारी, ऑनलाइन शॉपिंग
+meesho, flipkart sale, big billion days, amazon great indian festival, myntra sale, ajio haul, sasta, sasta saman, loot offer, offer price, discount code india, sarojini nagar, lajpat nagar market, online shopping india
+
+[musique]
+#गाना, #गाने, #संगीत, #bollywoodsongs, #hindisongs, #punjabimusic, #punjabisongs, #desihiphop, #indianmusic, #ghazal, #qawwali, #bhajan
+गाना, गाने, गीत, संगीत, भजन, कव्वाली, ग़ज़ल, गायक, गायिका, गिटार, तबला, हारमोनियम, सितार, बांसुरी
+gaana, gaane, geet, sangeet, bollywood songs, hindi songs, old hindi songs, punjabi songs, punjabi music, haryanvi songs, bhojpuri songs, desi hip hop, desi rap, indian classical music, bhajan, qawwali, sufi music, arijit singh, shreya ghoshal, diljit dosanjh, ap dhillon, badshah, honey singh, divine rapper, karan aujla, sidhu moose wala, lata mangeshkar, kishore kumar, ar rahman
+
+[cinema]
+#फिल्म, #बॉलीवुड, #bollywood, #bollywoodmovies, #webseries, #hindimovie, #southmovie, #tollywood, #kollywood
+फिल्म, फ़िल्म, फिल्में, सिनेमा, वेब सीरीज, धारावाहिक, बॉलीवुड, अभिनेता, अभिनेत्री, ट्रेलर, रिव्यू फिल्म
+bollywood movie, hindi movie, hindi film, south movie, south indian movie, web series, hindi web series, tv serial, bollywood gossip, movie review hindi, shah rukh khan, srk, salman khan, aamir khan, hrithik, ranbir kapoor, deepika padukone, alia bhatt, prabhas, allu arjun, rrr, baahubali, kgf, pathaan, animal movie
+
+[gaming]
+#bgmi, #freefireindia, #gamingindia, #indiangamer
+bgmi, bgmi india, free fire india, gaming india, indian gamer, ludo king, carrom, techno gamerz, mortal gaming, total gaming
+
+[humour]
+#कॉमेडी, #मज़ाक, #चुटकुले, #funnyindia, #indiancomedy, #desihumour, #desimemes, #indianmemes, #hindicomedy
+कॉमेडी, मज़ाक, मजाक, चुटकुले, चुटकुला, हँसी, हंसी, मज़ेदार, मजेदार, फनी वीडियो
+comedy video hindi, hindi comedy, desi comedy, desi memes, indian memes, chutkule, majak, mazak, mazedar, funny video hindi, roast hindi, carryminati, bb ki vines, ashish chanchlani
+
+[animaux]
+#कुत्ता, #बिल्ली, #petsofindia, #indianpets, #indiedog, #desidog
+कुत्ता, कुत्ते, पिल्ला, बिल्ली, बिल्लियाँ, पालतू जानवर, जानवर, गाय, तोता
+kutta, kutte, billi, indie dog, desi dog, pet lover india
+
+[famille]
+#माँ, #बच्चे, #parentingindia, #indianmom, #momlifeindia, #pregnancyindia, #garbhavastha
+माँ, मां, माता पिता, बच्चा, बच्चे, बच्चों, शिशु, गर्भावस्था, प्रेग्नेंसी, डिलीवरी, परवरिश, परिवार
+bachche, bacche, bachcha, shishu, garbhavastha, pregnancy tips hindi, baby care hindi, parenting tips hindi, indian mom, desi mom, joint family, saas bahu
+
+[auto]
+#गाड़ी, #bikelifeindia, #royalenfield, #carsofindia, #indiancars
+गाड़ी, गाड़ियाँ, कार, बाइक, मोटरसाइकिल, ड्राइविंग
+gaadi, gadi, royal enfield, bullet bike, ktm duke, activa, mahindra thar, scorpio n, fortuner, maruti, swift dzire, tata nexon, modified bike india, car review hindi, bike review hindi
+
+[tech]
+#टेक, #techhindi, #techinhindi, #technicalguruji
+टेक, टेक्नोलॉजी, मोबाइल, फ़ोन, फोन, ऐप, कंप्यूटर, लैपटॉप
+tech in hindi, technical guruji, mobile review hindi, best phone under, phone under 20000, upi, jio, coding in hindi
+
+[argent]
+#पैसा, #शेयरबाजार, #stockmarketindia, #sharemarket, #nifty, #sensex, #investingindia, #personalfinanceindia, #business_india
+पैसा, पैसे, पैसे कमाए, पैसे कैसे कमाए, बचत, निवेश, शेयर बाजार, शेयर मार्केट, म्यूचुअल फंड, बिज़नेस, व्यापार, लोन, टैक्स
+paisa, paise kaise kamaye, paise kamao, share market, stock market india, sensex, nifty 50, mutual fund, demat account, zerodha, groww, business idea hindi, startup india, side income india, income tax india, gst, ca, financial freedom hindi, fd, ppf, home loan india
+
+[sante]
+#स्वास्थ्य, #आयुर्वेद, #ayurveda, #healthtipshindi, #gharelunuskhe
+स्वास्थ्य, सेहत के लिए, आयुर्वेद, आयुर्वेदिक, घरेलू उपाय, डॉक्टर, दवा, दवाई, बीमारी, इलाज, मानसिक स्वास्थ्य, तनाव, डिप्रेशन, नींद
+ayurveda, ayurvedic, gharelu upay, gharelu nuskhe health, health tips hindi, doctor advice hindi, dawai, ilaj, bimari, mental health hindi, tanav, neend
+
+[nature]
+#प्रकृति, #बागवानी, #gardeningindia, #terracegarden, #indiangarden
+प्रकृति, बागवानी, पौधे, पौधा, बगीचा, फूल, पेड़, पर्यावरण, खेती
+bagwani, terrace garden, balcony garden india, gardening tips hindi, paudhe, kheti, organic farming india, tulsi plant, money plant
+
+[danse]
+#नृत्य, #डांस, #bollywooddance, #kathak, #bharatanatyam, #garba, #bhangra, #dandiya
+नृत्य, डांस, नाच, कथक, भरतनाट्यम, गरबा, भांगड़ा, डांडिया
+bollywood dance, dance cover bollywood, garba dance, bhangra dance, dandiya night, kathak dance, bharatanatyam dance, giddha, lavani, sangeet dance
+
+[art]
+#कला, #चित्रकारी, #indianart, #madhubani, #rangoli, #mehndiart
+कला, चित्रकारी, पेंटिंग, रंगोली, मधुबनी, हस्तकला
+madhubani, madhubani painting, warli art, warli, kalamkari, pattachitra, rangoli art, mehndi art, mandala art india, handicraft india
+
+[actu]
+#समाचार, #खबर, #ख़बर, #राजनीति, #इतिहास, #hindinews, #indianpolitics
+समाचार, ख़बर, खबर, खबरें, ताज़ा खबर, राजनीति, सरकार, चुनाव, मोदी, संसद, इतिहास, भारत का इतिहास, मुगल, स्वतंत्रता संग्राम
+hindi news, breaking news hindi, indian politics, lok sabha, rajya sabha, election india, chunav, bjp, congress party, modi ji, rahul gandhi, indian history, bharat ka itihas, mughal empire, mughal, maratha, shivaji maharaj, freedom struggle india
+
+[spiritualite]
+#भक्ति, #भजन, #राम, #कृष्ण, #शिव, #महादेव, #हनुमान, #गणेश, #मंदिर, #पूजा, #ज्योतिष, #राशिफल, #jaishreeram, #harharmahadev, #radheradhe, #jaimatadi, #bhakti, #mahadev, #krishna, #shiv
+भक्ति, भगवान, राम, श्री राम, जय श्री राम, कृष्ण, श्री कृष्ण, राधे राधे, शिव, महादेव, हर हर महादेव, हनुमान, बजरंगबली, गणेश, गणपति, दुर्गा, माता रानी, मंदिर, पूजा, आरती, मंत्र, गीता, भगवद गीता, रामायण, महाभारत, ज्योतिष, राशिफल, कुंडली, वास्तु
+bhakti, bhagwan, jai shree ram, shri ram, radhe radhe, radhe krishna, har har mahadev, mahadev, bholenath, hanuman ji, bajrangbali, ganpati bappa, ganpati, ganesh ji, mata rani, jai mata di, aarti, puja vidhi, mantra jaap, bhagavad gita, ramayan, mahabharat, jyotish, rashifal, kundli, vastu tips, astrology hindi, waheguru, gurbani
+
+[evenements]
+#शादी, #दुल्हन, #indianwedding, #shaadi, #desiwedding, #bigfatindianwedding, #bridal_india, #diwali, #holi, #navratri, #karwachauth, #rakshabandhan, #eid_india
+शादी, शादी की तैयारी, दुल्हन, दूल्हा, बारात, मेहंदी की रस्म, हल्दी, संगीत की रात, विदाई, सगाई, जन्मदिन, जन्मदिन मुबारक, दिवाली, दीपावली, होली, नवरात्रि, दशहरा, करवा चौथ, रक्षाबंधन, राखी, छठ पूजा, त्योहार
+shaadi, shadi, desi wedding, indian wedding, big fat indian wedding, dulhan, dulha, baraat, haldi ceremony, mehndi ceremony, sangeet ceremony, vidaai, sagai, engagement india, roka, janamdin, happy birthday hindi, diwali, deepawali, holi, navratri, durga puja, dussehra, karwa chauth, raksha bandhan, rakhi, chhath puja, ganesh chaturthi, onam, pongal, lohri, baisakhi, tyohar

@@ -1,0 +1,103 @@
+# Bahasa Indonesia (+ quelques mots malais)
+
+[cuisine]
+#resep, #resepmasakan, #resepmudah, #resepsimple, #resepviral, #resepkue, #masak, #masakan, #masakanrumahan, #masakanindonesia, #kuliner, #makanan, #makananenak, #cemilan, #camilan, #kue, #kuekering, #jajanan, #idemasak, #menuharian, #menusahur, #menubuka, #airfryerindonesia, #resepdiet, #bekal, #bekalsekolah
+resep, resep masakan, resep mudah, resep simple, resep praktis, resep viral, resep kue, resep rumahan, masak, masakan, memasak, masakan rumahan, masakan indonesia, masakan sehari hari, ide masak, ide masakan, menu harian, menu masakan, menu sahur, menu buka puasa, kuliner, makanan, makanan enak, enak banget, cemilan, camilan, jajanan, kue, kue kering, kue basah, bolu, brownies kukus, martabak, pisang goreng, nasi goreng, nasi uduk, nasi kuning, nasi liwet, nasi padang, rendang, sate, sate ayam, soto, soto ayam, bakso, mie ayam, mie goreng, indomie, rawon, gado gado, pecel, rujak, sambal, sambal matah, sambal terasi, ayam goreng, ayam geprek, ayam bakar, ayam penyet, opor ayam, gulai, semur, tumis, tumisan, sayur, sayuran, sayur asem, sayur lodeh, tempe, tempe goreng, tahu isi, ikan goreng, ikan bakar, udang, cumi, telur, telur dadar, perkedel, bakwan, gorengan, cireng, cilok, seblak, batagor, siomay, pempek, risoles, lumpia, klepon, onde onde, es teh, es kopi, es campur, es buah, kolak, wedang, jamu, bumbu, bumbu dapur, bekal, bekal anak, bekal suami, bekal sekolah, air fryer resep, kukus, panggang, goreng, sarapan, makan siang, makan malam, diet sehat, menu diet, tanpa oven, tanpa mixer
+masak masak, makan enak, malay recipe, resipi, resipi mudah, masakan malaysia, nasi lemak, roti canai, laksa, mee goreng
+
+[escapades]
+#jalanjalan, #liburan, #wisata, #wisataindonesia, #travelindonesia, #explorenusantara, #pesonaindonesia, #traveling_id, #pantai, #gunung, #pendakian, #mendaki, #camping_id, #bali, #lombok, #labuanbajo, #rajaampat, #yogyakarta, #jogja, #bandung, #malang
+!jalan jalan, jalanjalan, liburan, wisata, tempat wisata, objek wisata, destinasi wisata, wisata alam, wisata kuliner, wisata murah, liburan murah, liburan keluarga, staycation, butuh healing, perjalanan, itinerary bali, rekomendasi tempat, tiket pesawat, tiket murah, bandara, hotel murah, villa bali, penginapan, homestay, pantai, pulau, gunung, pendakian, naik gunung, mendaki, air terjun, danau, sunrise gunung, sunset pantai, pemandangan, snorkeling indonesia, diving indonesia, bali, ubud, canggu, nusa penida, lombok, gili, labuan bajo, komodo, raja ampat, yogyakarta, jogja, bandung, bromo, dieng, belitung, toba, borobudur, prambanan, lebaran mudik, mudik
+melancong, cuti cuti malaysia, percutian
+
+[tables]
+#kulinerjakarta, #kulinerbandung, #kulinerjogja, #kulinersurabaya, #kulinerbali, #kulinermalang, #kafe, #cafejakarta, #ngopi, #kopi, #tempatnongkrong, #nongkrong, #warung, #streetfoodindonesia, #jajananviral
+kuliner jakarta, kuliner bandung, kuliner jogja, kuliner surabaya, kuliner bali, kuliner malam, kuliner viral, kafe, kafe hits, cafe hits, ngopi, ngopi santai, kedai kopi, coffee shop jakarta, tempat nongkrong, nongkrong, warung, warung makan, warteg, angkringan, rumah makan, restoran, resto, review makanan, review resto, mukbang indonesia, makan di, wajib coba, murah meriah, harga terjangkau, all you can eat jakarta, buffet hotel, street food indonesia, pasar malam, pujasera
+
+[mouvement]
+#olahraga, #olahragarutin, #fitnessindonesia, #gym_id, #workoutdirumah, #senam, #lari, #yogaindonesia, #diet, #dietsehat, #turunberatbadan, #hidupsehat
+olahraga, olahraga rutin, olahraga di rumah, workout di rumah, latihan, latihan otot, fitness indonesia, nge gym, ngegym, angkat beban, otot, senam, senam aerobik, senam pagi, lari, lari pagi, jogging pagi, maraton indonesia, bersepeda, gowes, sepeda, berenang, renang, sepak bola, futsal, bulu tangkis, badminton indonesia, pencak silat, silat, yoga indonesia, pilates indonesia, peregangan, turun berat badan, menurunkan berat badan, berat badan, perut buncit, kalori, defisit kalori, protein indonesia, hidup sehat, pola hidup sehat, gaya hidup sehat
+
+[inspirations]
+#dekorasirumah, #rumahminimalis, #inspirasirumah, #desaininterior, #kamartidur, #rumahku, #beresberes, #bersihbersih, #tipsrumah, #diyindonesia, #kerajinantangan, #lifehacksindonesia
+dekorasi rumah, dekor rumah, rumah minimalis, inspirasi rumah, desain interior, desain rumah, renovasi rumah, kamar tidur, ruang tamu, dapur minimalis, kamar mandi, kos kosan, kamar kos, dekor kamar, room tour indonesia, beres beres, bersih bersih, bersih bersih rumah, rapi rapi, tips rumah, tips beres rumah, perabot, perabotan, lemari, lampu hias, tanaman hias, karpet, gorden, kerajinan tangan, kerajinan, prakarya, bikin sendiri, ide kreatif, tips dan trik, trik, life hack indonesia
+
+[style]
+#fashionhijab, #hijab, #hijabstyle, #hijabers, #hijabtutorial, #ootdhijab, #ootdindonesia, #outfitindonesia, #fashionwanita, #fashionpria, #batik, #makeupindonesia, #makeuptutorial_id, #skincareindonesia, #skincareroutine_id, #rambut, #nailart_id, #parfum
+fashion hijab, hijab, hijab style, hijabers, tutorial hijab, hijab segi empat, pashmina, khimar, gamis, abaya indonesia, ootd hijab, outfit hijab, outfit kuliah, outfit kerja, ootd indonesia, baju, baju muslim, pakaian, kemeja, celana, rok, dress indonesia, kaos, jaket, sepatu, sandal, aksesoris, kalung, cincin, anting, gelang, batik, kebaya, makeup indonesia, tutorial makeup, makeup natural, makeup simple, bedak, lipstik, lipstick lokal, bulu mata, eyeshadow lokal, skincare indonesia, skincare lokal, rutinitas skincare, kulit berminyak, kulit kering, kulit sensitif, jerawat, bekas jerawat, flek hitam, kusam, mencerahkan, sunscreen lokal, serum lokal, rambut, rambut rontok, potong rambut, model rambut, cat rambut, catok, kuku, nail art, parfum lokal, wangi, barbershop indonesia, brand lokal
+
+[culture]
+#buku, #bukubagus, #rekomendasibuku, #membaca, #bacabuku, #booktokindonesia, #novel, #puisi, #podcastindonesia, #museum, #pameran, #teater
+buku, buku bagus, rekomendasi buku, membaca, baca buku, kutu buku, novel, novel romantis, novel indonesia, puisi, sastra, sastra indonesia, penulis, penerbit, toko buku, perpustakaan, komik, webtoon indonesia, teater, pertunjukan, pameran, pameran seni, museum indonesia, kebudayaan, podcast indonesia, wayang, gamelan
+
+[apprendre]
+#belajar, #belajarbersama, #edukasi, #pendidikan, #mahasiswa, #kuliah, #sekolah, #ujian, #utbk, #snbt, #belajarbahasainggris, #bahasainggris, #ilmu, #faktaunik, #tahukahkamu, #tipsbelajar, #sejarah
+belajar, belajar bersama, belajar bahasa inggris, bahasa inggris, kosakata, edukasi, pendidikan, ilmu, ilmu pengetahuan, pengetahuan umum, fakta unik, fakta menarik, tahukah kamu, mahasiswa, kuliah, kampus, sekolah, siswa, ujian, utbk, snbt, cpns, beasiswa, tips belajar, cara belajar, sains, fisika, kimia, biologi, matematika, filsafat, psikologi, karier, lowongan kerja, wawancara kerja, cv kreatif
+
+[shopping]
+#belanja, #belanjaonline, #shopee, #shopeehaul, #shopeefinds, #racunshopee, #tokopedia, #tiktokshopindonesia, #promo, #diskon, #flashsale, #racun, #haulshopee, #unboxing_id
+belanja, belanja online, shopee, shopee haul, racun shopee, racun tiktok, racun, kena racun, tokopedia, lazada, tiktok shop indonesia, promo, diskon, flash sale, gratis ongkir, voucher, cashback indonesia, murah, murah banget, harga murah, checkout, keranjang kuning, link di bio, barang murah, barang viral, review jujur, unboxing paket, paket datang, haul belanja
+
+[musique]
+#musik, #musikindonesia, #lagu, #lagubaru, #laguindonesia, #dangdut, #koplo, #indie_id, #konser, #cover_lagu, #covermusik, #nyanyi, #gitar_id
+musik, musik indonesia, lagu, lagu baru, lagu indonesia, lagu viral, lagu galau, lirik, lirik lagu, nyanyi, menyanyi, penyanyi, band indonesia, konser, festival musik, dangdut, koplo, dangdut koplo, campursari, pop indonesia, indie indonesia, gitar, main gitar, piano cover indonesia, cover lagu, akustik, kunci gitar, chord gitar
+
+[cinema]
+#film, #filmindonesia, #rekomendasifilm, #filmhoror, #drakor, #dramakorea, #anime, #series_id, #nonton, #netflixindonesia, #bioskop
+film indonesia, rekomendasi film, film horor, film horor indonesia, nonton film, nonton, bioskop, series indonesia, sinetron, drakor, drama korea, dracin, drama china, anime indonesia, sub indo, review film, trailer film, aktor, aktris, sutradara
+
+[gaming]
+#game, #gamer_id, #gamers_id, #mobilelegends, #mlbb, #freefire, #pubgm, #genshinimpact, #mabar, #esportsindonesia
+game, gamer indonesia, main game, game online, game hp, mobile legends, mlbb, ml, free fire, ff indonesia, pubg mobile, mabar, push rank, esports indonesia, streamer indonesia, game baru
+
+[humour]
+#lucu, #ngakak, #kocak, #receh, #lawak, #komedi, #meme_id, #memeindonesia, #prank, #humor
+lucu, lucu banget, ngakak, ngakak parah, kocak, receh, humor receh, lawak, lawakan, komedi, komedian, stand up indonesia, meme indonesia, video lucu, video ngakak, prank indonesia, jokes bapak bapak, plesetan
+
+[animaux]
+#kucing, #kucinglucu, #kucingku, #anjing, #anjinglucu, #hewan, #hewanpeliharaan, #petindonesia, #anabul, #catlover_id
+kucing, kucing lucu, kucingku, kucing oren, anak kucing, anjing lucu, anak anjing, anabul, hewan, hewan peliharaan, binatang, adopsi kucing, dokter hewan, kelinci, hamster indonesia, burung, ikan hias, kura kura, makanan kucing
+
+[famille]
+#ibu, #ibuhamil, #kehamilan, #bayi, #bayibaru, #anak, #parenting_id, #parentingindonesia, #keluarga, #mpasi, #menyusui, #momindonesia, #ayah
+ibu hamil, kehamilan, hamil, hamil muda, melahirkan, persalinan, caesar, sesar, menyusui, asi eksklusif, popok, mpasi, menu mpasi, bayi, bayi baru lahir, newborn indonesia, balita, anak anak, anakku, anak pertama, parenting indonesia, tips parenting, pola asuh, keluarga, keluarga kecil, ayah, bunda, mama muda, mamah muda, ibu rumah tangga, irt, mainan anak
+
+[auto]
+#mobil, #motor, #motorindonesia, #otomotif, #modifikasi, #modifikasimotor, #bengkel, #touring, #mobilbaru
+mobil, mobil baru, mobil bekas, otomotif, motor indonesia, motor baru, modifikasi, modifikasi motor, modif motor, bengkel, servis motor, servis mobil, ganti oli, velg, knalpot, cuci mobil, nyetir, belajar nyetir, sim, touring motor, vespa indonesia, nmax, beat motor, honda beat, avanza, xpander, pajero, innova
+
+[tech]
+#teknologi, #gadget, #hp, #reviewhp, #smartphone_id, #iphoneindonesia, #android, #laptop, #ai, #kecerdasanbuatan, #programmer, #coding_id
+teknologi, gadget, hp, review hp, hp murah, hp gaming, smartphone indonesia, android indonesia, laptop murah, laptop gaming, komputer, aplikasi, aplikasi gratis, kecerdasan buatan, ai indonesia, programmer, coding indonesia, belajar coding, tips hp, trik hp
+
+[argent]
+#keuangan, #uang, #investasi, #saham, #crypto_id, #bisnis, #bisnisonline, #usaha, #ideusaha, #jualan, #cuan, #nabung, #menabung, #financialplanning_id
+keuangan, keuangan pribadi, uang, cari uang, menghasilkan uang, investasi, investasi saham, saham, reksadana, emas, crypto indonesia, bisnis, bisnis online, bisnis rumahan, ide usaha, peluang usaha, modal kecil, jualan, jualan online, dropship indonesia, reseller, cuan, nabung, menabung, tabungan, gaji, gajian, utang, pinjol, kpr, umkm
+
+[sante]
+#kesehatan, #sehat, #kesehatanmental, #mentalhealth_id, #psikolog, #dokter, #tipssehat, #herbal
+kesehatan, tips sehat, kesehatan mental, psikolog, cemas, kecemasan, depresi, stres, overthinking, dokter, rumah sakit, puskesmas, perawat, obat, sakit kepala, demam, flu, batuk, maag, diabetes, darah tinggi, kolesterol, menstruasi, haid, gizi, ahli gizi, susah tidur, insomnia, dokter gigi, herbal, obat herbal, bpjs
+
+[nature]
+#alam, #tanaman, #tanamanhias, #berkebun, #kebun, #urbanfarming_id, #bunga, #lingkungan, #hutan, #lestari
+alam, keindahan alam, tanaman, tanaman hias, merawat tanaman, berkebun, kebun, urban farming, hidroponik, pupuk, bibit, panen, bunga, pohon, hutan, lingkungan, lingkungan hidup, perubahan iklim, sampah plastik, daur ulang, zero waste indonesia, hidup di desa
+
+[danse]
+#dance_id, #jogetviral, #joget, #tariantradisional, #tari, #koreografi
+joget, joget viral, goyang, tari, tarian, tari tradisional, tari saman, tari jaipong, tari kecak, koreografi, dance cover indonesia, dance viral
+
+[art]
+#seni, #lukisan, #menggambar, #gambar, #ilustrasi, #rajut, #rajutan, #kerajinan, #fotografi, #batiktulis, #tato
+seni, seniman, lukisan, melukis, menggambar, ilustrasi, sketsa, cat air, rajut, rajutan, merajut, sulam, menjahit, jahit, keramik, tanah liat, fotografi, fotografer, kaligrafi, tato, batik tulis, mural
+
+[actu]
+#berita, #beritaterkini, #beritaviral, #politik, #sejarah, #pemilu, #ekonomi, #indonesia_news
+berita, berita terkini, berita hari ini, berita viral, jurnalis, politik, pemerintah, presiden, dpr, pemilu, pilpres, pilkada, undang undang, unjuk rasa, ekonomi, inflasi, perang, sejarah, sejarah indonesia, kemerdekaan, penjajahan, majapahit, sriwijaya, soekarno
+
+[spiritualite]
+#islam, #muslim, #dakwah, #ceramah, #kajian, #hijrah, #doa, #quran, #alquran, #sholat, #ramadhan, #puasa, #sedekah, #zodiak, #ramalan, #tarot_id
+dakwah, ceramah, kajian, kajian islam, hijrah, doa, doa harian, alquran, al quran, ngaji, mengaji, tilawah, sholat, shalat, sholat tahajud, tahajud, dzikir, zikir, sedekah, ustadz, ustadzah, pengajian, pondok pesantren, santri, ramadhan, ramadan indonesia, puasa, sahur, buka puasa, tarawih, lebaran, idul fitri, umroh, haji, zodiak, ramalan, ramalan zodiak, primbon, weton, gereja, rohani
+
+[evenements]
+#pernikahan, #nikah, #wedding_id, #weddingindonesia, #pengantin, #akadnikah, #lamaran, #prewedding, #ulangtahun, #ultah, #pesta, #lebaran, #natal, #tahunbaru, #imlek
+pernikahan, nikah, menikah, akad, akad nikah, resepsi, resepsi pernikahan, pengantin, pengantin baru, gaun pengantin, tunangan, prewedding, seserahan, mahar, siraman, tasyakuran, ulang tahun, ultah, selamat ulang tahun, pesta, pesta ulang tahun, kue ulang tahun, kado, natal, tahun baru, imlek, kemerdekaan 17 agustus, agustusan

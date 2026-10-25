@@ -1,0 +1,68 @@
+# Mots trop courants (toutes langues) : jamais retenus comme mot seul. « #mot » dans un fichier de langue passe outre.
+# Mêmes règles de repli que l'app (accents retirés pour le latin) : « más » = « mas ».
+
+# réseaux sociaux, génériques partout
+video videos vidéo tiktok tiktoker fyp fy fypage foryou foryoupage fyppage pourtoi pourtoii parati paravoce perte fuerdich voorjou senin icin keşfet kesfet explore explorepage viral viralvideo trend trending trends tendance
+reel reels short shorts insta instagram instagood youtube youtuber facebook twitter snapchat capcut duet stitch pov storytime challenge
+love amour amor amore liebe liefde aşk ask kärlek miłość cinta
+life vie vida vita leben leven hayat liv zycie hidup
+best top new nouveau nouvelle meilleur meilleure mejor melhor migliore beste beter best day days jour jours time today now part follow like likes share subscribe comment comments
+cute beautiful amazing happy fun cool nice wow omg wtf haha hahaha mdr ptdr jaja kkk kkkk xd vibes vibe mood aesthetic tips tricks idea ideas
+please merci thanks thank grazie danke gracias obrigado obrigada tesekkurler terima kasih dziekuje tack
+real true fake easy hard simple facile rapide quick fast good bad great big small little
+oui non yes no si sim nao ja nee evet hayir tak nie ya tidak ok okay
+
+# français
+le la les un une des de du et ou mais donc or ni car que qui quoi dont ce cet cette ces mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs
+je tu il elle on nous vous ils elles moi toi lui eux me te se en y au aux avec sans pour par sur sous dans chez vers entre depuis pendant avant apres
+est sont suis es etre avoir ai as avons avez ont fait faire fais va vais vont aller peut peux pouvoir veux vouloir dit dire voir vu pris prend
+tout tous toute toutes tres trop plus moins bien mal aussi encore deja jamais toujours rien quelque chose ici la-bas voila voici comme quand comment pourquoi
+pas ne fois petit petite grand grande gros vrai vraie ca cela ceci celui celle hier demain soir matin
+partie suite episode1 part1 truc trucs gens personne monde vrai genre style2
+
+# anglais
+the a an and or but so of to in on at for with without by from up down out over into about this that these those my your his her its our their
+i you he she it we they me him them is are was were be been being have has had do does did will would can could should may might must
+what which who when where why how all any some every each more most other such only own same than too very just also not
+get got make made go going gone come take see look know think want need let say said back still even really thing things stuff people way well
+
+# espagnol / portugais / italien
+el los las uno unos unas del al y o pero que quien como cuando donde por para con sin sobre entre muy mas menos todo toda todos todas este esta esto ese esa eso
+mi mis tu tus su sus yo ella ellos nosotros es son fue ser estar esta estoy hay tiene tener hacer hace puede bien aqui alli ahora hoy siempre nunca tambien solo
+o os um uma uns umas do da dos das no na nos nas em ao aos e mas porque com sem sobre muito pouco tudo isso isto esse essa eu ele ela voce nos eles
+sao foi ser estar tem ter fazer faz pode bem aqui agora hoje sempre nunca tambem so ate entao
+il lo gli uno una di da in con su per tra fra e ed ma che chi come quando dove perche molto poco tutto tutti questo questa quello quella io lui lei noi voi loro
+sono sei siamo essere avere ho hai ha fare fa puo bene qui ora oggi sempre mai anche solo cosa casa
+rico rica sal sol mar pan pane come chi per con sin cane
+
+# allemand / néerlandais / suédois
+der die das ein eine einen einem einer und oder aber dass wer wie wann wo warum mit ohne fur auf aus bei nach von zu zum zur im am an ist sind war bin sein haben hat hatte
+ich du er sie es wir ihr mein dein sehr mehr auch nur noch schon immer nie heute jetzt hier gut alles was kein nicht tag gift kind rat hell arm bad reis
+de het een en of maar dat wie hoe wanneer waar waarom met zonder voor op uit bij naar van te is zijn was ben hebben heeft ik jij hij zij wij jullie mijn heel meer ook alleen nog al altijd nooit vandaag nu hier goed alles niet geen
+och att det som en ett den jag du han hon vi ni de men eller med utan for pa av till fran ar var har hade min din mycket mer ocksa bara redan alltid aldrig idag nu har bra allt inte ingen
+mat hem barn kul dans dom bil2
+
+# turc / indonésien / polonais
+ve veya ama icin ile bir bu su o ben sen biz siz onlar cok daha en gibi kadar sonra once simdi bugun burada var yok degil mi mu ne nasil neden kim
+et can bal hal deniz
+yang dan di ke dari ini itu untuk dengan tidak ada akan saya aku kamu dia kami kita mereka sudah belum juga hanya lagi sangat lebih bisa harus mau bukan karena jadi
+ibu kok jalan nih dong deh sih aja banget
+i w z na do od po za o ze we jest sa byl byla to ten ta te jak gdy gdzie dlaczego co kto ja ty on ona my wy oni moj twoj bardzo wiecej tez tylko juz zawsze nigdy dzis teraz tu dobrze wszystko nie
+pan pani gra pies
+
+# russe
+и в не на я что это как для с со по к у о из за от до но а же ли бы мы вы он она они мой твой его её наш ваш так там тут вот уже еще ещё всё все очень можно нужно надо есть был была было быть
+сегодня сейчас здесь когда где почему кто тоже только просто день дом
+
+# arabe (et arabizi)
+في من على الى إلى عن مع هذا هذه ذلك تلك هو هي هم انا أنا انت أنت نحن كان كانت يكون لا لم لن ما ماذا كيف لماذا متى اين أين كل بعض جدا ايضا أيضا فقط الان اليوم هنا و او أو ثم لكن قد الله
+inshallah mashallah habibi habibti yalla wallah khalas ya3ni dua
+
+# hindi / hinglish
+और का की के को से में पर है हैं था थी थे यह वह ये वो मैं तुम आप हम भी तो ही नहीं क्या कैसे क्यों कब कहाँ बहुत अब आज यहाँ सब कुछ एक
+aur ka ki ke ko se mein par hai hain tha yeh woh main tum aap hum bhi toh hi nahi kya kaise kyun kab kahan bahut ab aaj sab kuch ek desi bhai yaar ghar
+
+# japonais / coréen / chinois
+これ それ あれ する です ます した こと もの よう ため から まで など とても 今日 私 僕
+그리고 그래서 하지만 이것 그것 저것 정말 진짜 오늘 우리 나는 너무
+我们 你们 他们 这个 那个 一个 什么 怎么 为什么 今天 现在 真的 非常 可以 没有 就是
