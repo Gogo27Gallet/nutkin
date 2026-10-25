@@ -1,0 +1,153 @@
+package app.nutkin.data.sync
+
+import android.content.Context
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import app.nutkin.NutkinApp
+import app.nutkin.data.NutkinDb
+import app.nutkin.data.Prefs
+import app.nutkin.data.SaveRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.TimeUnit
+
+sealed interface SyncState {
+    /** Pas de serveur configuré : base locale seule (c'est le mode par défaut). */
+    data object Disabled : SyncState
+    data object SignedOut : SyncState
+    data class CodeSent(val email: String) : SyncState
+    data class Idle(val email: String, val lastSyncAt: Long) : SyncState
+    data class Syncing(val email: String) : SyncState
+    data class Error(val message: String, val signedIn: Boolean) : SyncState
+}
+
+/** Chef d'orchestre : connexion par code, synchro déclenchée après chaque modification, et en tâche de fond. */
+class SyncManager(
+    private val context: Context,
+    private val db: NutkinDb,
+    private val prefs: Prefs,
+    private val repo: SaveRepository,
+    private val scope: CoroutineScope,
+    private val auth: SupabaseAuth?,
+    private val backend: SyncBackend,
+) {
+    val enabled get() = auth != null
+    private val _state = MutableStateFlow<SyncState>(initial())
+    val state: StateFlow<SyncState> = _state.asStateFlow()
+    private val mutex = Mutex()
+    private var pending: Job? = null
+
+    private fun initial(): SyncState = when {
+        auth == null -> SyncState.Disabled
+        auth.signedIn -> SyncState.Idle(prefs.syncEmail, prefs.lastSyncAt)
+        else -> SyncState.SignedOut
+    }
+
+    fun start() {
+        if (!enabled) return
+        repo.onChanged = { if (auth!!.signedIn) syncSoon() }
+        if (auth!!.signedIn) {
+            schedulePeriodic()
+            syncSoon(0)
+        }
+    }
+
+    fun requestCode(email: String) = scope.launch {
+        runCatching { auth!!.sendCode(email.trim()) }
+            .onSuccess { _state.value = SyncState.CodeSent(email.trim()) }
+            .onFailure { _state.value = SyncState.Error(it.message ?: "Envoi impossible", false) }
+    }
+
+    fun verify(code: String) = scope.launch {
+        val email = prefs.syncEmail
+        runCatching { auth!!.verify(email, code) }
+            .onSuccess { schedulePeriodic(); syncNow() }
+            .onFailure { _state.value = SyncState.Error("Code incorrect ou expiré", false) }
+    }
+
+    fun cancelCode() { _state.value = SyncState.SignedOut }
+
+    fun signOut() {
+        auth?.signOut()
+        WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)
+        _state.value = if (enabled) SyncState.SignedOut else SyncState.Disabled
+    }
+
+    /** Regroupe les écritures rapprochées en une seule synchro. */
+    fun syncSoon(delayMs: Long = 4_000) {
+        if (!enabled || !auth!!.signedIn) return
+        pending?.cancel()
+        pending = scope.launch { delay(delayMs); syncNow() }
+    }
+
+    suspend fun syncNow(): SyncReport? {
+        if (!enabled || !auth!!.signedIn) return null
+        return mutex.withLock {
+            val email = prefs.syncEmail
+            _state.value = SyncState.Syncing(email)
+            try {
+                val report = SyncEngine(db, prefs, backend).run()
+                report.newSaveIds.forEach { repo.scheduleEnrich(it) }
+                _state.value = SyncState.Idle(email, prefs.lastSyncAt)
+                report
+            } catch (e: SyncException) {
+                if (e.code == 401) { auth.signOut(); _state.value = SyncState.Error("Reconnecte-toi pour synchroniser", false) }
+                else _state.value = SyncState.Error(e.message ?: "Synchro impossible", true)
+                null
+            } catch (e: java.io.IOException) {
+                _state.value = SyncState.Error("Hors ligne : on réessaie plus tard", true)
+                null
+            }
+        }
+    }
+
+    /**
+     * Lien public (lecture seule) vers un instantané de la playlist, ou null sans serveur / sans connexion.
+     * Le lien reste valable même si la playlist change ensuite : c'est une photo du moment.
+     */
+    suspend fun shareLink(collectionId: Long): String? {
+        val b = backend as? SupabaseBackend ?: return null
+        if (!enabled || !auth!!.signedIn) return null
+        val (c, list) = repo.playlistForShare(collectionId) ?: return null
+        val token = java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+        val byId = repo.placesBySave()
+        val items = org.json.JSONArray(list.take(app.nutkin.data.PlaylistShare.MAX_ITEMS).map {
+            org.json.JSONObject().put("url", it.url).put("title", it.title).put("author", it.author).put("platform", it.platform)
+                .put("thumbnail", it.thumbnailUrl ?: org.json.JSONObject.NULL).put("place", it.placeName)
+                .put("lat", it.lat ?: org.json.JSONObject.NULL).put("lon", it.lon ?: org.json.JSONObject.NULL)
+                .put("places", org.json.JSONArray(byId[it.id].orEmpty().map { p -> SaveRepository.placeJson(p) }))
+        })
+        b.createShare(token, c.name, c.emoji, items)
+        return app.nutkin.BuildConfig.SHARE_BASE_URL.trimEnd('/') + "/#" + token
+    }
+
+    private fun schedulePeriodic() {
+        val req = PeriodicWorkRequestBuilder<SyncWorker>(6, TimeUnit.HOURS)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES).build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, req)
+    }
+
+    private companion object { const val PERIODIC = "sync-periodic" }
+}
+
+class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val sync = (applicationContext as NutkinApp).container.sync
+        sync.syncNow()
+        return if (sync.state.value is SyncState.Error && (sync.state.value as SyncState.Error).signedIn) Result.retry() else Result.success()
+    }
+}

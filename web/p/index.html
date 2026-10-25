@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Playlist Nutkin</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#0b0b0d;--fg:#fff;--mut:#9a9aa2;--card:#17171a;--line:#26262b}
+@media (prefers-color-scheme:light){:root{--bg:#f6f6f7;--fg:#0b0b0d;--mut:#6c6c74;--card:#fff;--line:#e6e6ea}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:640px;margin:0 auto;padding:32px 16px 64px}h1{font-size:28px;margin:0 0 4px}p.sub{color:var(--mut);margin:0 0 24px}
+a.item{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:18px;padding:10px;margin-bottom:10px;text-decoration:none;color:inherit}
+a.item img{width:64px;height:64px;border-radius:12px;object-fit:cover;background:var(--line);flex:none}
+.t{font-weight:600}.m{color:var(--mut);font-size:13px}
+footer{margin-top:32px;color:var(--mut);font-size:13px;text-align:center}footer a{color:inherit}
+</style></head><body><main id="app"><p class="sub">Chargement…</p></main>
+<script>
+// Renseigne ton projet (clé anon = publique ; la lecture passe par la fonction get_playlist_share).
+const SUPABASE_URL="https://YOUR-PROJECT.supabase.co", ANON_KEY="YOUR-ANON-KEY";
+const el=document.getElementById("app");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const safe=u=>/^https?:\/\//i.test(u)?u:"#";
+(async()=>{
+  const token=location.hash.slice(1);
+  if(!token){el.innerHTML='<p class="sub">Lien incomplet.</p>';return}
+  try{
+    const r=await fetch(SUPABASE_URL+"/rest/v1/rpc/get_playlist_share",{method:"POST",headers:{apikey:ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({p_token:token})});
+    const d=await r.json();
+    if(!d){el.innerHTML='<p class="sub">Cette playlist n’existe plus.</p>';return}
+    document.title=d.title+" · Nutkin";
+    el.innerHTML=`<h1>${esc(d.emoji)} ${esc(d.title)}</h1><p class="sub">${d.items.length} trouvaille${d.items.length>1?"s":""} · rangé avec Nutkin</p>`+
+      d.items.map(i=>`<a class="item" href="${esc(safe(i.url))}" target="_blank" rel="noopener noreferrer">${i.thumbnail?`<img src="${esc(safe(i.thumbnail))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<img alt="">'}<div><div class="t">${esc(i.title||i.url)}</div><div class="m">${esc(i.author)}${i.place?" · 📍 "+esc(i.place):""}</div></div></a>`).join("")+
+      '<footer>Nutkin · Garde tout. Retrouve tout.</footer>';
+  }catch(e){el.innerHTML='<p class="sub">Impossible de charger la playlist.</p>'}
+})();
+</script></body></html>

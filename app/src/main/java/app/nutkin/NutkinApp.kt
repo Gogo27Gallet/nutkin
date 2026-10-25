@@ -1,0 +1,56 @@
+package app.nutkin
+
+import android.app.Application
+import app.nutkin.billing.BillingManager
+import app.nutkin.core.MetadataFetcher
+import app.nutkin.data.LinkSaver
+import app.nutkin.data.NutkinDb
+import app.nutkin.data.Prefs
+import app.nutkin.data.SaveRepository
+import app.nutkin.data.ai.DirectJevClassifier
+import app.nutkin.data.ai.EdgeAiClassifier
+import app.nutkin.data.sync.LocalOnlyBackend
+import app.nutkin.data.sync.SupabaseAuth
+import app.nutkin.data.sync.SupabaseBackend
+import app.nutkin.data.sync.SyncManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+class AppContainer(app: Application) {
+    val prefs = Prefs(app)
+    val db = NutkinDb.build(app)
+    private val http = MetadataFetcher.defaultClient()
+    val fetcher = MetadataFetcher(http)
+    val repository = SaveRepository(app, db, prefs, http)
+    val billing = BillingManager(app, prefs)
+    val linkSaver = LinkSaver(repository, fetcher)
+
+    /** Base locale seule tant que SUPABASE_URL / SUPABASE_ANON_KEY ne sont pas fournis (local.properties). */
+    val sync: SyncManager = run {
+        val url = BuildConfig.SUPABASE_URL
+        val key = BuildConfig.SUPABASE_ANON_KEY
+        val auth = if (url.isNotBlank() && key.isNotBlank()) SupabaseAuth(http, url, key, prefs) else null
+        val backend = if (auth != null) SupabaseBackend(http, url, key, auth) else LocalOnlyBackend
+        if (auth != null) repository.ai = EdgeAiClassifier(http, url, key, auth)
+        // Test : clé OpenRouter directe (local.properties) -> Jev sans serveur ni compte ; sinon fonction serveur Supabase.
+        if (BuildConfig.OPENROUTER_API_KEY.isNotBlank()) {
+            repository.ai = DirectJevClassifier(http, BuildConfig.OPENROUTER_API_KEY)
+            repository.aiNeedsAccount = false
+        }
+        SyncManager(app, db, prefs, repository, CoroutineScope(SupervisorJob() + Dispatchers.Default), auth, backend)
+    }
+}
+
+class NutkinApp : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        app.nutkin.core.Gazetteer.loader = { assets.open("places.tsv").bufferedReader().use { it.readText() } }
+        container = AppContainer(this)
+        container.billing.start()
+        container.sync.start()
+    }
+}

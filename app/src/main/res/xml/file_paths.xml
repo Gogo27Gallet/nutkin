@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Seul le dossier des exports partagés est exposé, jamais la base ni les vignettes. -->
+    <cache-path name="shared" path="shared/" />
+</paths>

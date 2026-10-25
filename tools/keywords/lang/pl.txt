@@ -1,0 +1,101 @@
+# Polski (ł → l, ą/ę/ś/ź/ż/ć/ń/ó → a/e/s/z/z/c/n/o)
+
+[cuisine]
+#przepis, #przepisy, #przepisnaobiad, #gotowanie, #gotujzemną, #gotujzemna, #kuchnia, #kuchniapolska, #jedzenie, #obiad, #kolacja, #śniadanie, #sniadanie, #ciasto, #ciasta, #wypieki, #domowejedzenie, #zdrowejedzenie, #fit, #fitprzepisy, #szybkieprzepisy, #prosteprzepisy, #airfryerpolska
+przepis, przepisy, przepis na, prosty przepis, szybki przepis, proste przepisy, szybkie przepisy, przepis babci, gotowanie, gotować, gotuję, gotuj ze mną, kuchnia polska, domowe jedzenie, domowy obiad, obiad, obiadek, kolacja, śniadanie, sniadanie, przekąska, przekąski, deser, desery, ciasto, ciasta, ciasteczka, sernik, szarlotka, makowiec, pączki, faworki, babka, drożdżówki, wypieki, pieczenie, chleb domowy, pierogi, pierogi ruskie, gołąbki, bigos, żurek, barszcz, rosół, zupa, zupy, zupa pomidorowa, ogórkowa, kotlet schabowy, schabowy, mielone, kotlety mielone, placki ziemniaczane, kluski, kopytka, naleśniki, racuchy, gulasz, leczo, kurczak, pierś z kurczaka, mięso, wieprzowina, wołowina, ryba, łosoś, jajka, jajecznica, ziemniaki, frytki, ryż, makaron, sałatka, surówka, warzywa, pomidory, ogórki, cebula, czosnek, grzyby, ser, twaróg, śmietana, masło, mąka, cukier, kiszonki, kiszone ogórki, przetwory, dżem, fit przepisy, zdrowe jedzenie, dieta przepisy, bez glutenu, wegańskie, wegetariańskie, frytkownica beztłuszczowa, piekarnik, patelnia, co na obiad, pomysł na obiad, jadłospis
+
+[escapades]
+#podróże, #podroze, #podróż, #wakacje, #urlop, #wycieczka, #zwiedzanie, #turystyka, #góry, #gory, #morze, #plaża, #tatry, #zakopane, #bałtyk, #polskajestpiękna, #travelpolska, #roadtrip, #weekendowywyjazd
+podróże, podroze, podróż, podroz, podróżowanie, podróżnik, wakacje, na wakacjach, urlop, wycieczka, wycieczki, wyjazd, wyjazdy, weekendowy wyjazd, city break polska, zwiedzanie, zwiedzać, co zobaczyć, co warto zobaczyć, gdzie pojechać, atrakcje, atrakcje turystyczne, turystyka, turysta, przewodnik, plan podróży, tanie loty, loty, lotnisko, samolot, pociąg, pkp, walizka, bagaż, hotel tani, nocleg, noclegi, apartament, kemping, pole namiotowe, namiot, kamper, góry, gory, tatry, beskidy, bieszczady, karkonosze, szlak, szlaki, wędrówka, trekking polska, szczyt, schronisko, morze, bałtyk, plaża, plaże, jezioro, jeziora, mazury, wodospad, zachód słońca, wschód słońca, widoki, krajobraz, zamki, stare miasto, kraków, gdańsk, wrocław, warszawa, zakopane, sopot, poznań, toruń, chorwacja wakacje, grecja wakacje, all inclusive polska
+
+[tables]
+#restauracja, #restauracje, #gdziezjeść, #gdziezjesc, #jedzeniewarszawa, #krakówfood, #kawiarnia, #kawa, #brunch, #śniadaniemiasto, #foodporn_pl, #streetfoodpolska, #bar, #pub
+restauracja, restauracje, gdzie zjeść, gdzie zjesc, jedzenie na mieście, na mieście, najlepsza restauracja, polecam restaurację, knajpa, knajpy, knajpka, bar mleczny, kawiarnia, kawiarnie, kawa, kawka, cukiernia, piekarnia, lodziarnia, lody, pizzeria polska, burgerownia, kebab polska, food truck polska, street food polska, piwo rzemieślnicze, piwiarnia, pub polska, bar koktajlowy, drinki, brunch warszawa, śniadanie na mieście, recenzja restauracji, testuję, testujemy, nowe miejsce, rezerwacja, michelin polska
+
+[mouvement]
+#siłownia, #silownia, #trening, #treningi, #ćwiczenia, #cwiczenia, #fitness, #fitnesspolska, #bieganie, #joga, #pilates, #odchudzanie, #redukcja, #zdrowystylżycia, #motywacja, #treningwdomu
+siłownia, silownia, na siłowni, trening, treningi, trenować, trener personalny, plan treningowy, ćwiczenia, cwiczenia, ćwiczenia w domu, trening w domu, bez sprzętu, trening siłowy, mięśnie, budowanie masy, redukcja, odchudzanie, schudnąć, chudnięcie, deficyt kaloryczny, kalorie, białko, kreatyna, przysiady, martwy ciąg, wyciskanie, podciąganie, pompki, wykroki, deska ćwiczenie, brzuch, płaski brzuch, pośladki, nogi, dzień nóg, plecy, ramiona, cardio polska, bieganie, biegacz, maraton polska, półmaraton, rower, jazda na rowerze, pływanie, basen, wspinaczka, boks, sztuki walki, piłka nożna, siatkówka, tenis polska, joga, pilates polska, rozciąganie, mobilność, rozgrzewka, regeneracja, kontuzja, fizjoterapia, zdrowy styl życia, motywacja do ćwiczeń, przed i po, przemiana
+
+[inspirations]
+#wnętrza, #wnetrza, #aranżacjawnętrz, #mieszkanie, #mojemieszkanie, #dekoracje, #wystrójwnętrz, #remont, #zróbtosam, #diy, #porządki, #sprzątanie, #organizacja, #lifehack, #minimalizm
+wnętrza, wnetrza, aranżacja wnętrz, wystrój wnętrz, projekt wnętrza, mieszkanie, moje mieszkanie, małe mieszkanie, kawalerka, remont, remont mieszkania, metamorfoza, przed i po remoncie, sypialnia, salon polska, kuchnia aranżacja, łazienka, balkon, przedpokój, dekoracje, dekoracja, ozdoby, porządki, sprzątanie, sprzątanie domu, rutyna sprzątania, organizacja domu, przechowywanie, szafa, szuflady, zrób to sam, majsterkowanie, meble, sofa polska, lampa, oświetlenie, rośliny doniczkowe, świeczki, poduszki, dywan, zasłony, lustro, tapeta, malowanie ścian, minimalizm, styl skandynawski, przytulnie, triki, lifehacki, porady domowe
+
+[style]
+#moda, #modadamska, #modameska, #stylizacja, #stylizacje, #outfit, #ootd, #styl, #ubrania, #makijaż, #makijaz, #uroda, #pielęgnacja, #pielegnacja, #pielęgnacjatwarzy, #paznokcie, #włosy, #wlosy, #fryzura, #perfumy, #lumpeks, #vinted
+moda, moda damska, moda męska, stylizacja, stylizacje, outfit polska, styl, ubrania, ciuchy, sukienka, sukienki, spódnica, spodnie, jeansy, koszula, bluzka, sweter, bluza, kurtka, płaszcz, marynarka, garnitur, buty, sneakersy, kozaki, szpilki, sandały, torebka, torebki, biżuteria, kolczyki, naszyjnik, bransoletka, pierścionek, okulary przeciwsłoneczne, czapka, pasek, szalik, lumpeks, second hand polska, makijaż, makijaz, makijaż dzienny, podkład, korektor, puder, rozświetlacz, eyeliner polska, tusz do rzęs, rzęsy, brwi, pomadka, błyszczyk, pielęgnacja, pielęgnacja twarzy, pielęgnacja skóry, krem do twarzy, krem z filtrem, serum polska, trądzik, pryszcze, przebarwienia, cera tłusta, cera sucha, zmarszczki, paznokcie, hybrydy, manicure polska, lakier do paznokci, włosy, wlosy, pielęgnacja włosów, fryzura, fryzury, strzyżenie, kręcone włosy, długie włosy, krótkie włosy, farbowanie włosów, szampon, odżywka, maska do włosów, perfumy, zapach, fryzjer, barber polska, broda
+
+[culture]
+#książki, #ksiazki, #książka, #czytanie, #booktokpolska, #bookstagrampl, #polecamksiążkę, #recenzja, #powieść, #poezja, #podcast, #teatr, #muzeum, #wystawa, #kultura
+książki, ksiazki, książka, ksiazka, czytanie, czytam, czytelnik, czytelniczka, polecam książkę, polecajki książkowe, recenzja książki, powieść, kryminał, kryminały, fantastyka, romans książka, poezja, wiersz, wiersze, literatura, pisarz, pisarka, autor polska, wydawnictwo, księgarnia, biblioteka, komiks, komiksy, teatr, spektakl, musical polska, kabaret, muzeum, muzea, wystawa, wystawy, galeria polska, kultura, podcast polska, wywiad, audiobook, audiobooki, sienkiewicz, mickiewicz, szymborska, tokarczuk, wiedźmin książka
+
+[apprendre]
+#nauka, #uczęsię, #studia, #student, #studentka, #matura, #egzamin, #sesja, #angielski, #językangielski, #nauka_angielskiego, #ciekawostki, #wiedza, #historia
+nauka, uczyć się, uczę się, ucz się ze mną, studia, studiować, student polska, studentka, studenci, uczelnia, uniwersytet, egzamin, egzaminy, matura, matura 2026, notatki, metody nauki, języki obce, angielski, język angielski, nauka angielskiego, słówka, gramatyka, wymowa, ciekawostki, ciekawostka, wiedza, czy wiesz, fakty, nauka ścisła, fizyka, chemia, biologia, matematyka, astronomia, filozofia, psychologia, szukanie pracy, rozmowa kwalifikacyjna, cv polska, kariera
+
+[shopping]
+#zakupy, #promocja, #promocje, #rabat, #kodrabatowy, #wyprzedaż, #okazja, #allegro, #haul, #temupolska, #shein_pl, #lidl, #biedronka, #rossmann, #hebe
+zakupy, na zakupach, kupiłam, kupiłem, promocja, promocje, rabat, kod rabatowy, zniżka, wyprzedaż, okazje, tanio, ceny, darmowa dostawa, link w bio, gdzie kupić, allegro, allegro haul, temu haul, aliexpress polska, biedronka, lidl polska, rossmann promocja, hebe, action polska, pepco, sinsay, recenzja produktu, unboxing polska, paczka, warto kupić
+
+[musique]
+#muzyka, #muzykapolska, #polskirap, #rap, #disco_polo, #discopolo, #koncert, #festiwal, #piosenka, #cover, #gitara, #pianino, #śpiew
+muzyka, muzyka polska, piosenka, piosenki, nowa piosenka, nowy singiel, nowy album, tekst piosenki, śpiewać, śpiew, piosenkarka, piosenkarz, wokalista, zespół muzyczny, koncert, koncerty, trasa koncertowa, festiwal muzyczny, open er, opener, pol and rock, polski rap, raper, disco polo, gitara, gitarzysta, pianino, perkusja, skrzypce, akordy, nuty, lekcje gry, cover polska, dawid podsiadło, sanah, quebonafide, taco hemingway, kizo, doda, krzysztof krawczyk
+
+[cinema]
+#film, #filmy, #serial, #seriale, #kino, #polecamfilm, #netflixpolska, #anime, #horror
+filmy, polecam film, film na wieczór, co obejrzeć, seriale, sezon, nowy sezon, odcinek, odcinki, kino, w kinie, premiera kinowa, zwiastun, recenzja filmu, film akcji, komedia romantyczna, horrory, animacja, bajka, bajki, film dokumentalny, aktor polska, aktorka, reżyser, lektor, napisy, dubbing polski
+
+[gaming]
+#gry, #gra, #gracz, #gaming, #gamingpolska, #ps5, #xbox, #nintendo, #twitch, #streamer, #minecraft, #fortnite, #planszówki, #grypl
+gry, gry komputerowe, gry wideo, granie, gracz, gracze, gram w, konsola, nowa gra, recenzja gry, najlepsze gry, darmowe gry, planszówki, gry planszowe, gra planszowa, gry karciane, streamer polska, wiedźmin 3, cyberpunk polska
+
+[humour]
+#śmieszne, #smieszne, #humor, #memy, #mem, #polskiememy, #żart, #zart, #kabaret, #beka, #śmiech
+śmieszne, smieszne, śmieszne filmiki, humor polska, memy, mem, polskie memy, żart, żarty, dowcip, dowcipy, beka, śmiech, kabaret humor, parodia polska, skecz, prank polska
+
+[animaux]
+#kot, #koty, #kotek, #kocięta, #pies, #psy, #piesek, #szczeniak, #zwierzęta, #zwierzaki, #adopcja, #schronisko
+kot, koty, kotek, kotki, kocięta, mój kot, piesek, pieski, szczeniak, szczeniaczek, mój pies, zwierzęta, zwierzaki, zwierzątka, adopcja zwierząt, schronisko dla zwierząt, weterynarz, królik, chomik, papuga, ptaki, koń, konie, żółw, akwarium, karma dla kota, karma dla psa, śmieszne zwierzęta
+
+[famille]
+#mama, #macierzyństwo, #ciąża, #ciaza, #dziecko, #dzieci, #niemowlak, #noworodek, #rodzina, #rodzicielstwo, #tata, #karmieniepiersią
+rodzina, moja rodzina, mama polska, mamusia, macierzyństwo, tata, tatuś, ojcostwo, rodzice, rodzicielstwo, wychowanie, ciąża, ciaza, w ciąży, tydzień ciąży, poród, cesarka, połóg, karmienie piersią, pieluchy, rozszerzanie diety, niemowlak, noworodek, bobas, maluch, maluszek, dziecko, dzieci, syn, córka, rodzeństwo, bliźniaki, żłobek, przedszkole, szkoła podstawowa, zabawki, urodziny dziecka, bunt dwulatka, nastolatek, babcia, dziadek
+
+[auto]
+#auto, #samochód, #samochody, #motoryzacja, #motocykl, #motocykle, #tuning, #mechanik, #warsztat, #f1
+samochód, samochody, mój samochód, motoryzacja, motocykl, motocykle, motocyklista, skuter, mechanik, warsztat samochodowy, wymiana oleju, hamulce, opony, felgi, lakiernik, myjnia, prawo jazdy, kurs prawa jazdy, egzamin na prawo jazdy, samochód elektryczny, jazda próbna, test samochodu, kupno samochodu, auto używane, kubica
+
+[tech]
+#technologia, #tech, #gadżety, #ai, #sztucznainteligencja, #programowanie, #programista, #telefon, #smartfon, #iphone, #android, #komputer
+technologia, nowe technologie, gadżety, gadzety, sztuczna inteligencja, programowanie, programista, programistka, nauka programowania, telefon, telefony, smartfon, triki iphone, aplikacje, przydatne aplikacje, komputer, laptop polska, składanie komputera, karta graficzna, słuchawki, smartwatch polska, cyberbezpieczeństwo, recenzja telefonu
+
+[argent]
+#pieniądze, #pieniadze, #finanse, #inwestowanie, #inwestycje, #giełda, #akcje, #kryptowaluty, #oszczędzanie, #biznes, #przedsiębiorca, #firma, #nieruchomości
+pieniądze, pieniadze, finanse, finanse osobiste, oszczędzanie, oszczędzać, jak oszczędzać, budżet domowy, zarabianie, zarabiać, jak zarobić, dodatkowy dochód, pasywny dochód, inwestowanie, inwestycje, inwestować, giełda, obligacje, etf polska, kryptowaluty, bitcoin polska, wolność finansowa, biznes, własny biznes, własna firma, przedsiębiorca, działalność gospodarcza, jdg, sprzedaż, marketing polska, nieruchomości, mieszkanie na kredyt, kredyt hipoteczny, wynajem, czynsz, wypłata, pensja, podatki, bank polska, emerytura
+
+[sante]
+#zdrowie, #zdrowiepsychiczne, #psychologia, #psycholog, #terapia, #lęk, #depresja, #medycyna, #lekarz, #pielęgniarka, #dietetyk, #adhd
+zdrowie, zdrowie psychiczne, psychologia polska, psycholog, psychoterapia, terapia, terapeuta, lęk, nerwica, atak paniki, depresja, stres polska, wypalenie, samoocena, emocje, medycyna, lekarz, lekarka, szpital, pielęgniarka, apteka, leki, objawy, choroba, choroby, ból głowy, migrena, grypa, przeziębienie, gorączka, alergia, cukrzyca, nadciśnienie, nowotwór, rak polska, zdrowie kobiet, ginekolog, miesiączka, dietetyk, dietetyczka, zdrowe odżywianie, bezsenność, dentysta, dermatolog, pierwsza pomoc
+
+[nature]
+#natura, #przyroda, #ogród, #ogrod, #ogrodnictwo, #rośliny, #rosliny, #roślinydoniczkowe, #kwiaty, #ekologia, #klimat, #las
+natura, przyroda, ogród, ogrod, ogrodnictwo, ogrodnik, rośliny, rosliny, roślina, rośliny doniczkowe, pielęgnacja roślin, sukulenty, przesadzanie, ziemia do kwiatów, nawóz, warzywnik, uprawa, nasiona, kwiaty, róże, drzewa, las, lasy, grzybobranie, ptaki polska, owady, pszczoły, motyle, ekologia, środowisko, zmiany klimatu, globalne ocieplenie, recykling, segregacja śmieci, zero waste polska, życie na wsi, wieś
+
+[danse]
+#taniec, #tańczę, #tancerka, #tancerz, #choreografia, #szkołatańca, #balet, #salsa, #bachata
+taniec, tańczyć, tańczę, tancerka, tancerz, szkoła tańca, kurs tańca, lekcja tańca, choreografia, balet polska, taniec towarzyski, taniec nowoczesny, hip hop taniec, salsa taniec, bachata taniec, polonez, studniówka taniec
+
+[art]
+#sztuka, #artysta, #rysunek, #rysowanie, #malarstwo, #ilustracja, #akwarela, #rękodzieło, #rekodzielo, #handmade, #szydełko, #szydelko, #dziergam, #haft, #ceramika, #fotografia, #fotograf, #tatuaż
+sztuka, artysta, artystka, rysunek, rysunki, rysowanie, rysować, szkic, szkicownik, ilustracja, malarstwo, malowanie obrazów, obraz olejny, akwarela, rękodzieło, rekodzielo, szydełko, szydelko, na drutach, dzierganie, haft, haftowanie, szycie, maszyna do szycia, ceramika, glina, fotografia, fotograf, sesja zdjęciowa, kaligrafia, tatuaż, tatuaze, graffiti polska, rzeźba
+
+[actu]
+#wiadomości, #wiadomosci, #polityka, #historia, #historiapolski, #wybory, #rząd, #gospodarka, #świat, #społeczeństwo
+wiadomości, wiadomosci, najnowsze wiadomości, dziennikarz, dziennikarstwo, media polska, polityka, polityk, politycy, rząd, sejm, senat polska, prezydent polska, wybory, głosowanie, ustawa, protest polska, strajk, partia, gospodarka, inflacja polska, kryzys, wojna, konflikt, społeczeństwo, prawa człowieka, historia polski, historia, prl, druga wojna światowa, powstanie warszawskie, solidarność, średniowiecze, ciekawostki historyczne
+
+[spiritualite]
+#duchowość, #duchowosc, #astrologia, #horoskop, #znakzodiaku, #tarot, #medytacja, #bóg, #wiara, #modlitwa, #biblia, #jezus, #kościół
+duchowość, duchowosc, astrologia polska, horoskop, horoskop dzienny, znak zodiaku, znaki zodiaku, baran, byk, bliźnięta, rak znak, lew znak, panna znak, waga znak, skorpion, strzelec, koziorożec, wodnik, ryby znak, tarot polska, karty tarota, manifestacja, prawo przyciągania, afirmacje, medytacja, wiara, modlitwa, modlić się, biblia, jezus, jezus chrystus, kościół, msza, różaniec, katolik, papież
+
+[evenements]
+#ślub, #slub, #wesele, #panna_młoda, #suknia_ślubna, #suknieślubne, #zaręczyny, #wieczórpanieński, #urodziny, #impreza, #święta, #boże_narodzenie, #wigilia, #sylwester, #halloween, #babyshower
+ślub, slub, wesele, nasz ślub, ślub cywilny, ślub kościelny, organizacja wesela, panna młoda, pan młody, para młoda, suknia ślubna, bukiet ślubny, świadkowa, świadek, obrączki, pierścionek zaręczynowy, zaręczyny, oświadczyny, poprawiny, wieczór panieński, wieczór kawalerski, urodziny, wszystkiego najlepszego, sto lat, impreza, imprezka, przyjęcie, balony, chrzest, komunia, pierwsza komunia, święta, boże narodzenie, wigilia, choinka, sylwester, nowy rok, wielkanoc, andrzejki, walentynki, dzień matki, dzień ojca, studniówka

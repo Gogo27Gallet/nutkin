@@ -1,0 +1,4 @@
+<resources>
+    <!-- Écran de démarrage et fond de fenêtre en mode sombre : le même noir que la bibliothèque. -->
+    <color name="canvas">#FF0B0B0C</color>
+</resources>

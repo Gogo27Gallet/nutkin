@@ -1,0 +1,15 @@
+*.iml
+.gradle/
+build/
+local.properties
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+*.keystore
+tools/map-assets/.cache/
+__pycache__/
+
+# archives et APK de test : pas dans le dépôt
+*.zip
+*.apk
