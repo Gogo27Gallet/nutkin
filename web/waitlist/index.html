@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nutkin</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Partage une vidéo, Nutkin la range. Tes trouvailles TikTok, Instagram et YouTube, rangées toutes seules, et tes lieux sur un globe.">
+<meta property="og:title" content="Nutkin · Garde tout. Retrouve tout.">
+<meta property="og:description" content="Tes trouvailles TikTok, Instagram et YouTube, rangées toutes seules. Tes lieux sur un globe.">
+<meta property="og:image" content="assets/globe.webp">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&family=Fraunces:opsz,wght@9..144,700&display=swap">
+<style>
+/* Le site prolonge l'app : mêmes surfaces sombres, Figtree serré, Fraunces réservé aux titres « playlist », pilule blanche. */
+:root{
+  --canvas:#0b0b0c; --surface:#1a1a1d; --deep:#2a2a2e; --line:#26262b;
+  --ink:#fff; --ink2:#e4e4e8; --muted:#9a9aa3; --faint:#5e5e66;
+  --blue:#5b8cff; --flag:#3d7bff; --blue-soft:#16213b; --green:#1fbf5b; --space:#03050b;
+  --display:"Figtree",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --serif:"Fraunces",ui-serif,Georgia,"Times New Roman",serif;
+  --pill:999px; --card:22px; --sheet:28px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 17px/1.5 var(--display);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--canvas)}
+img{max-width:100%;display:block}
+a{color:inherit}
+button{font-family:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:12px}
+
+/* ---------- barre ---------- */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:rgba(11,11,12,.72);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px)}
+.bar .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.bar .rail{position:absolute;left:0;bottom:0;height:2px;width:calc(var(--read,0) * 100%);background:#fff;opacity:.85}
+.brand{display:flex;align-items:center;gap:10px;font:800 21px/1 var(--display);letter-spacing:-.03em;text-decoration:none}
+.mark{width:30px;height:30px;border-radius:9px;background:#fff;display:grid;place-items:center}
+.mark svg{width:18px;height:18px}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:var(--pill);font:700 16px/1 var(--display);cursor:pointer;text-decoration:none;transition:transform .15s ease}
+.pill:active{transform:scale(.97)}
+.pill.white{background:#fff;color:#0b0b0d;padding:14px 22px}
+.bar .pill.white{padding:11px 18px;font-size:15px}
+
+/* ---------- hero ---------- */
+.hero{padding-block:clamp(28px,6vw,64px) clamp(40px,6vw,80px);overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(32px,5vw,72px);align-items:center}
+.soon{font:600 15px var(--display);color:var(--muted);display:flex;align-items:center;gap:10px}
+.soon i{width:7px;height:7px;border-radius:50%;background:var(--green)}
+h1{font:900 clamp(52px,8.2vw,112px)/.9 var(--display);letter-spacing:-.055em;margin:20px 0 24px}
+h1 span{display:block;transform:translateX(calc(var(--hp,0) * -40px))}
+h1 span + span{font:700 1em/.98 var(--serif);letter-spacing:-.035em;color:var(--ink2);transform:translateX(calc(var(--hp,0) * 60px))}
+.lede{font-size:clamp(18px,1.6vw,21px);color:var(--muted);max-width:33ch;margin:0 0 30px}
+.lede b{color:var(--ink);font-weight:600}
+
+.join{display:flex;gap:10px;flex-wrap:wrap;max-width:520px}
+.join input{flex:1 1 230px;min-width:0;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--pill);padding:16px 22px;font:500 17px var(--display);transition:border-color .2s}
+.join input::placeholder{color:var(--faint)}
+.join input:focus{outline:none;border-color:var(--blue)}
+.join input[type=tel]{flex-basis:180px}
+.join .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.fine{margin:12px 0 0;font-size:14px;color:var(--faint);max-width:52ch}
+.status{margin-top:10px;font:600 15px var(--display);color:var(--muted)}
+.status:empty{display:none}
+.status.err{color:#ff7a7a}
+.done{display:none;align-items:center;gap:14px;background:var(--surface);border-radius:var(--card);padding:16px 18px;max-width:520px}
+.done.on{display:flex;animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+.ok{flex:none;width:44px;height:44px;border-radius:50%;background:var(--green);display:grid;place-items:center}
+.ok path{stroke-dasharray:30;stroke-dashoffset:30;animation:draw .5s .15s forwards}
+.done b{display:block;font:700 17px var(--display)}
+.done span{color:var(--muted);font-size:15px}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pop{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
+
+/* ---------- téléphone et écrans (communs) ---------- */
+.phone{position:relative;aspect-ratio:9/19;width:100%;border-radius:48px;background:#000;padding:10px;box-shadow:0 0 0 1px #2c2c31,0 50px 110px -30px rgba(91,140,255,.35),0 30px 60px -20px rgba(0,0,0,.8)}
+.screen{position:relative;height:100%;border-radius:39px;overflow:hidden;background:#000}
+.video{position:absolute;inset:0;transition:background .6s}
+.appbar{position:absolute;left:0;right:0;top:0;padding:18px 16px 0;display:flex;align-items:center;justify-content:center;gap:16px;font:700 15px var(--display);color:rgba(255,255,255,.6);z-index:1}
+.appbar b{color:#fff;border-bottom:2px solid #fff;padding-bottom:4px}
+.appbar .ttl{color:#fff;font:800 19px var(--display);letter-spacing:-.02em}
+.appbar .l{position:absolute;left:16px;font-size:18px;color:#fff}
+.appbar .r{position:absolute;right:16px;font-size:18px;color:#fff}
+.video .big{position:absolute;left:0;right:0;top:22%;text-align:center;font-size:112px;filter:drop-shadow(0 18px 30px rgba(0,0,0,.45))}
+.video .cap{position:absolute;left:18px;right:70px;bottom:92px;font:500 14px/1.35 var(--display);color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.video .cap b{display:block;font:700 15px var(--display);margin-bottom:4px}
+.video .side{position:absolute;right:10px;bottom:150px;display:grid;gap:16px;justify-items:center}
+.video .side i{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.14);font-style:normal;font-size:18px;color:#fff}
+.video .side .sh{transition:transform .2s,background .2s}
+.video .side .sh.tap{transform:scale(.84);background:rgba(255,255,255,.45)}
+.progress{position:absolute;left:14px;right:14px;bottom:70px;height:3px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:#fff;animation:prog 6s linear infinite}
+@keyframes prog{to{width:100%}}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#121214;border-radius:var(--sheet) var(--sheet) 0 0;padding:10px 16px 18px;box-shadow:0 -20px 50px rgba(0,0,0,.55)}
+.grab{width:38px;height:5px;border-radius:3px;background:#3a3a40;margin:0 auto 12px}
+.sh-head{display:flex;align-items:center;gap:10px;font:700 16px var(--display);margin-bottom:12px}
+.sh-head .mark{width:24px;height:24px;border-radius:7px}
+.sh-head .mark svg{width:14px;height:14px}
+.preview{display:flex;gap:12px;align-items:center;background:var(--surface);border-radius:18px;padding:10px;margin-bottom:14px}
+.preview .th{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font-size:28px}
+.preview b{font:700 14px/1.25 var(--display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.preview span{display:block;font-size:12px;color:var(--muted)}
+.q{font:600 13px var(--display);color:var(--muted);margin:0 0 8px}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface);color:var(--ink2);border-radius:var(--pill);padding:8px 11px;font:600 13px var(--display);transition:background .35s,color .35s,transform .35s cubic-bezier(.2,1.6,.4,1)}
+.chip.on{background:#fff;color:#0b0b0d;transform:scale(1.06)}
+.reason{display:flex;align-items:center;gap:8px;font:600 13px var(--display);color:var(--blue);margin-bottom:12px;opacity:0;transform:translateY(6px);transition:all .35s}
+.reason.on{opacity:1;transform:none}
+.found{border:1.5px solid var(--blue);background:var(--blue-soft);border-radius:16px;padding:10px 12px;margin-bottom:12px;display:none}
+.found.on{display:block;animation:pop .45s cubic-bezier(.2,1.3,.4,1)}
+.found b{font:700 14px var(--display)}
+.found b em{font-style:normal;color:var(--blue)}
+.found .list{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.found .list span{background:#0f1830;border-radius:var(--pill);padding:5px 9px;font:600 12px var(--display);color:var(--ink2)}
+.go{width:100%;background:#fff;color:#0b0b0d;border:0;border-radius:var(--pill);padding:14px;font:700 15px var(--display);display:flex;justify-content:center;align-items:center;gap:8px;transition:background .3s,color .3s}
+.go.saved{background:var(--green);color:#fff}
+
+/* ---------- démo pas à pas (hero) ---------- */
+.demo{justify-self:center;width:min(100%,360px)}
+.screen .sheet,.screen .sys{transition:transform .5s cubic-bezier(.2,.9,.2,1)}
+.screen .sheet{transform:translateY(105%)}
+.screen .sheet.up{transform:none}
+.sys{position:absolute;left:8px;right:8px;bottom:8px;background:#1c1c1f;border-radius:26px;padding:14px 12px 16px;transform:translateY(115%);z-index:2}
+.sys.up{transform:none}
+.sys .t{font:600 13px var(--display);color:var(--muted);text-align:center;margin-bottom:12px}
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;font:600 11px var(--display);color:var(--ink2)}
+.apps div{display:grid;gap:6px;justify-items:center}
+.apps i{width:50px;height:50px;border-radius:15px;display:grid;place-items:center;font-style:normal;font-size:23px;background:var(--deep)}
+.apps .nk i{background:#fff}
+.apps .nk i svg{width:27px;height:27px}
+.video .big{animation:breathe 5s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.08) rotate(3deg)}}
+.video .side i{background:none;width:40px;height:40px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.45))}
+.video .side i svg{width:34px;height:34px}
+.video .side .sh{position:relative;border-radius:50%;transition:transform .2s}
+.video .side .sh::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:2px solid #fff;opacity:0;transform:scale(.7)}
+.video .side .sh.pulse::after{animation:ring 1s ease-out infinite}
+@keyframes ring{0%{opacity:.9;transform:scale(.7)}100%{opacity:0;transform:scale(1.5)}}
+.video .side .sh.tap{transform:scale(.82)}
+.video .side .lbl{font:600 10px var(--display);color:#fff;margin-top:-10px}
+.scan{position:relative;background:var(--surface);border-radius:16px;padding:10px 12px;margin-bottom:12px;overflow:hidden}
+.scan .st{font:700 12px var(--display);color:var(--muted);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.scan .st i{width:7px;height:7px;border-radius:50%;background:var(--blue);animation:blink .9s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.scan p{margin:0;font:500 13px/1.45 var(--display);color:var(--ink2)}
+.scan p span{border-radius:6px;transition:background .3s,color .3s,box-shadow .3s}
+.scan p span.hl-tag{background:#fff;color:#0b0b0d;box-shadow:0 0 0 2px #fff}
+.scan p span.hl-place{background:var(--blue);color:#fff;box-shadow:0 0 0 2px var(--blue)}
+.scan .beam{position:absolute;top:0;bottom:0;width:60px;left:-70px;background:linear-gradient(90deg,transparent,rgba(91,140,255,.35),transparent)}
+.scan.on .beam{animation:beam 1.1s ease-in-out 2}
+@keyframes beam{to{left:110%}}
+.toast{position:absolute;left:50%;top:70px;transform:translate(-50%,-20px);opacity:0;z-index:4;background:#fff;color:#0b0b0d;border-radius:var(--pill);padding:10px 16px;font:700 14px var(--display);display:flex;align-items:center;gap:8px;white-space:nowrap;transition:all .45s cubic-bezier(.2,1.3,.4,1);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast i{width:20px;height:20px;border-radius:50%;background:var(--green);display:grid;place-items:center}
+.finger{position:absolute;left:0;top:0;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:rgba(255,255,255,.4);border:2px solid rgba(255,255,255,.85);z-index:6;opacity:0;pointer-events:none;transition:transform .6s cubic-bezier(.4,0,.2,1),opacity .3s;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.finger.on{opacity:1}
+.finger.tap{animation:tap .32s ease}
+@keyframes tap{50%{width:30px;height:30px;margin:-15px 0 0 -15px;background:rgba(255,255,255,.75)}}
+.seq{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:6px;counter-reset:s}
+.seq li{counter-increment:s;display:flex;align-items:center;gap:10px;font:600 15px var(--display);color:var(--faint);transition:color .3s}
+.seq li::before{content:counter(s);flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:800 12px var(--display);background:var(--surface);color:var(--faint);transition:all .3s}
+.seq li.on{color:#fff}
+.seq li.on::before{background:#fff;color:#0b0b0d}
+.seq li.past{color:var(--muted)}
+.seq li.past::before{background:var(--green);color:#fff;content:"✓"}
+.picker{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+.picker button{background:var(--surface);color:var(--ink2);border:0;border-radius:var(--pill);padding:9px 14px;font:600 14px var(--display);cursor:pointer;transition:all .2s}
+.picker button[aria-pressed="true"]{background:#fff;color:#0b0b0d}
+
+/* ---------- globe ---------- */
+.world{position:relative;padding-block:clamp(40px,6vw,80px) 0}
+.world-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:28px;align-items:end;margin-bottom:28px}
+.world-head h2{font:900 clamp(40px,5.6vw,76px)/.95 var(--display);letter-spacing:-.05em;margin:0;max-width:13ch}
+.world-head p{color:var(--muted);font-size:19px;margin:0;max-width:40ch}
+.globe-stage{position:relative;height:clamp(600px,88vh,860px);overflow:hidden;background:var(--space);border-radius:calc(44px * (1 - var(--gp,0)));transform:scale(calc(.9 + var(--gp,0) * .1));transform-origin:50% 0;margin-inline:max(0px,env(safe-area-inset-left,0px))}
+.stars{position:absolute;inset:0;background:
+  radial-gradient(1px 1px at 12% 18%,rgba(255,255,255,.8),transparent),radial-gradient(1px 1px at 82% 12%,rgba(255,255,255,.6),transparent),
+  radial-gradient(1.4px 1.4px at 66% 78%,rgba(255,255,255,.7),transparent),radial-gradient(1px 1px at 28% 66%,rgba(255,255,255,.5),transparent),
+  radial-gradient(1px 1px at 92% 52%,rgba(255,255,255,.6),transparent),radial-gradient(1.2px 1.2px at 45% 9%,rgba(255,255,255,.7),transparent),
+  radial-gradient(1px 1px at 7% 88%,rgba(255,255,255,.5),transparent),radial-gradient(1px 1px at 55% 95%,rgba(255,255,255,.4),transparent),
+  radial-gradient(1px 1px at 35% 30%,rgba(255,255,255,.5),transparent),radial-gradient(1px 1px at 75% 40%,rgba(255,255,255,.4),transparent),
+  radial-gradient(120% 90% at 50% 45%,#0b1638,var(--space) 72%);transform:translateY(calc(var(--gp,0) * -30px))}
+#globe{position:absolute;inset:0}
+.globe-fallback{position:absolute;inset:0;display:none}
+.globe-fallback img{width:100%;height:100%;object-fit:cover}
+.no-webgl .globe-fallback{display:block}
+.maplibregl-map{overflow:hidden;position:relative;-webkit-tap-highlight-color:rgba(0,0,0,0)}
+.maplibregl-canvas{position:absolute;left:0;top:0}
+.maplibregl-canvas-container.maplibregl-interactive{cursor:grab}
+.maplibregl-canvas-container.maplibregl-interactive:active{cursor:grabbing}
+.maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right,.maplibregl-ctrl-top-left,.maplibregl-ctrl-top-right{display:none}
+
+/* interface de la carte, comme dans l'app */
+.ui{position:absolute;z-index:3}
+.ui-chips{left:16px;right:16px;bottom:96px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.ui-chips::-webkit-scrollbar{display:none}
+.ui-chips button{flex:none;display:inline-flex;align-items:center;gap:7px;background:rgba(26,26,29,.92);color:#fff;border:0;border-radius:var(--pill);padding:11px 15px;font:600 15px var(--display);cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.ui-chips button[aria-pressed="true"]{background:#fff;color:#0b0b0d}
+.ui-chips button .c{font-size:12px;color:var(--muted)}
+.ui-chips button[aria-pressed="true"] .c{color:#555}
+.ui-search{left:16px;right:16px;bottom:24px;display:flex;align-items:center;gap:12px;background:#0b0b0c;border-radius:var(--pill);padding:0 20px;height:58px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.ui-search svg{flex:none;opacity:.7}
+.ui-search input{flex:1;min-width:0;background:none;border:0;color:#fff;font:500 17px var(--display)}
+.ui-search input::placeholder{color:var(--muted)}
+.ui-search input:focus{outline:none}
+.ui-btns{right:16px;top:16px;display:grid;gap:12px}
+.ui-btns button{width:54px;height:54px;border-radius:50%;border:0;background:#0b0b0c;color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 2px rgba(255,255,255,.12),0 10px 22px rgba(0,0,0,.45)}
+.ui-btns #compass svg{transition:transform .2s}
+.ui-count{left:16px;top:16px;font:800 26px/1 var(--display);letter-spacing:-.03em}
+.ui-count span{display:block;font:500 14px var(--display);color:var(--muted);margin-top:4px;letter-spacing:0}
+.hint{position:absolute;left:50%;top:22px;transform:translateX(-50%);z-index:3;font:600 13px var(--display);color:rgba(255,255,255,.65);background:rgba(10,12,20,.55);padding:6px 12px;border-radius:var(--pill);pointer-events:none;transition:opacity .5s;white-space:nowrap}
+.hint.gone{opacity:0}
+.place{position:absolute;left:16px;right:16px;bottom:16px;z-index:5;max-width:420px;background:#141416;border-radius:26px;padding:16px;display:grid;gap:12px;transform:translateY(calc(100% + 30px));transition:transform .5s cubic-bezier(.2,.9,.2,1);box-shadow:0 -10px 40px rgba(0,0,0,.5)}
+.place.on{transform:none}
+.place .top{display:flex;gap:12px;align-items:center;padding-right:40px}
+.place .ic{flex:none;width:56px;height:56px;border-radius:16px;background:var(--surface);display:grid;place-items:center;font-size:30px}
+.place b{display:block;font:800 19px/1.2 var(--display);letter-spacing:-.01em}
+.place .meta{color:var(--muted);font-size:14px}
+.place .meta em{font-style:normal;color:var(--blue)}
+.place .others{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.place .others button{flex:none;display:inline-flex;gap:6px;align-items:center;background:var(--surface);color:#fff;border:0;border-radius:var(--pill);padding:8px 12px;font:600 13px var(--display);cursor:pointer}
+.place .others button[aria-pressed="true"]{background:#fff;color:#0b0b0d}
+.place .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.place .row a{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:var(--surface);color:#fff;border-radius:var(--pill);padding:13px;font:700 15px var(--display)}
+.place .row a.primary{background:#fff;color:#0b0b0d}
+.place .x{position:absolute;right:14px;top:14px;width:36px;height:36px;border-radius:50%;border:0;background:var(--surface);color:#fff;font-size:20px;cursor:pointer}
+.attrib{position:absolute;right:16px;bottom:96px;z-index:2;font-size:11px;color:rgba(255,255,255,.35);display:none}
+
+/* ---------- partout ---------- */
+.marquee{padding-block:clamp(70px,10vw,130px) clamp(30px,5vw,60px);overflow:hidden}
+.marquee .intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:28px;align-items:end;margin-bottom:40px}
+.marquee h2{font:900 clamp(40px,5.6vw,76px)/.95 var(--display);letter-spacing:-.05em;margin:0;max-width:13ch}
+.marquee .intro p{color:var(--muted);font-size:19px;margin:0;max-width:40ch}
+.track{display:flex;gap:clamp(28px,4vw,56px);white-space:nowrap;font:900 clamp(48px,8vw,120px)/1 var(--display);letter-spacing:-.05em;color:var(--deep);transform:translateX(calc(var(--mp,0) * -40%))}
+.track + .track{transform:translateX(calc(-30% + var(--mp,0) * 30%));margin-top:10px}
+.track b{color:#fff;font-weight:900}
+
+/* ---------- règles : une phrase qui s'allume au défilement ---------- */
+.rules{padding-block:clamp(60px,9vw,120px)}
+.rules p{font:800 clamp(30px,4.4vw,58px)/1.12 var(--display);letter-spacing:-.035em;margin:0;max-width:22ch}
+.rules p span{color:#fff;opacity:var(--o,.18);transition:opacity .25s}
+.rules small{display:block;margin-top:24px;color:var(--muted);font-size:16px;max-width:52ch}
+
+/* ---------- final ---------- */
+.final{padding-block:clamp(60px,9vw,120px)}
+.final .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:end}
+.final h2{font:900 clamp(40px,5.6vw,76px)/.95 var(--display);letter-spacing:-.05em;margin:0}
+.final h2 span{font:700 1em/1 var(--serif);letter-spacing:-.03em;color:var(--ink2)}
+
+footer{border-top:1px solid var(--line);padding-block:28px calc(28px + env(safe-area-inset-bottom,0px));color:var(--faint);font-size:14px}
+footer .wrap{display:flex;gap:20px;justify-content:space-between;flex-wrap:wrap}
+footer nav{display:flex;gap:18px;flex-wrap:wrap}
+footer a{text-decoration:none}
+
+@media (max-width:900px){
+  .hero .wrap,.final .wrap,.world-head,.marquee .intro{grid-template-columns:minmax(0,1fr)}
+  .lede{max-width:none}
+  .globe-stage{height:clamp(560px,86vh,760px);margin-inline:max(10px,env(safe-area-inset-left,0px))}
+  .place{max-width:none}
+}
+@media (max-width:480px){
+  .bar .pill.white{display:none}
+  .join .pill.white{width:100%}
+  .ui-count{font-size:22px}
+  .hint{left:16px;transform:none;top:74px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+  h1 span,.track,.globe-stage,.stars{transform:none!important}
+  .rules p span{opacity:1!important}
+}
+</style>
+</head>
+<body>
+<header class="bar" id="bar">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Nutkin">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#0b0b0d" d="M5 3h3.2l7.6 11.4V3H19v18h-3.2L8.2 9.6V21l-1.6-1.6L5 21z"/></svg></span>
+      Nutkin
+    </a>
+    <a class="pill white" href="#rejoindre">Rejoindre la liste</a>
+  </div>
+  <div class="rail" aria-hidden="true"></div>
+</header>
+
+<main id="top">
+  <section class="hero" id="hero">
+    <div class="wrap">
+      <div>
+        <p class="soon"><i></i>Android et iOS, bientôt. Liste d'attente ouverte.</p>
+        <h1><span>Garde tout.</span><span>Retrouve tout.</span></h1>
+        <p class="lede">Une vidéo TikTok, un reel, une page web : <b>partage-la à Nutkin</b>, elle file toute seule dans la bonne playlist. Les lieux cités se posent sur ton globe.</p>
+        <form class="join" id="join-top" novalidate>
+          <input type="email" id="email-top" name="email" placeholder="ton@email.com" autocomplete="email" required aria-label="Adresse e-mail">
+          <input type="tel" id="phone-top" name="phone" placeholder="06 12 34 56 78 (facultatif)" autocomplete="tel" inputmode="tel" aria-label="Numéro de téléphone, facultatif">
+          <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <button class="pill white" type="submit">Je veux l'accès</button>
+        </form>
+        <div class="done" id="done-top" role="status">
+          <span class="ok"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.2 4.2L19 7" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <div><b>Rangé. Tu es sur la liste.</b><span>On t'écrit le jour de l'ouverture, pas avant.</span></div>
+        </div>
+        <div class="status" id="status-top" aria-live="polite"></div>
+        <p class="fine">Ton numéro, si tu veux un texto le jour du lancement. Aucun spam, désinscription en un clic.</p>
+      </div>
+      <div>
+        <div class="demo" aria-label="Démonstration : partager une vidéo vers Nutkin">
+          <div class="phone"><div class="screen" id="screen">
+            <div class="video" id="video">
+              <div class="appbar" id="appbar"></div>
+              <div class="big" id="big">🍝</div>
+              <div class="side" aria-hidden="true">
+                <i><svg viewBox="0 0 24 24"><path fill="#fff" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.9 4.5 6.6 4.5c2.2 0 3.7 1.3 5.4 3.2 1.7-1.9 3.2-3.2 5.4-3.2 3.7 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z"/></svg></i><span class="lbl" id="likes">12,4 k</span>
+                <i><svg viewBox="0 0 24 24"><path fill="#fff" d="M12 3C6.5 3 2 6.9 2 11.7c0 2.6 1.3 4.9 3.4 6.5L4.6 22l4.2-2.2c1 .3 2.1.4 3.2.4 5.5 0 10-3.9 10-8.6S17.5 3 12 3z"/></svg></i><span class="lbl">318</span>
+                <i class="sh" id="shareBtn"></i><span class="lbl">Partager</span>
+              </div>
+              <div class="cap" id="cap"></div>
+              <div class="progress"><i></i></div>
+            </div>
+            <div class="toast" id="toast"><i><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.2 4.2L19 7" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span id="toastTxt"></span></div>
+            <div class="sys" id="sys">
+              <div class="t">Partager avec</div>
+              <div class="apps">
+                <div><i>💬</i>Messages</div><div><i>🟢</i>WhatsApp</div>
+                <div class="nk" id="appNk"><i><svg viewBox="0 0 24 24"><path fill="#0b0b0d" d="M5 3h3.2l7.6 11.4V3H19v18h-3.2L8.2 9.6V21l-1.6-1.6L5 21z"/></svg></i>Nutkin</div>
+                <div><i>📋</i>Copier</div>
+              </div>
+            </div>
+            <div class="sheet" id="nk">
+              <div class="grab"></div>
+              <div class="sh-head"><span class="mark"><svg viewBox="0 0 24 24"><path fill="#0b0b0d" d="M5 3h3.2l7.6 11.4V3H19v18h-3.2L8.2 9.6V21l-1.6-1.6L5 21z"/></svg></span>Ranger dans Nutkin</div>
+              <div class="scan" id="scan"><div class="st"><i></i><span id="scanSt">Nutkin lit la légende…</span></div><p id="scanText"></p><span class="beam"></span></div>
+              <p class="q">Dans quelle playlist ?</p>
+              <div class="chips" id="chips"></div>
+              <div class="reason" id="reason">✨ <span id="reasonTxt"></span></div>
+              <div class="found" id="found"><b>On a trouvé <em id="nPlaces"></em> !</b><div class="list" id="placeList"></div></div>
+              <button class="go" id="go" tabindex="-1">Ranger</button>
+            </div>
+            <div class="finger" id="finger" aria-hidden="true"></div>
+          </div></div>
+          <ol class="seq" id="seq">
+            <li>Tu regardes une vidéo</li>
+            <li>Tu appuies sur Partager</li>
+            <li>Tu choisis Nutkin</li>
+            <li>Nutkin lit la légende et trouve les lieux</li>
+            <li>C'est rangé dans la bonne playlist</li>
+          </ol>
+          <div class="picker" role="group" aria-label="Choisir un exemple">
+            <button type="button" data-ex="0" aria-pressed="true">🍝 Recette</button>
+            <button type="button" data-ex="1" aria-pressed="false">🧳 Lisbonne</button>
+            <button type="button" data-ex="2" aria-pressed="false">🥐 Brunch</button>
+          </div>
+        </div>
+    </div>
+  </section>
+
+  <!-- GLOBE -->
+  <section class="world" id="carte">
+    <div class="wrap world-head">
+      <h2>Tous tes lieux, sur un globe.</h2>
+      <p>Les restos, les plages, les cafés cités dans tes vidéos deviennent des épingles. Tourne la Terre, touche un lieu : la vidéo, l'itinéraire et les avis sont là.</p>
+    </div>
+    <div class="globe-stage" id="stage">
+      <div class="stars" aria-hidden="true"></div>
+      <div id="globe" aria-label="Globe interactif des lieux enregistrés"></div>
+      <div class="globe-fallback"><img src="assets/globe.webp" alt="Le globe de Nutkin" loading="lazy"></div>
+      <div class="ui ui-count" aria-live="polite"><b id="count">26</b> lieux<span id="countSub">dans 25 villes · exemples</span></div>
+      <div class="ui ui-btns">
+        <button type="button" id="compass" aria-label="Remettre le nord en haut"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 2l4 10h-8z" fill="#ff5a3c"/><path d="M12 22l-4-10h8z" fill="#fff"/></svg></button>
+        <button type="button" id="recenter" aria-label="Voir tous mes lieux"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="#fff"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
+      </div>
+      <div class="hint" id="hint">Glisse pour tourner · pince pour zoomer</div>
+      <div class="ui ui-chips" id="filters" role="group" aria-label="Filtrer par type de lieu"></div>
+      <label class="ui ui-search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="search" type="search" placeholder="Rechercher des lieux…" autocomplete="off" aria-label="Rechercher un lieu"></label>
+      <div class="place" id="place" aria-live="polite">
+        <button class="x" id="placeX" aria-label="Fermer">×</button>
+        <div class="top"><div class="ic" id="pIc"></div><div><b id="pName"></b><span class="meta" id="pMeta"></span></div></div>
+        <div class="others" id="pOthers"></div>
+        <div class="row"><a class="primary" id="pRoute" href="#" target="_blank" rel="noopener">Itinéraire</a><a id="pReviews" href="#" target="_blank" rel="noopener">Avis et notes</a></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PARTOUT -->
+  <section class="marquee" id="sources">
+    <div class="wrap intro">
+      <h2>Si ça se partage, ça se range.</h2>
+      <p>Titre, image, auteur et lieux sont récupérés tout seuls. La légende est comprise en 17 langues.</p>
+    </div>
+    <div class="track" aria-hidden="true"><b>TikTok</b><span>Instagram</span><b>YouTube</b><span>Reddit</span><b>Pinterest</b><span>Spotify</span><b>Threads</b></div>
+    <div class="track" aria-hidden="true"><span>Les sites web</span><b>Vimeo</b><span>X</span><b>LinkedIn</b><span>Bluesky</span><b>Dailymotion</b><span>Tumblr</span></div>
+  </section>
+
+  <!-- RÈGLES -->
+  <section class="rules" id="rules">
+    <div class="wrap">
+      <p id="rulesText">Pas de compte obligatoire. Pas de pub. Tes trouvailles restent sur ton téléphone. 30 gratuites, et c'est écrit dès le premier écran.</p>
+      <small>La synchronisation entre appareils sera proposée, jamais imposée.</small>
+    </div>
+  </section>
+
+  <section class="final" id="rejoindre">
+    <div class="wrap">
+      <h2>Ta prochaine trouvaille mérite mieux qu'un <span>«&nbsp;enregistré&nbsp;».</span></h2>
+      <div>
+        <form class="join" id="join-bottom" novalidate>
+          <input type="email" id="email-bottom" name="email" placeholder="ton@email.com" autocomplete="email" required aria-label="Adresse e-mail">
+          <input type="tel" id="phone-bottom" name="phone" placeholder="06 12 34 56 78 (facultatif)" autocomplete="tel" inputmode="tel" aria-label="Numéro de téléphone, facultatif">
+          <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <button class="pill white" type="submit">Je veux l'accès</button>
+        </form>
+        <div class="done" id="done-bottom" role="status">
+          <span class="ok"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.2 4.2L19 7" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <div><b>Rangé. Tu es sur la liste.</b><span>On t'écrit le jour de l'ouverture, pas avant.</span></div>
+        </div>
+        <div class="status" id="status-bottom" aria-live="polite"></div>
+        <p class="fine">Les premiers inscrits ouvrent l'app avant tout le monde.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Nutkin · fond de carte Natural Earth, rendu MapLibre</span>
+    <nav><a href="privacy.html">Confidentialité</a><span>contact@nutkin.app</span></nav>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.6.0/maplibre-gl.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+
+// ---------- Liste d'attente ----------
+// La clé « anon » est publique par conception : la table n'accepte que l'ajout (docs/supabase/waitlist.sql).
+const SUPABASE_URL = "https://YOUR-PROJECT.supabase.co";
+const SUPABASE_ANON_KEY = "YOUR-ANON-KEY";
+const CONFIGURED = !SUPABASE_URL.includes("YOUR-PROJECT");
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// numéro facultatif : chiffres seulement, « 06… » français mis au format international (+33 6…)
+function phoneOf(raw) {
+  const t = String(raw || "").trim();
+  if (!t) return "";
+  let d = t.replace(/[^\d+]/g, "");
+  if (d.startsWith("00")) d = "+" + d.slice(2);
+  else if (/^0\d{9}$/.test(d)) d = "+33" + d.slice(1);
+  else if (!d.startsWith("+")) d = "+" + d;
+  return /^\+\d{8,15}$/.test(d) ? d : null;
+}
+function wire(id) {
+  const form = $("join-" + id), done = $("done-" + id), status = $("status-" + id), btn = form.querySelector("button");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    if (fd.get("website")) return;
+    const email = String(fd.get("email") || "").trim().toLowerCase();
+    status.className = "status";
+    if (!EMAIL.test(email) || email.length > 254) { status.textContent = "Il manque quelque chose : vérifie ton adresse e-mail."; status.classList.add("err"); return; }
+    const phone = phoneOf(fd.get("phone"));
+    if (phone === null) { status.textContent = "Ce numéro ne semble pas complet. Vérifie-le, ou laisse la case vide."; status.classList.add("err"); return; }
+    if (!CONFIGURED) { status.textContent = "Aperçu : les inscriptions ouvrent très bientôt. Rien n'a été enregistré."; return; }
+    btn.disabled = true; status.textContent = "";
+    try {
+      const ref = new URLSearchParams(location.search).get("ref") || "site";
+      const r = await fetch(SUPABASE_URL + "/rest/v1/waitlist", {
+        method: "POST",
+        headers: { apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ email, phone: phone || null, source: ref.slice(0, 60) }),
+      });
+      if (!r.ok && r.status !== 409) throw new Error(String(r.status));
+      form.style.display = "none"; done.classList.add("on");
+    } catch (_) {
+      status.textContent = "L'inscription n'est pas passée. Réessaie dans un instant."; status.classList.add("err");
+    } finally { btn.disabled = false; }
+  });
+}
+wire("top"); wire("bottom");
+
+// ---------- Démo pas à pas : vidéo, Partager, Nutkin, lecture de la légende, rangé ----------
+const PLAYLISTS = [["🍝", "À cuisiner"], ["🧳", "Escapades"], ["🍷", "Bonnes tables"], ["🏃", "En mouvement"]];
+const EX = [
+  { emoji: "🍝", bg: "radial-gradient(120% 90% at 50% 30%,#4a2a14,#140b06)", handle: "@cuisinefacile", from: "TikTok", likes: "12,4 k",
+    text: "Pâtes crémeuses au citron en 15 min 🍋 #recette #foodtok", to: 0, why: "Choisie d'après #recette", tags: ["#recette"], spots: [], places: [] },
+  { emoji: "🧳", bg: "radial-gradient(120% 90% at 50% 30%,#123a52,#06121b)", handle: "@petitsvoyages", from: "Instagram", likes: "8 302",
+    text: "3 jours à Lisbonne 📍 Time Out Market, Pastéis de Belém et Miradouro da Graça #voyage", to: 1, why: "Choisie d'après #voyage et Lisbonne",
+    tags: ["#voyage"], spots: ["Lisbonne", "Time Out Market", "Pastéis de Belém", "Miradouro da Graça"], places: ["🍽️ Time Out Market", "🥐 Pastéis de Belém", "🌄 Miradouro da Graça"] },
+  { emoji: "🥐", bg: "radial-gradient(120% 90% at 50% 30%,#3e2f16,#120d05)", handle: "@parisgourmand", from: "TikTok", likes: "21,7 k",
+    text: "Le brunch qu'on garde pour nous 📍 Café Lomi, Paris 18e #brunch", to: 2, why: "Choisie d'après #brunch et le café cité",
+    tags: ["#brunch"], spots: ["Café Lomi", "Paris"], places: ["☕ Café Lomi"] },
+];
+const SHARE = {
+  TikTok: '<svg viewBox="0 0 24 24"><path fill="#fff" d="M13.6 3.2a1 1 0 0 1 1.1.2l7.6 7.2a1 1 0 0 1 0 1.5l-7.6 7.2a1 1 0 0 1-1.7-.7v-3.4c-4.6 0-7.8 1.5-10 4.9-.3.4-.9.2-.8-.3.9-5.4 4.2-9.6 10.8-10.5V3.9a1 1 0 0 1 .6-.7z"/></svg>',
+  Instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M22 3 9.2 13.6M22 3l-6.8 18-3.4-7.6L3 10.2 22 3z"/></svg>',
+};
+const BARS = {
+  TikTok: '<span class="l">📺</span><span>Abonnements</span><b>Pour toi</b><span class="r">🔍</span>',
+  Instagram: '<span class="ttl">Reels</span><span class="r">📷</span>',
+};
+const screen = $("screen"), finger = $("finger"), seqItems = [...document.querySelectorAll("#seq li")];
+let token = 0;
+const sleep = (ms) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
+const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function stepTo(k) { seqItems.forEach((li, j) => { li.classList.toggle("on", j === k); li.classList.toggle("past", j < k); }); }
+function aim(el) {
+  const s = screen.getBoundingClientRect(), r = el.getBoundingClientRect();
+  finger.style.transform = `translate(${r.left - s.left + r.width / 2}px,${r.top - s.top + r.height / 2}px)`;
+}
+async function tap(el, my) {
+  finger.classList.add("on"); aim(el);
+  await sleep(700); if (my !== token) return false;
+  finger.classList.remove("tap"); void finger.offsetWidth; finger.classList.add("tap");
+  await sleep(320);
+  return my === token;
+}
+function captionHtml(ex) {
+  let html = ex.text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  [...ex.tags.map((t) => [t, "hl-tag"]), ...ex.spots.map((t) => [t, "hl-place"])].forEach(([t, cls], i) => {
+    html = html.replace(new RegExp(esc(t)), `<span data-k="${cls}" data-o="${i}">${t}</span>`);
+  });
+  return html;
+}
+function reset(ex) {
+  $("sys").classList.remove("up"); $("nk").classList.remove("up"); $("toast").classList.remove("on");
+  finger.classList.remove("on"); finger.style.transform = `translate(${screen.clientWidth * 0.55}px,${screen.clientHeight * 0.62}px)`;
+  $("video").style.background = ex.bg; $("big").textContent = ex.emoji; $("likes").textContent = ex.likes;
+  $("appbar").innerHTML = BARS[ex.from] || "";
+  $("shareBtn").innerHTML = SHARE[ex.from] || SHARE.TikTok; $("shareBtn").classList.remove("pulse");
+  $("cap").innerHTML = "<b>" + ex.handle + "</b>" + ex.text;
+  $("scan").classList.remove("on"); $("scanSt").textContent = "Nutkin lit la légende…";
+  $("scanText").innerHTML = captionHtml(ex);
+  $("chips").innerHTML = PLAYLISTS.map((p) => `<span class="chip">${p[0]} ${p[1]}</span>`).join("");
+  $("reason").classList.remove("on"); $("reasonTxt").textContent = ex.why;
+  $("found").classList.remove("on");
+  $("nPlaces").textContent = ex.places.length + (ex.places.length > 1 ? " lieux" : " lieu");
+  $("placeList").innerHTML = ex.places.map((p) => `<span>${p}</span>`).join("");
+  const go = $("go"); go.classList.remove("saved"); go.textContent = "Ranger";
+}
+let play = async function (i) {
+  const my = ++token, ex = EX[i];
+  document.querySelectorAll(".picker button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.ex === i)));
+  reset(ex); stepTo(0);
+  await sleep(1800); if (my !== token) return;
+  // 2. Partager
+  stepTo(1);
+  $("shareBtn").classList.add("pulse");
+  await sleep(900); if (my !== token) return;
+  if (!(await tap($("shareBtn"), my))) return;
+  $("shareBtn").classList.remove("pulse");
+  $("sys").classList.add("up");
+  await sleep(650); if (my !== token) return;
+  // 3. Nutkin dans la liste des apps
+  stepTo(2);
+  if (!(await tap($("appNk"), my))) return;
+  finger.classList.remove("on");
+  $("sys").classList.remove("up"); $("nk").classList.add("up");
+  await sleep(550); if (my !== token) return;
+  // 4. lecture de la légende : les mots utiles s'allument
+  stepTo(3); $("scan").classList.add("on");
+  await sleep(500);
+  for (const sp of $("scanText").querySelectorAll("span[data-k]")) {
+    if (my !== token) return;
+    sp.classList.add(sp.dataset.k); await sleep(420);
+  }
+  $("scanSt").textContent = ex.spots.length ? "Hashtags et lieux repérés" : "Hashtag repéré";
+  const chips = document.querySelectorAll("#chips .chip");
+  chips[ex.to].classList.add("on"); $("reason").classList.add("on");
+  await sleep(600); if (my !== token) return;
+  if (ex.places.length) { $("found").classList.add("on"); await sleep(900); if (my !== token) return; }
+  // 5. rangé
+  stepTo(4);
+  if (!(await tap($("go"), my))) return;
+  finger.classList.remove("on");
+  const go = $("go"); go.classList.add("saved"); go.textContent = "✓ Rangé";
+  await sleep(700); if (my !== token) return;
+  $("nk").classList.remove("up");
+  $("toastTxt").textContent = "Rangé dans " + PLAYLISTS[ex.to][1]; $("toast").classList.add("on");
+  seqItems.forEach((li) => { li.classList.remove("on"); li.classList.add("past"); });
+  await sleep(2400); if (my !== token) return;
+  if (!reduce && inView) play((i + 1) % EX.length);
+}
+let inView = false, current = 0;
+const _play = play;
+play = (i) => { current = i; return _play(i); };
+document.querySelectorAll(".picker button").forEach((b) => b.addEventListener("click", () => play(+b.dataset.ex)));
+reset(EX[0]); stepTo(0);
+const dio = "IntersectionObserver" in window ? new IntersectionObserver(([e]) => {
+  if (e.isIntersecting && !inView) { inView = true; play(current); }
+  else if (!e.isIntersecting && inView) { inView = false; token++; }
+}, { threshold: 0.55 }) : null;
+dio ? dio.observe(document.querySelector(".demo .phone")) : (inView = true, play(0));
+
+// ---------- Défilement : une seule boucle, des variables CSS ----------
+const root = document.documentElement, hero = $("hero"), stage = $("stage"), sources = $("sources");
+const rules = $("rulesText");
+rules.innerHTML = rules.textContent.split(" ").map((w) => `<span>${w}</span>`).join(" ");
+const words = [...rules.querySelectorAll("span")];
+let ticking = false;
+function onScroll() {
+  ticking = false;
+  const vh = innerHeight, max = root.scrollHeight - vh;
+  root.style.setProperty("--read", (scrollY / Math.max(1, max)).toFixed(4));
+  if (reduce) return;
+  const hr = hero.getBoundingClientRect();
+  hero.style.setProperty("--hp", clamp01(-hr.top / (hr.height * 0.9)).toFixed(3));
+  const gr = stage.getBoundingClientRect();
+  stage.style.setProperty("--gp", clamp01((vh - gr.top) / (vh * 0.75)).toFixed(3));
+  const mr = sources.getBoundingClientRect();
+  sources.style.setProperty("--mp", clamp01((vh - mr.top) / (vh + mr.height)).toFixed(3));
+  const rr = rules.getBoundingClientRect(), rp = clamp01((vh * 0.85 - rr.top) / (rr.height + vh * 0.35));
+  const lit = rp * words.length;
+  words.forEach((w, k) => w.style.setProperty("--o", k < lit ? 1 : 0.18));
+}
+addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+addEventListener("resize", onScroll);
+onScroll();
+// ---------- Globe, comme dans l'app ----------
+const CATS = { Restaurant: "🍽️", Café: "☕", Pâtisserie: "🥐", Plage: "🏖️", Monument: "🏛️", Nature: "🌿" };
+const PLACES = [
+  { n: "Tonnarello", c: "Rome", cat: "Restaurant", e: "🍝", ll: [12.4697, 41.8899], v: "Les meilleures adresses pour manger à Rome", pl: "Bonnes tables", g: "rome" },
+  { n: "Two Sizes", c: "Rome", cat: "Pâtisserie", e: "🍰", ll: [12.4723, 41.8994], v: "Les meilleures adresses pour manger à Rome", pl: "Bonnes tables", g: "rome" },
+  { n: "All'Antico Vinaio", c: "Florence", cat: "Restaurant", e: "🥪", ll: [11.2566, 43.7684], v: "Florence en un week-end", pl: "Escapades", g: "flo" },
+  { n: "L'Antica Pizzeria da Michele", c: "Naples", cat: "Restaurant", e: "🍕", ll: [14.2633, 40.8497], v: "La pizza de Naples, la vraie", pl: "Bonnes tables", g: "nap" },
+  { n: "Rialto", c: "Venise", cat: "Monument", e: "🌉", ll: [12.3359, 45.438], v: "Venise sans la foule", pl: "Escapades", g: "ven" },
+  { n: "Pastéis de Belém", c: "Lisbonne", cat: "Pâtisserie", e: "🥐", ll: [-9.2032, 38.6975], v: "Lisbonne en 3 jours : mon itinéraire", pl: "Escapades", g: "lis" },
+  { n: "Time Out Market", c: "Lisbonne", cat: "Restaurant", e: "🍽️", ll: [-9.1459, 38.7071], v: "Lisbonne en 3 jours : mon itinéraire", pl: "Escapades", g: "lis" },
+  { n: "Café Lomi", c: "Paris", cat: "Café", e: "☕", ll: [2.357, 48.8913], v: "Le meilleur brunch du 18e", pl: "Bonnes tables", g: "par" },
+  { n: "Bunkers del Carmel", c: "Barcelone", cat: "Monument", e: "🌄", ll: [2.1578, 41.4184], v: "Barcelone : le plus beau coucher de soleil", pl: "Escapades", g: "bcn" },
+  { n: "Borough Market", c: "Londres", cat: "Restaurant", e: "🥧", ll: [-0.0906, 51.5055], v: "Londres : 10 adresses pour manger", pl: "Bonnes tables", g: "lon" },
+  { n: "Nyhavn", c: "Copenhague", cat: "Monument", e: "⛵", ll: [12.5906, 55.6798], v: "Copenhague en 48 h", pl: "Escapades", g: "cph" },
+  { n: "Oia", c: "Santorin", cat: "Monument", e: "🌅", ll: [25.3753, 36.4618], v: "Santorin hors saison", pl: "Escapades", g: "san" },
+  { n: "Karaköy Güllüoğlu", c: "Istanbul", cat: "Pâtisserie", e: "🍯", ll: [28.9772, 41.0236], v: "Istanbul côté gourmand", pl: "Bonnes tables", g: "ist" },
+  { n: "Jardin Majorelle", c: "Marrakech", cat: "Nature", e: "🌿", ll: [-8.0033, 31.6417], v: "Marrakech : les adresses d'un week-end", pl: "Escapades", g: "rak" },
+  { n: "Blue Lagoon", c: "Islande", cat: "Nature", e: "♨️", ll: [-22.4495, 63.8804], v: "Road trip en Islande, jour 1", pl: "Escapades", g: "isl" },
+  { n: "Ichiran Shibuya", c: "Tokyo", cat: "Restaurant", e: "🍜", ll: [139.701, 35.6614], v: "Ramen à Tokyo, la meilleure adresse", pl: "Bonnes tables", g: "tok" },
+  { n: "Fushimi Inari", c: "Kyoto", cat: "Monument", e: "⛩️", ll: [135.7727, 34.9671], v: "Kyoto sans la foule : 5 conseils", pl: "Escapades", g: "kyo" },
+  { n: "Gwangjang Market", c: "Séoul", cat: "Restaurant", e: "🥟", ll: [126.9997, 37.57], v: "Séoul : le marché qu'il ne faut pas rater", pl: "Bonnes tables", g: "sel" },
+  { n: "Jay Fai", c: "Bangkok", cat: "Restaurant", e: "🍳", ll: [100.5049, 13.7525], v: "Bangkok street food", pl: "Bonnes tables", g: "bkk" },
+  { n: "Rizières de Tegallalang", c: "Bali", cat: "Nature", e: "🌴", ll: [115.2795, -8.4312], v: "Bali en 4 jours, itinéraire complet", pl: "Escapades", g: "bal" },
+  { n: "Bondi Beach", c: "Sydney", cat: "Plage", e: "🏖️", ll: [151.2767, -33.8915], v: "La balade Bondi–Coogee au lever du soleil", pl: "Escapades", g: "syd" },
+  { n: "Joe's Pizza", c: "New York", cat: "Restaurant", e: "🍕", ll: [-73.9893, 40.7306], v: "La part de pizza à 4 $ qui vaut le détour", pl: "Bonnes tables", g: "nyc" },
+  { n: "Griffith Observatory", c: "Los Angeles", cat: "Monument", e: "🔭", ll: [-118.3004, 34.1184], v: "Los Angeles en 3 jours", pl: "Escapades", g: "lax" },
+  { n: "Tacos El Califa", c: "Mexico", cat: "Restaurant", e: "🌮", ll: [-99.1678, 19.4147], v: "Mexico : les meilleurs tacos", pl: "Bonnes tables", g: "mex" },
+  { n: "Escadaria Selarón", c: "Rio de Janeiro", cat: "Monument", e: "🎨", ll: [-43.1791, -22.9152], v: "Rio en 48 h", pl: "Escapades", g: "rio" },
+  { n: "Table Mountain", c: "Le Cap", cat: "Nature", e: "⛰️", ll: [18.4098, -33.9628], v: "Le Cap : la randonnée à faire", pl: "Escapades", g: "cpt" },
+];
+let map = null, spinning = !reduce, sel = -1, filter = null;
+
+function hasWebGL() { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (_) { return false; } }
+function b64(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+
+// même autocollant que dans l'app : émoji, contour blanc, ombre, petit drapeau bleu
+function sticker(emoji) {
+  const ratio = 2, size = 30 * ratio, pad = 7 * ratio, full = size + pad * 2;
+  const out = document.createElement("canvas"), em = document.createElement("canvas"), sil = document.createElement("canvas");
+  out.width = out.height = full; em.width = em.height = sil.width = sil.height = size;
+  const g = out.getContext("2d"), e = em.getContext("2d"), s = sil.getContext("2d");
+  e.textAlign = "center"; e.textBaseline = "middle";
+  e.font = Math.round(size * 0.74) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  e.fillText(emoji, size / 2, size / 2 + size * 0.04);
+  s.drawImage(em, 0, 0); s.globalCompositeOperation = "source-in"; s.fillStyle = "#fff"; s.fillRect(0, 0, size, size);
+  const cx = full / 2, cy = full / 2;
+  g.save(); g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 6 * ratio; g.shadowOffsetY = 2 * ratio; g.drawImage(sil, cx - size / 2, cy - size / 2); g.restore();
+  for (let k = 0; k < 14; k++) { const a = Math.PI * 2 * k / 14; g.drawImage(sil, cx - size / 2 + Math.cos(a) * 2.2 * ratio, cy - size / 2 + Math.sin(a) * 2.2 * ratio); }
+  g.drawImage(em, cx - size / 2, cy - size / 2);
+  const fx = cx + size * 0.3, fy = cy - size * 0.5, fw = 9 * ratio, fh = 12 * ratio;
+  const flag = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r); g.lineTo(x + w, y + h); g.lineTo(x + w / 2, y + h * 0.72); g.lineTo(x, y + h); g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath(); g.fill(); };
+  g.fillStyle = "#fff"; flag(fx - 1.5 * ratio, fy - 1.5 * ratio, fw + 3 * ratio, fh + 3 * ratio, 2 * ratio);
+  g.fillStyle = "#3d7bff"; flag(fx, fy, fw, fh, 1.5 * ratio);
+  return { data: g.getImageData(0, 0, full, full), ratio };
+}
+
+function features() {
+  return { type: "FeatureCollection", features: PLACES.map((p, i) => ({ type: "Feature", id: i, geometry: { type: "Point", coordinates: p.ll },
+    properties: { i, name: p.n, cat: p.cat, icon: "e" + i, sel: i === sel, on: !filter || p.cat === filter } })).filter((f) => f.properties.on) };
+}
+function refresh() { const src = map && map.getSource("places"); if (src) src.setData(features()); }
+
+async function startGlobe() {
+  if (!window.maplibregl || !hasWebGL()) { stage.classList.add("no-webgl"); return; }
+  let pack;
+  try { pack = await (await fetch("assets/globe-pack.json")).json(); } catch (_) { stage.classList.add("no-webgl"); return; }
+  maplibregl.addProtocol("nk", async (params) => {
+    const path = params.url.replace("nk://", "");
+    if (path.startsWith("t/")) { const t = pack.tiles[path.slice(2)]; if (!t) throw new Error("tuile absente"); return { data: b64(t) }; }
+    if (path.startsWith("f/")) { const name = decodeURIComponent(path.split("/")[1]).split(",")[0]; return { data: b64(pack.fonts[name] || pack.fonts["NotoSans-Regular"]) }; }
+    throw new Error("introuvable");
+  });
+  const font = ["NotoSans-Regular"], bold = ["NotoSans-Bold"];
+  const CONT = [["AFRIQUE", 18, 4], ["EUROPE", 15, 52], ["ASIE", 90, 45], ["AMÉRIQUE DU NORD", -100, 45], ["AMÉRIQUE DU SUD", -60, -18], ["OCÉANIE", 135, -25]];
+  map = new maplibregl.Map({
+    container: "globe", attributionControl: false, renderWorldCopies: false, maxZoom: 8.5, minZoom: 0.6, maxPitch: 55,
+    center: [20, 34], zoom: innerWidth < 700 ? 1.05 : 1.95, pitch: 18, fadeDuration: 0,
+    style: {
+      version: 8, projection: { type: "globe" }, glyphs: "nk://f/{fontstack}/{range}",
+      sky: { "sky-color": "#0a1a3a", "horizon-color": "#4f8fe6", "fog-color": "#0d1b38", "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 5, 1, 7, 0] },
+      sources: {
+        base: { type: "raster", tiles: ["nk://t/{z}/{x}/{y}"], tileSize: 256, minzoom: 0, maxzoom: 3 },
+        borders: { type: "geojson", data: pack.borders },
+        labels: { type: "geojson", data: pack.labels },
+        cont: { type: "geojson", data: { type: "FeatureCollection", features: CONT.map((c) => ({ type: "Feature", geometry: { type: "Point", coordinates: [c[1], c[2]] }, properties: { n: c[0] } })) } },
+        places: { type: "geojson", data: { type: "FeatureCollection", features: [] }, cluster: true, clusterMaxZoom: 2.6, clusterRadius: 30 },
+      },
+      layers: [
+        { id: "bg", type: "background", paint: { "background-color": "#10234a" } },
+        { id: "base", type: "raster", source: "base", paint: { "raster-brightness-max": 0.86, "raster-saturation": 0.06, "raster-contrast": 0.06, "raster-fade-duration": 0, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 3.6, 1, 5.2, 0.35] } },
+        { id: "borders", type: "line", source: "borders", paint: { "line-color": "rgba(205,218,240,.38)", "line-width": ["interpolate", ["linear"], ["zoom"], 1, 0.45, 4, 1.1] } },
+        { id: "cont", type: "symbol", source: "cont", maxzoom: 2.4, layout: { "text-field": ["get", "n"], "text-font": font, "text-size": 14, "text-letter-spacing": 0.28 }, paint: { "text-color": "rgba(214,224,242,.55)" } },
+        { id: "countries", type: "symbol", source: "labels", minzoom: 1.4, filter: ["==", ["get", "k"], "c"], layout: { "text-field": ["get", "n"], "text-font": font, "text-size": ["interpolate", ["linear"], ["zoom"], 1.4, 11, 4, 15], "text-max-width": 7, "text-padding": 8 }, paint: { "text-color": "#e3e8f2", "text-halo-color": "rgba(8,16,36,.85)", "text-halo-width": 1.3 } },
+        { id: "cities", type: "symbol", source: "labels", minzoom: 3.1, filter: ["==", ["get", "k"], "p"], layout: { "text-field": ["get", "n"], "text-font": font, "text-size": 12 }, paint: { "text-color": "#cfd8ea", "text-halo-color": "rgba(8,16,36,.9)", "text-halo-width": 1.3 } },
+        { id: "clusters", type: "circle", source: "places", filter: ["has", "point_count"], paint: { "circle-color": "#fff", "circle-radius": ["step", ["get", "point_count"], 18, 4, 22], "circle-stroke-color": "rgba(255,255,255,.25)", "circle-stroke-width": 7 } },
+        { id: "cluster-n", type: "symbol", source: "places", filter: ["has", "point_count"], layout: { "text-field": ["to-string", ["get", "point_count"]], "text-font": bold, "text-size": 16, "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": "#0b0b0c" } },
+        ...[false, true].map((s) => ({
+          id: s ? "pin-sel" : "pins", type: "symbol", source: "places", filter: ["all", ["!", ["has", "point_count"]], ["==", ["get", "sel"], s]],
+          layout: { "icon-image": ["get", "icon"], "icon-size": s ? 1.25 : 0.95, "icon-allow-overlap": true, "icon-ignore-placement": true,
+            "text-field": ["format", ["get", "name"], { "text-font": ["literal", bold] }, "\n", {}, ["get", "cat"], { "font-scale": 0.82, "text-color": "#c3cbda" }],
+            "text-font": font, "text-size": s ? 16 : 14, "text-anchor": "left", "text-justify": "left", "text-offset": [s ? 1.9 : 1.55, 0.1], "text-optional": true, "text-max-width": 11, "text-allow-overlap": s },
+          paint: { "text-color": "#fff", "text-halo-color": "#0b1428", "text-halo-width": 1.8 },
+        })),
+      ],
+    },
+  });
+  map.on("load", () => {
+    PLACES.forEach((p, i) => { const img = sticker(p.e); map.addImage("e" + i, img.data, { pixelRatio: img.ratio }); });
+    refresh();
+    if (!reduce) spin();
+    loadDetail();
+  });
+  map.on("click", (ev) => {
+    const hits = map.queryRenderedFeatures(ev.point, { layers: ["pin-sel", "pins", "clusters"] });
+    if (!hits.length) return deselect();
+    const f = hits[0];
+    if (f.properties.cluster) {
+      map.getSource("places").getClusterExpansionZoom(f.properties.cluster_id).then((z) => map.easeTo({ center: f.geometry.coordinates, zoom: Math.min(z + 0.6, 8), duration: 900 }));
+    } else select(+f.properties.i);
+  });
+  ["pins", "pin-sel", "clusters"].forEach((l) => { map.on("mouseenter", l, () => (map.getCanvas().style.cursor = "pointer")); map.on("mouseleave", l, () => (map.getCanvas().style.cursor = "")); });
+  const stop = () => { if (spinning) { spinning = false; $("hint").classList.add("gone"); } };
+  ["mousedown", "touchstart", "wheel"].forEach((t) => map.on(t, stop));
+  map.on("rotate", () => { $("compass").querySelector("svg").style.transform = `rotate(${-map.getBearing()}deg)`; });
+}
+// détails vectoriels Natural Earth : terres, zones urbaines, lacs, rivières, routes et villes, pour zoomer jusqu'aux villes
+async function loadDetail() {
+  let d;
+  try { d = await (await fetch("assets/globe-detail.json")).json(); } catch (_) { return; }
+  const font = ["NotoSans-Regular"], bold = ["NotoSans-Bold"], before = "clusters";
+  const add = (id, data) => map.addSource(id, { type: "geojson", data, tolerance: 0.6 });
+  add("d-land", d.land); add("d-urban", d.urban); add("d-lakes", d.lakes); add("d-rivers", d.rivers); add("d-roads", d.roads); add("d-places", d.places);
+  const fadeIn = (from, to, max) => ["interpolate", ["linear"], ["zoom"], from, 0, to, max];
+  map.addLayer({ id: "d-land", type: "fill", source: "d-land", minzoom: 3.6, paint: { "fill-color": "#2c3d5b", "fill-opacity": fadeIn(3.6, 5, 0.92) } }, "borders");
+  map.addLayer({ id: "d-urban", type: "fill", source: "d-urban", minzoom: 4, paint: { "fill-color": "#465b84", "fill-opacity": fadeIn(4, 5.5, 0.9) } }, "borders");
+  map.addLayer({ id: "d-lakes", type: "fill", source: "d-lakes", minzoom: 3.6, paint: { "fill-color": "#15284c", "fill-opacity": fadeIn(3.6, 4.6, 1) } }, "borders");
+  map.addLayer({ id: "d-rivers", type: "line", source: "d-rivers", minzoom: 4, paint: { "line-color": "#2b4f8f", "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.6, 8, 1.8], "line-opacity": fadeIn(4, 5, 1) } }, "borders");
+  map.addLayer({ id: "d-roads", type: "line", source: "d-roads", minzoom: 4.4, layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": ["case", ["==", ["get", "m"], 1], "#8fa3c6", "#5f7398"], "line-width": ["interpolate", ["linear"], ["zoom"], 4.4, 0.5, 8, ["case", ["==", ["get", "m"], 1], 2.4, 1.3]], "line-opacity": fadeIn(4.4, 5.4, 0.9) } }, "borders");
+  // villes : les plus grandes d'abord ; les autres apparaissent en zoomant (une couche par niveau)
+  [[3.8, 2], [4.8, 4], [5.8, 6]].forEach(([z, r], k) => map.addLayer({ id: "d-places-" + k, type: "symbol", source: "d-places", minzoom: z,
+    filter: k === 0 ? ["<=", ["get", "r"], r] : ["all", [">", ["get", "r"], [[3.8, 2], [4.8, 4], [5.8, 6]][k - 1][1]], ["<=", ["get", "r"], r]],
+    layout: { "text-field": ["get", "n"], "text-font": k === 0 ? bold : font, "text-size": [13.5, 12.5, 11.5][k], "text-padding": 6, "symbol-sort-key": ["get", "r"] },
+    paint: { "text-color": "#e3e8f2", "text-halo-color": "rgba(8,16,36,.9)", "text-halo-width": 1.4 } }, before));
+  // les étiquettes de pays laissent la place aux villes quand on zoome
+  map.setLayerZoomRange("countries", 1.4, 5.2);
+  map.setLayoutProperty("cities", "visibility", "none");
+}
+function spin() {
+  if (!map || !spinning) return;
+  const c = map.getCenter();
+  map.easeTo({ center: [c.lng + 16, c.lat], duration: 6000, easing: (t) => t });
+  map.once("moveend", () => { if (spinning) spin(); });
+}
+function select(i) {
+  if (!map) return;
+  spinning = false; $("hint").classList.add("gone");
+  sel = i; refresh();
+  const p = PLACES[i];
+  map.flyTo({ center: p.ll, zoom: 7.2, pitch: 45, bearing: 0, duration: reduce ? 0 : 2200, essential: true, padding: { bottom: 260, top: 40, left: 0, right: 0 } });
+  $("pIc").textContent = p.e; $("pName").textContent = p.n;
+  $("pMeta").innerHTML = `${CATS[p.cat] || "📍"} ${p.cat} · ${p.c}<br><em>${p.pl}</em> · ${p.v}`;
+  const same = PLACES.map((q, k) => [q, k]).filter(([q]) => q.g === p.g);
+  $("pOthers").innerHTML = same.length > 1 ? same.map(([q, k]) => `<button type="button" data-i="${k}" aria-pressed="${k === i}">${q.e} ${q.n}</button>`).join("") : "";
+  $("pOthers").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => select(+b.dataset.i)));
+  const q = encodeURIComponent(p.n + " " + p.c);
+  $("pRoute").href = "https://www.google.com/maps/dir/?api=1&destination=" + q;
+  $("pReviews").href = "https://www.google.com/maps/search/?api=1&query=" + q;
+  $("place").classList.add("on");
+}
+function deselect() {
+  if (sel < 0) return;
+  sel = -1; refresh(); $("place").classList.remove("on");
+  if (map) map.easeTo({ zoom: Math.min(map.getZoom(), 2), pitch: 18, duration: reduce ? 0 : 1100, padding: { left: 0, right: 0, top: 0, bottom: 0 } });
+}
+function overview() {
+  if (!map) return;
+  deselect();
+  map.easeTo({ center: [20, 34], zoom: innerWidth < 700 ? 1.05 : 1.95, pitch: 18, bearing: 0, duration: reduce ? 0 : 1400 });
+}
+$("placeX").addEventListener("click", deselect);
+$("compass").addEventListener("click", () => map && map.easeTo({ bearing: 0, pitch: 0, duration: 600 }));
+$("recenter").addEventListener("click", overview);
+
+// filtres par type de lieu, avec compteurs (comme les puces de l'app)
+const counts = PLACES.reduce((m, p) => ((m[p.cat] = (m[p.cat] || 0) + 1), m), {});
+$("filters").innerHTML = `<button type="button" data-c="" aria-pressed="true">Tout afficher <span class="c">${PLACES.length}</span></button>` +
+  Object.keys(counts).map((c) => `<button type="button" data-c="${c}" aria-pressed="false">${CATS[c]} ${c} <span class="c">${counts[c]}</span></button>`).join("");
+$("filters").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+  filter = b.dataset.c || null;
+  $("filters").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  const n = PLACES.filter((p) => !filter || p.cat === filter);
+  $("count").textContent = n.length; $("countSub").textContent = "dans " + new Set(n.map((p) => p.c)).size + " villes · exemples";
+  if (sel >= 0 && filter && PLACES[sel].cat !== filter) deselect();
+  refresh();
+}));
+
+// recherche : premier lieu dont le nom ou la ville correspond
+$("search").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  const q = e.target.value.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  if (!q) return;
+  const i = PLACES.findIndex((p) => (p.n + " " + p.c + " " + p.cat).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").includes(q));
+  if (i >= 0) { e.target.blur(); select(i); } else { e.target.value = ""; e.target.placeholder = "Aucun lieu pour « " + q + " »"; }
+});
+
+const gio = "IntersectionObserver" in window ? new IntersectionObserver((es) => { if (es[0].isIntersecting) { gio.disconnect(); startGlobe(); } }, { rootMargin: "400px" }) : null;
+gio ? gio.observe(stage) : startGlobe();
+</script>
+</body>
+</html>
