@@ -38,6 +38,9 @@ android {
 
     buildTypes {
         release {
+            // Pas encore de clé de publication : la version optimisée (R8, sans débogage, nettement plus fluide) est signée
+            // avec la clé de debug, ce qui permet de l'installer par-dessus l'APK de debug sans perdre ses données.
+            if (localProps.getProperty("RELEASE_STORE_FILE") == null) signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -84,6 +87,8 @@ dependencies {
     implementation("com.revenuecat.purchases:purchases:8.10.6")
     // Carte : MapLibre GL JS (assets/map) dans une WebView, servie par WebViewAssetLoader (pas de file://).
     implementation("androidx.webkit:webkit:1.12.1")
+    // installe les profils de compilation (Compose, et le nôtre : baseline-prof.txt) même pour un APK installé à la main
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")

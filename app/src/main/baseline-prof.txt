@@ -1,0 +1,3 @@
+# Toute l'appli précompilée à l'installation (ProfileInstaller) : moins de saccades aux premiers écrans.
+HSPLapp/nutkin/**->**(**)**
+Lapp/nutkin/**;

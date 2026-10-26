@@ -61,11 +61,14 @@ data class LibraryState(
     /** Tous les lieux (plusieurs par vidéo possibles). */
     val placeList: List<app.nutkin.ui.places.PlaceUi> = emptyList(),
 ) {
-    val index: CollectionIndex get() = collections.index()
-    val places get() = saves.filter { it.hasPlace }
+    // calculés une fois par état (et hors du fil principal, voir [libraryFlow]), pas à chaque lecture pendant l'affichage
+    val index: CollectionIndex by lazy { collections.index() }
+    val places by lazy { saves.filter { it.hasPlace } }
 }
 
-fun libraryFlow(repo: SaveRepository) = combine(repo.observeAll(), repo.observeCollections(), repo.placesUi()) { s, c, p -> LibraryState(s, c, true, p) }
+fun libraryFlow(repo: SaveRepository) =
+    combine(repo.observeAll(), repo.observeCollections(), repo.placesUi()) { s, c, p -> LibraryState(s, c, true, p).also { it.index; it.places } }
+        .flowOn(kotlinx.coroutines.Dispatchers.Default)
 
 /** « Comment ranger » : la démo du geste, et le plan B (coller un lien). Aussi rejouable depuis Profil. */
 @Composable

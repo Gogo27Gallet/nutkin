@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -100,10 +102,15 @@ fun rememberHaptics(): Haptics {
  */
 fun Modifier.enter(delayMs: Int = 0, from: Dp = 22.dp): Modifier = composed {
     if (LocalReducedMotion.current) return@composed Modifier
-    val a = remember { Animatable(0f) }
+    // Une seule fois : retour sur un onglet, élément de liste qui revient à l'écran, rotation… il est déjà là, tout de
+    // suite (rejouer la cascade, jusqu'à ½ s d'attente, donnait une impression de lenteur).
+    var played by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val a = remember { Animatable(if (played) 1f else 0f) }
     LaunchedEffect(Unit) {
-        delay(delayMs.toLong())
-        a.animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow))
+        if (played) return@LaunchedEffect
+        delay((delayMs * 0.7f).toLong())
+        played = true
+        a.animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow))
     }
     graphicsLayer {
         alpha = a.value.coerceIn(0f, 1f)
