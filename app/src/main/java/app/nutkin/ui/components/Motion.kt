@@ -60,17 +60,38 @@ fun android.content.Context.prefersReducedMotion(): Boolean = runCatching {
     android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 }.getOrDefault(false)
 
-class Haptics(private val fb: HapticFeedback) {
-    fun tick() = fb.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-    fun success() = fb.performHapticFeedback(HapticFeedbackType.LongPress)
+/**
+ * Vibrations courtes et discrètes. Les retours « système » (déplacement de curseur…) ne vibrent pas du tout sur beaucoup
+ * de téléphones (Samsung entre autres) : on passe par le vibreur et ses effets prédéfinis (tic, clic), avec repli.
+ */
+class Haptics(private val fb: HapticFeedback, private val vibrator: android.os.Vibrator?) {
+    private fun play(effect: Int, fallbackMs: Long, amplitude: Int, type: HapticFeedbackType) {
+        val v = vibrator?.takeIf { it.hasVibrator() }
+        if (v == null) { fb.performHapticFeedback(type); return }
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 29) v.vibrate(android.os.VibrationEffect.createPredefined(effect))
+            else v.vibrate(android.os.VibrationEffect.createOneShot(fallbackMs, amplitude))
+        }.onFailure { fb.performHapticFeedback(type) }
+    }
+    /** Le plus léger : un choix, une puce, une étape d'animation. */
+    fun tick() = play(android.os.VibrationEffect.EFFECT_TICK, 8, 60, HapticFeedbackType.TextHandleMove)
+    /** C'est prêt / c'est rangé. */
+    fun success() = play(android.os.VibrationEffect.EFFECT_CLICK, 18, 140, HapticFeedbackType.LongPress)
     /** Passage de page : plus léger qu'une réussite. */
-    fun step() = fb.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    fun step() = play(android.os.VibrationEffect.EFFECT_TICK, 8, 60, HapticFeedbackType.TextHandleMove)
 }
 
 @Composable
 fun rememberHaptics(): Haptics {
     val fb = LocalHapticFeedback.current
-    return remember(fb) { Haptics(fb) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return remember(fb, context) {
+        val vib = runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 31) context.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+            else @Suppress("DEPRECATION") context.getSystemService(android.os.Vibrator::class.java)
+        }.getOrNull()
+        Haptics(fb, vib)
+    }
 }
 
 /**

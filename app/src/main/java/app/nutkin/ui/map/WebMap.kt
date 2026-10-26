@@ -92,7 +92,10 @@ internal class MapWebHost private constructor(private val app: Context) {
 
     fun view(context: Context): WebView {
         wrapper.baseContext = context
-        webView?.let { (it.parent as? ViewGroup)?.removeView(it); return it }
+        webView?.let {
+            if (parked) { parked = false; it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO; it.isFocusable = true }
+            (it.parent as? ViewGroup)?.removeView(it); return it
+        }
         destroyed = false
         initialized = false
         ready = false
@@ -119,12 +122,40 @@ internal class MapWebHost private constructor(private val app: Context) {
         // taille réelle de l'écran : la carte se dessine à la bonne dimension dès qu'on l'affiche
         val dm = context.resources.displayMetrics
         w.layout(0, 0, dm.widthPixels, dm.heightPixels)
+        // Une WebView hors fenêtre charge la page mais ne dessine rien (pas d'image, pas de tuiles) : on la glisse
+        // derrière le contenu de l'écran, invisible sous l'interface et sans toucher, le temps de sa première image.
+        generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().firstOrNull()
+            ?.findViewById<ViewGroup>(android.R.id.content)
+            ?.let { root ->
+                runCatching {
+                    w.isFocusable = false
+                    w.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    root.addView(w, 0, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                    parked = true
+                }
+            }
         val eff = look.effective(q)
         queue.send("init", initOptions(dark, eff, q, warm = true))
         initialized = true
         lastLook = Triple(dark, look, q)
         // la page est restée sans écouteur : on la suspend dès qu'elle est dessinée (ou après 6 s), jamais en plein chargement
-        main.postDelayed({ if (listener == null) pause() }, WARM_MS)
+        main.postDelayed({ if (listener == null) park() }, WARM_MS)
+    }
+
+    /** Glissée derrière l'écran pour le préchauffage (voir [warmUp]). */
+    private var parked = false
+
+    /** Préchauffage fini : en pause et retirée de la fenêtre (pas d'activité retenue). */
+    private fun park() {
+        pause()
+        if (parked) {
+            parked = false
+            webView?.let { w ->
+                w.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                w.isFocusable = true
+                (w.parent as? ViewGroup)?.removeView(w)
+            }
+        }
     }
 
     fun initOptions(dark: Boolean, eff: MapLook, quality: String, warm: Boolean = false): JSONObject {
@@ -162,6 +193,8 @@ internal class MapWebHost private constructor(private val app: Context) {
         // les gestes sur la carte restent à la carte (aucun parent ne les intercepte) ; les puces et cartes Compose
         // posées au-dessus reçoivent leurs touches avant la WebView
         setOnTouchListener { v, ev ->
+            // garée derrière l'écran (préchauffage) : un doigt qui traverse l'interface ne la touche pas
+            if (parked) return@setOnTouchListener true
             if (ev.actionMasked == MotionEvent.ACTION_DOWN) v.parent?.requestDisallowInterceptTouchEvent(true)
             false
         }
@@ -219,7 +252,7 @@ internal class MapWebHost private constructor(private val app: Context) {
         when (e) {
             MapEvent.Loaded -> queue.open()
             is MapEvent.Ready -> ready = true
-            MapEvent.Idle -> { drawn = true; runPrefetch(); if (listener == null) main.postDelayed({ if (listener == null) pause() }, 400) }
+            MapEvent.Idle -> { drawn = true; runPrefetch(); if (listener == null) main.postDelayed({ if (listener == null) park() }, 400) }
             is MapEvent.Camera -> { camera = e.camera; savedCamera = e.camera }
             is MapEvent.Lite -> liteAuto = e.on && e.auto
             else -> Unit

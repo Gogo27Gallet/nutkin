@@ -437,6 +437,9 @@ internal fun GlobePage(active: Boolean = true, onNext: () -> Unit) {
     var selected by remember { mutableStateOf<Long?>(null) }
     var touched by remember { mutableStateOf(false) }
     val haptics = rememberHaptics()
+    // le globe 3D est là : un petit tic, une fois
+    val globeReady = controller.status == app.nutkin.ui.map.MapStatus.Ready
+    LaunchedEffect(globeReady, active) { if (globeReady && active) haptics.tick() }
     // Le tour ne tourne que sur la page posée : il s'arrête dès qu'on la quitte (et pendant la transition),
     // sinon il continuait de viser des épingles et d'animer la fiche sous la page suivante.
     LaunchedEffect(touched, active) {
