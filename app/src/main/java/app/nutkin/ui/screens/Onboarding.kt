@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -214,6 +215,7 @@ private val sourceChoices = listOf("TikTok", "Instagram", "YouTube", "Pinterest"
 
 // ---------- gabarit ----------
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Page(
     button: String,
@@ -222,12 +224,14 @@ private fun Page(
     secondary: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
+    // le clavier pousse la page (bouton compris) : le champ en cours reste visible au-dessus
+    val keyboard = WindowInsets.isImeVisible
+    Column(Modifier.fillMaxSize().imePadding()) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
         )
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = bottomInset(), top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = if (keyboard) 12.dp else bottomInset(), top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             NkButton(button, onNext, full = true, enabled = enabled)
             secondary?.invoke()
         }
@@ -253,6 +257,7 @@ private fun Question(title: String, subtitle: String, canContinue: Boolean, onNe
  * « Ajouter le tien » : une carte (ou une puce, [compact]) qui s'ouvre en champ. Valider ajoute la réponse et referme,
  * prêt pour une autre. [withEmoji] : choix de l'emoji de la future playlist (un emoji tapé dans le nom l'emporte).
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun AddOwn(
     label: String,
@@ -267,31 +272,35 @@ private fun AddOwn(
     var emoji by rememberSaveable { mutableStateOf("✨") }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     val haptics = rememberHaptics()
+    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val imeBottom = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)
+    // à chaque ouverture et pendant que le clavier monte : le champ (et ses emojis) remonte au-dessus du clavier
+    LaunchedEffect(open, imeBottom) { if (open) { delay(60); runCatching { bring.bringIntoView() } } }
     fun submit() {
         val typed = firstEmoji(text)
         val name = (if (typed != null) text.replace(typed, "") else text).trim()
-        if (name.isEmpty()) { open = false; return }
-        haptics.tick(); onAdd(name, typed ?: emoji)
+        if (name.isEmpty()) { haptics.tick(); open = false; return }
+        haptics.success(); onAdd(name, typed ?: emoji)
         text = ""; emoji = "✨"; open = false
     }
     AnimatedContent(open, modifier.fillMaxWidth(), label = "add-own") { editing ->
         if (!editing) {
             if (compact) Row {
                 Row(
-                    Modifier.height(40.dp).clip(NkShapes.pill).background(NK.surface).clickable { open = true }.padding(horizontal = 16.dp),
+                    Modifier.height(40.dp).clip(NkShapes.pill).background(NK.surface).clickable { haptics.tick(); open = true }.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     NkIcon("add", size = 18.dp, tint = NK.ink)
                     Text(label, style = NkText.label, color = NK.ink)
                 }
             } else Row(
-                Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(NkShapes.card).background(NK.surface).clickable { open = true }.padding(horizontal = 14.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(NkShapes.card).background(NK.surface).clickable { haptics.tick(); open = true }.padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Box(Modifier.size(40.dp).clip(NkShapes.pill).background(NK.ink), contentAlignment = Alignment.Center) { NkIcon("add", size = 22.dp, tint = NK.onInk) }
                 Text(label, style = NkText.bodyStrong, color = NK.ink)
             }
-        } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        } else Column(Modifier.bringIntoViewRequester(bring), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
             NkField(
                 text, { text = it.take(40) }, placeholder, Modifier.focusRequester(focus), label = label,
@@ -304,7 +313,7 @@ private fun AddOwn(
                     ) { NkIcon(if (text.isBlank()) "close" else "check", size = 20.dp, tint = if (text.isBlank()) NK.ink else NK.onInk) }
                 },
             )
-            if (withEmoji) EmojiChooser(emoji, { emoji = it })
+            if (withEmoji) EmojiChooser(emoji, { if (it != emoji) haptics.tick(); emoji = it })
         }
     }
 }
@@ -351,12 +360,13 @@ private fun NamePage(vm: OnboardingViewModel, onNext: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SourcesPage(vm: OnboardingViewModel, onNext: () -> Unit) {
+    val haptics = rememberHaptics()
     Page("Continuer", onNext, enabled = vm.sources.isNotEmpty()) {
         Heading("Où gardes-tu tes trouvailles aujourd'hui ?", "Choisis tout ce qui correspond.")
         Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            sourceChoices.forEachIndexed { i, s -> NkChip(s, s in vm.sources, { vm.toggleSource(s) }, Modifier.enter(300 + i * 50, 14.dp)) }
-            vm.sources.filter { it !in sourceChoices }.sorted().forEach { s -> NkChip(s, true, { vm.toggleSource(s) }, Modifier.enter(0, 10.dp)) }
+            sourceChoices.forEachIndexed { i, s -> NkChip(s, s in vm.sources, { haptics.tick(); vm.toggleSource(s) }, Modifier.enter(300 + i * 50, 14.dp)) }
+            vm.sources.filter { it !in sourceChoices }.sorted().forEach { s -> NkChip(s, true, { haptics.tick(); vm.toggleSource(s) }, Modifier.enter(0, 10.dp)) }
         }
         AddOwn("Ailleurs ?", "Ex. : WhatsApp, Google Keep, carnet", Modifier.enter(300 + sourceChoices.size * 50, 14.dp), compact = true) { text, _ -> vm.addSource(text) }
         if (vm.sources.size >= 3) Text("Plusieurs cachettes : Nutkin va tout rassembler.", Modifier.enter(0, 8.dp), style = NkText.bodyStrong, color = NK.ink)
