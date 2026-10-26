@@ -28,6 +28,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import app.nutkin.ui.map.MapPin
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -72,6 +78,8 @@ class OnboardingViewModel(
     var goals by mutableStateOf(prefs.goals); private set
     var sources by mutableStateOf(prefs.sources); private set
     var pain by mutableStateOf(prefs.pain); private set
+    /** Envies écrites à la main : (emoji, nom), chacune deviendra une playlist. */
+    var customGoals by mutableStateOf(prefs.customGoals.mapNotNull(::decodeGoal)); private set
 
     /** Collections qui seront créées d'après les envies choisies. */
     val goalDefs get() = DefaultCollections.goals.filter { it.key in goals }.ifEmpty { DefaultCollections.goals.filter { it.key in DefaultCollections.fallbackKeys } }
@@ -80,7 +88,22 @@ class OnboardingViewModel(
     fun toggleGoal(k: String) { goals = goals.toggle(k); prefs.goals = goals }
     fun toggleSource(s: String) { sources = sources.toggle(s); prefs.sources = sources }
     fun answerPain(a: String) { pain = a; prefs.pain = a }
-    fun seed() { viewModelScope.launch { repo.seedCollections(goals) } }
+    fun addCustomGoal(name: String, emoji: String) {
+        val n = name.trim().take(32)
+        if (n.isEmpty() || customGoals.any { it.second.equals(n, true) }) return
+        customGoals = customGoals + (emoji.ifBlank { "✨" } to n); prefs.customGoals = customGoals.map { "${it.first}|${it.second}" }.toSet()
+    }
+    fun removeCustomGoal(name: String) {
+        customGoals = customGoals.filterNot { it.second == name }; prefs.customGoals = customGoals.map { "${it.first}|${it.second}" }.toSet()
+    }
+    fun addSource(s: String) { val v = s.trim().take(32); if (v.isNotEmpty()) { sources = sources + v; prefs.sources = sources } }
+    fun seed() {
+        viewModelScope.launch {
+            repo.seedCollections(goals)
+            val existing = repo.collectionList().map { it.name.lowercase() }.toSet()
+            customGoals.filter { it.second.lowercase() !in existing }.forEach { (e, n) -> repo.createCollection(n, e) }
+        }
+    }
     fun finish() { prefs.onboardingDone = true }
 
     private fun Set<String>.toggle(v: String) = if (v in this) this - v else this + v
@@ -96,6 +119,9 @@ class OnboardingViewModel(
         }
     }
 }
+
+private fun decodeGoal(raw: String): Pair<String, String>? =
+    raw.split('|', limit = 2).takeIf { it.size == 2 && it[1].isNotBlank() }?.let { it[0] to it[1] }
 
 private object P {
     const val WELCOME = 0; const val NAME = 1; const val GOALS = 2; const val SOURCES = 3; const val PAIN = 4
@@ -149,15 +175,27 @@ private fun OnboardingPages(vm: OnboardingViewModel, page: Int, forward: Boolean
                 P.GOALS -> Question(
                     vm.name.ifBlank { null }?.let { "Qu'est-ce que tu aimes garder, $it ?" } ?: "Qu'est-ce que tu aimes garder ?",
                     "Choisis tout ce qui te parle. Je crée tes playlists avec ça.",
-                    canContinue = vm.goals.isNotEmpty(), onNext = { go(P.SOURCES) },
+                    canContinue = vm.goals.isNotEmpty() || vm.customGoals.isNotEmpty(), onNext = { go(P.SOURCES) },
                 ) {
                     DefaultCollections.goals.forEachIndexed { i, d ->
                         OptionCard(d.goal, d.key in vm.goals, { vm.toggleGoal(d.key) }, Modifier.enter(250 + i * 70, 18.dp), emoji = d.emoji, subtitle = d.hint, image = Demo.photoFor(d.key))
                     }
+                    vm.customGoals.forEach { (e, n) ->
+                        OptionCard(n, true, { vm.removeCustomGoal(n) }, Modifier.enter(0, 12.dp), emoji = e, subtitle = "Ta playlist à toi")
+                    }
+                    AddOwn(
+                        "Ajouter le tien", "Ex. : Mangas, Déco, Vins nature", Modifier.enter(250 + DefaultCollections.goals.size * 70, 18.dp),
+                        withEmoji = true,
+                    ) { text, emoji -> vm.addCustomGoal(text, emoji) }
                 }
                 P.SOURCES -> SourcesPage(vm) { go(P.PAIN) }
                 P.PAIN -> Question("Qu'est-ce qui te complique la vie ?", "Une seule réponse, la plus fréquente.", canContinue = vm.pain != null, onNext = { go(P.GREAT) }) {
                     pains.forEachIndexed { i, (e, t) -> OptionCard(t, vm.pain == t, { vm.answerPain(t) }, Modifier.enter(250 + i * 80, 18.dp), emoji = e) }
+                    val own = vm.pain?.takeIf { p -> pains.none { it.second == p } }
+                    if (own != null) OptionCard(own, true, {}, Modifier.enter(0, 12.dp), emoji = "✏️")
+                    AddOwn(if (own == null) "Autre chose" else "Changer ma réponse", "Dis-le avec tes mots", Modifier.enter(250 + pains.size * 80, 18.dp)) { text, _ ->
+                        vm.answerPain(text.trim().take(80))
+                    }
                 }
                 P.GREAT -> Great { go(P.GESTURE) }
                 P.GESTURE -> Gesture(vm) { go(P.AUTOSORT) }
@@ -211,6 +249,66 @@ private fun Question(title: String, subtitle: String, canContinue: Boolean, onNe
     }
 }
 
+/**
+ * « Ajouter le tien » : une carte (ou une puce, [compact]) qui s'ouvre en champ. Valider ajoute la réponse et referme,
+ * prêt pour une autre. [withEmoji] : choix de l'emoji de la future playlist (un emoji tapé dans le nom l'emporte).
+ */
+@Composable
+private fun AddOwn(
+    label: String,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    withEmoji: Boolean = false,
+    onAdd: (text: String, emoji: String) -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var text by rememberSaveable { mutableStateOf("") }
+    var emoji by rememberSaveable { mutableStateOf("✨") }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val haptics = rememberHaptics()
+    fun submit() {
+        val typed = firstEmoji(text)
+        val name = (if (typed != null) text.replace(typed, "") else text).trim()
+        if (name.isEmpty()) { open = false; return }
+        haptics.tick(); onAdd(name, typed ?: emoji)
+        text = ""; emoji = "✨"; open = false
+    }
+    AnimatedContent(open, modifier.fillMaxWidth(), label = "add-own") { editing ->
+        if (!editing) {
+            if (compact) Row {
+                Row(
+                    Modifier.height(40.dp).clip(NkShapes.pill).background(NK.surface).clickable { open = true }.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    NkIcon("add", size = 18.dp, tint = NK.ink)
+                    Text(label, style = NkText.label, color = NK.ink)
+                }
+            } else Row(
+                Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(NkShapes.card).background(NK.surface).clickable { open = true }.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(Modifier.size(40.dp).clip(NkShapes.pill).background(NK.ink), contentAlignment = Alignment.Center) { NkIcon("add", size = 22.dp, tint = NK.onInk) }
+                Text(label, style = NkText.bodyStrong, color = NK.ink)
+            }
+        } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            NkField(
+                text, { text = it.take(40) }, placeholder, Modifier.focusRequester(focus), label = label,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                trailing = {
+                    Box(
+                        Modifier.size(36.dp).clip(NkShapes.pill).background(if (text.isBlank()) NK.surface else NK.ink).clickable { submit() },
+                        contentAlignment = Alignment.Center,
+                    ) { NkIcon(if (text.isBlank()) "close" else "check", size = 20.dp, tint = if (text.isBlank()) NK.ink else NK.onInk) }
+                },
+            )
+            if (withEmoji) EmojiChooser(emoji, { emoji = it })
+        }
+    }
+}
+
 // ---------- pages ----------
 
 @Composable
@@ -258,7 +356,9 @@ private fun SourcesPage(vm: OnboardingViewModel, onNext: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             sourceChoices.forEachIndexed { i, s -> NkChip(s, s in vm.sources, { vm.toggleSource(s) }, Modifier.enter(300 + i * 50, 14.dp)) }
+            vm.sources.filter { it !in sourceChoices }.sorted().forEach { s -> NkChip(s, true, { vm.toggleSource(s) }, Modifier.enter(0, 10.dp)) }
         }
+        AddOwn("Ailleurs ?", "Ex. : WhatsApp, Google Keep, carnet", Modifier.enter(300 + sourceChoices.size * 50, 14.dp), compact = true) { text, _ -> vm.addSource(text) }
         if (vm.sources.size >= 3) Text("Plusieurs cachettes : Nutkin va tout rassembler.", Modifier.enter(0, 8.dp), style = NkText.bodyStrong, color = NK.ink)
     }
 }
@@ -310,9 +410,10 @@ private val globeExamples = listOf(
  */
 @Composable
 internal fun GlobePage(active: Boolean = true, onNext: () -> Unit) {
-    val pins = remember { globeExamples.map { it.pin } }
+    // le vrai globe 3D de la carte (MapLibre), avec les mêmes épingles ; repli sur le globe dessiné sans WebGL
+    val pins = remember { globeExamples.map { MapPin("ex${it.pin.id}", it.pin.lat, it.pin.lon, it.pin.emoji, it.title, it.place) } }
+    val controller = remember { app.nutkin.ui.map.MapController() }
     var selected by remember { mutableStateOf<Long?>(null) }
-    var focus by remember { mutableStateOf<GlobeFocus?>(null) }
     var touched by remember { mutableStateOf(false) }
     val haptics = rememberHaptics()
     // Le tour ne tourne que sur la page posée : il s'arrête dès qu'on la quitte (et pendant la transition),
@@ -323,20 +424,27 @@ internal fun GlobePage(active: Boolean = true, onNext: () -> Unit) {
         var i = 0
         while (true) {
             val e = globeExamples[i % globeExamples.size]
-            selected = e.pin.id; focus = GlobeFocus(e.pin.lat, e.pin.lon)
-            delay(3_000); i++
+            selected = e.pin.id; controller.flyTo(e.pin.lat, e.pin.lon, 4.2)
+            delay(3_600); i++
         }
     }
     Page("Continuer", onNext) {
         Heading("Tes lieux, sur un globe", "Chaque vidéo avec un lieu devient une épingle. Touche-la pour retrouver la vidéo, ouvrir Google Maps, y aller.")
-        Box(Modifier.fillMaxWidth().height(330.dp).enter(350, 20.dp).clip(NkShapes.sheet)) {
-            Globe(
-                pins = pins, selectedId = selected, focus = focus, modifier = Modifier.fillMaxSize(), paused = !active,
-                onSelect = { id ->
-                    touched = true; selected = id; haptics.tick()
-                    globeExamples.firstOrNull { it.pin.id == id }?.let { focus = GlobeFocus(it.pin.lat, it.pin.lon) }
+        // un doigt posé sur le globe arrête la visite guidée : il est à toi (vu avant la WebView, sans rien lui prendre)
+        Box(
+            Modifier.fillMaxWidth().height(330.dp).enter(350, 20.dp).clip(NkShapes.sheet).pointerInput(Unit) {
+                awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); touched = true }
+            },
+        ) {
+            app.nutkin.ui.map.MapSurface(
+                pins = pins, selectedKey = selected?.let { "ex$it" }, controller = controller, dark = !NK.light, modifier = Modifier.fillMaxSize(),
+                onSelect = { key ->
+                    touched = true; haptics.tick()
+                    selected = key?.removePrefix("ex")?.toLongOrNull()
+                    globeExamples.firstOrNull { it.pin.id == selected }?.let { controller.flyTo(it.pin.lat, it.pin.lon, 4.2) }
                 },
             )
+
         }
         val ex = globeExamples.firstOrNull { it.pin.id == selected }
         AnimatedContent(

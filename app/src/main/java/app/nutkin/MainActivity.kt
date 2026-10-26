@@ -17,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -67,7 +66,7 @@ private object Route {
 }
 
 private val allTabs = listOf(
-    NavItem(Route.HOME, "Bibliothèque", "collections_bookmark"),
+    NavItem(Route.HOME, "Bibliothèque", app.nutkin.ui.components.LIBRARY_ICON),
     NavItem(Route.SEARCH, "Rechercher", "search"),
     NavItem(Route.MAP_TAB, "Carte", "public"),
     NavItem(Route.SETTINGS, "Profil", "person"),
@@ -75,10 +74,19 @@ private val allTabs = listOf(
 
 private val tabs = allTabs.filter { app.nutkin.core.Features.PLACES || it.route != Route.MAP_TAB }
 
-private fun NavHostController.tab(route: String) = navigate(route) {
-    popUpTo(graph.findStartDestination().id) { saveState = true }
-    launchSingleTop = true
-    restoreState = true
+/**
+ * Changement d'onglet. La racine est l'accueil (Bibliothèque) dès qu'il est dans la pile : juste après l'onboarding,
+ * la destination de départ du graphe reste « onboarding », qui n'est plus dans la pile ; dépiler jusqu'à elle ne faisait
+ * rien, et chaque passage Carte → Bibliothèque empilait un nouvel accueil par-dessus la carte (retour vers la carte,
+ * état restauré au mauvais endroit, double accueil). On dépile donc jusqu'à l'accueil, sinon jusqu'à la racine du graphe.
+ */
+private fun NavHostController.tab(route: String) {
+    val homeInStack = runCatching { getBackStackEntry(Route.HOME) }.isSuccess
+    navigate(route) {
+        if (homeInStack) popUpTo(Route.HOME) { saveState = true } else popUpTo(graph.id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
 }
 
 /** Outils (accueil, playlist) : [cid] 0 = toute la bibliothèque. « Au hasard » ouvre une trouvaille tirée au sort. */

@@ -159,6 +159,17 @@ class ScreenshotTest {
     @Test fun o01() = onboarding(1, "name")
     @Test fun o02() = onboarding(2, "goals")
     @Test fun o03() = onboarding(3, "sources")
+    /** Réponses écrites à la main : envie, cachette et difficulté perso. */
+    private fun custom(n: Int, name: String) {
+        persona()
+        container.prefs.customGoals = setOf("📚|Mangas à lire")
+        container.prefs.sources = setOf("TikTok", "WhatsApp")
+        container.prefs.pain = "J'oublie pourquoi je l'ai gardée"
+        shot("o${"%02d".format(n)}_${name}_perso", light = true) { OnboardingScreen({}, n) }
+    }
+    @Test fun o02p() = custom(2, "goals")
+    @Test fun o03p() = custom(3, "sources")
+    @Test fun o04p() = custom(4, "pain")
     @Test fun o04() = onboarding(4, "pain")
     @Test fun o05() = onboarding(5, "great")
     @Test fun o06() = onboarding(6, "gesture")
@@ -324,7 +335,7 @@ class ScreenshotTest {
     @Test fun nav() = shot("nav") {
         Box(Modifier.fillMaxSize()) {
             NkNavBar(
-                listOf(NavItem("a", "Bibliothèque", "collections_bookmark"), NavItem("b", "Rechercher", "search"), NavItem("c", "Carte", "map"), NavItem("d", "Profil", "person")),
+                listOf(NavItem("a", "Bibliothèque", app.nutkin.ui.components.LIBRARY_ICON), NavItem("b", "Rechercher", "search"), NavItem("c", "Carte", "public"), NavItem("d", "Profil", "person")),
                 "a", {}, Modifier.align(androidx.compose.ui.Alignment.Center).padding(16.dp),
             )
         }
@@ -361,7 +372,7 @@ class ScreenshotTest {
     @Test fun t_nav_clair() = themed("nav", true) {
         Box(Modifier.fillMaxSize()) {
             NkNavBar(
-                listOf(NavItem("a", "Bibliothèque", "collections_bookmark"), NavItem("b", "Rechercher", "search"), NavItem("c", "Carte", "map"), NavItem("d", "Profil", "person")),
+                listOf(NavItem("a", "Bibliothèque", app.nutkin.ui.components.LIBRARY_ICON), NavItem("b", "Rechercher", "search"), NavItem("c", "Carte", "public"), NavItem("d", "Profil", "person")),
                 "a", {}, Modifier.align(androidx.compose.ui.Alignment.Center).padding(16.dp),
             )
         }

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -420,6 +421,35 @@ fun ProgressTop(progress: Float, onBack: () -> Unit, modifier: Modifier = Modifi
 
 data class NavItem(val route: String, val label: String, val icon: String)
 
+/** Nom réservé : l'icône de la bibliothèque est dessinée par [LibraryIcon], pas prise dans la police d'icônes. */
+const val LIBRARY_ICON = "nk_library"
+
+/**
+ * Icône de la bibliothèque : trois livres sur une étagère, le dernier penché. Contour au repos, plein quand l'onglet
+ * est actif (comme les icônes « remplies » des autres onglets).
+ */
+@Composable
+fun LibraryIcon(modifier: Modifier = Modifier, size: Dp = 24.dp, tint: Color = NK.ink, filled: Boolean = false) {
+    androidx.compose.foundation.Canvas(modifier.size(size)) {
+        val u = this.size.width / 24f
+        val stroke = Stroke(width = 1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        val r = CornerRadius(1.6f * u)
+        fun book(x: Float, top: Float, w: Float) {
+            val tl = Offset(x * u, top * u); val sz = Size(w * u, (19.5f - top) * u)
+            if (filled) drawRoundRect(tint, tl, sz, r) else drawRoundRect(tint, tl, sz, r, style = stroke)
+            // bande sur le dos du livre
+            val band = top + 3.2f
+            drawLine(if (filled) Color.Black.copy(alpha = 0.28f) else tint, Offset((x + 0.9f) * u, band * u), Offset((x + w - 0.9f) * u, band * u), strokeWidth = 1.4f * u)
+        }
+        book(3.2f, 4.2f, 4.4f)
+        book(8.9f, 6.4f, 4.4f)
+        // le troisième livre, penché contre les autres
+        rotate(-20f, pivot = Offset(14.6f * u, 19.5f * u)) { book(14.6f, 6.0f, 4.4f) }
+        // l'étagère
+        drawLine(tint, Offset(2f * u, 21.2f * u), Offset(22f * u, 21.2f * u), strokeWidth = 1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}
+
 /** Barre flottante sombre : icône + libellé par onglet, pastille grise derrière l'onglet actif. */
 @Composable
 fun NkNavBar(items: List<NavItem>, selectedRoute: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
@@ -446,7 +476,9 @@ fun NkNavBar(items: List<NavItem>, selectedRoute: String, onSelect: (String) -> 
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                NkIcon(item.icon, Modifier.graphicsLayer { translationY = -3.dp.toPx() * lift }, size = 24.dp, tint = fgc)
+                val iconMod = Modifier.graphicsLayer { translationY = -3.dp.toPx() * lift }
+                if (item.icon == LIBRARY_ICON) LibraryIcon(iconMod, size = 24.dp, tint = fgc, filled = selected)
+                else NkIcon(item.icon, iconMod, size = 24.dp, tint = fgc)
                 Spacer(Modifier.height(2.dp))
                 Text(item.label, style = NkText.caption.copy(fontSize = 10.sp), color = fgc, maxLines = 1)
             }

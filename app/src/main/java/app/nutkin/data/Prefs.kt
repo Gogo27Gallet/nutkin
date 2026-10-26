@@ -37,6 +37,11 @@ class Prefs(context: Context, name: String = "nutkin") {
         get() = sp.getStringSet(KEY_GOALS, emptySet()) ?: emptySet()
         set(v) = sp.edit().putStringSet(KEY_GOALS, v).apply()
 
+    /** Envies ajoutées à la main pendant l'onboarding, « emoji|nom » : chacune devient une playlist. */
+    var customGoals: Set<String>
+        get() = sp.getStringSet(KEY_CUSTOM_GOALS, emptySet()) ?: emptySet()
+        set(v) = sp.edit().putStringSet(KEY_CUSTOM_GOALS, v).apply()
+
     var firstName: String
         get() = sp.getString(KEY_NAME, "") ?: ""
         set(v) = sp.edit().putString(KEY_NAME, v.trim()).apply()
@@ -99,6 +104,7 @@ class Prefs(context: Context, name: String = "nutkin") {
         const val KEY_SEEDED = "seeded"
         const val KEY_LAST_COLLECTION = "last_collection"
         const val KEY_GOALS = "goals"
+        const val KEY_CUSTOM_GOALS = "custom_goals"
         const val KEY_NAME = "first_name"
         const val KEY_AI = "ai_enabled"
         const val KEY_SYNC_EMAIL = "sync_email"
