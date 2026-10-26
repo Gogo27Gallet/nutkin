@@ -138,6 +138,17 @@ fun OnboardingScreen(onDone: () -> Unit, startPage: Int = 0) {
     var forward by remember { mutableStateOf(true) }
     val haptics = rememberHaptics()
     fun go(to: Int) { if (to == page) return; forward = to > page; page = to; haptics.step() }
+    // le globe 3D du passage « Tes lieux » se prépare hors écran quelques pages avant : il s'affiche d'emblée, net
+    val warmContext = LocalContext.current
+    val warmDark = !NK.light
+    val nativeMap = app.nutkin.ui.map.LocalMapMode.current == app.nutkin.ui.map.MapMode.Native
+    LaunchedEffect(page >= P.GREAT) {
+        if (page >= P.GREAT && nativeMap) {
+            delay(700)
+            val ui = app.nutkin.ui.UiPrefs.get(warmContext)
+            app.nutkin.ui.map.MapWebHost.warmUp(warmContext, warmDark, ui.mapQuality, ui.mapLook)
+        }
+    }
     // Retour système : page précédente, y compris depuis l'offre (sinon on quittait l'app au milieu de l'accueil).
     BackHandler(enabled = page in 1..P.PAYWALL) { go(page - 1) }
     var finished by remember { mutableStateOf(false) }
@@ -447,7 +458,7 @@ internal fun GlobePage(active: Boolean = true, onNext: () -> Unit) {
             },
         ) {
             app.nutkin.ui.map.MapSurface(
-                pins = pins, selectedKey = selected?.let { "ex$it" }, controller = controller, dark = !NK.light, modifier = Modifier.fillMaxSize(),
+                pins = pins, selectedKey = selected?.let { "ex$it" }, controller = controller, dark = !NK.light, modifier = Modifier.fillMaxSize(), dottedPlaceholder = false,
                 onSelect = { key ->
                     touched = true; haptics.tick()
                     selected = key?.removePrefix("ex")?.toLongOrNull()

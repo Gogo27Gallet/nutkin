@@ -109,6 +109,8 @@ fun MapSurface(
     controller: MapController,
     dark: Boolean,
     modifier: Modifier = Modifier,
+    /** false : pendant le démarrage, juste le fond « espace » (pas le globe en points), ex. dans l'onboarding. */
+    dottedPlaceholder: Boolean = true,
 ) {
     val context = LocalContext.current
     val mode = LocalMapMode.current
@@ -119,7 +121,7 @@ fun MapSurface(
         if (mode == MapMode.Fallback) controller.status = MapStatus.Ready
     }
     if (native) {
-        WebMap(pins, selectedKey, onSelect, controller, dark, app.nutkin.ui.UiPrefs.get(context).mapQuality, onFail = { controller.status = MapStatus.Offline }, modifier = modifier)
+        WebMap(pins, selectedKey, onSelect, controller, dark, app.nutkin.ui.UiPrefs.get(context).mapQuality, onFail = { controller.status = MapStatus.Offline }, modifier = modifier, dottedPlaceholder = dottedPlaceholder)
     } else {
         FallbackGlobe(pins, selectedKey, onSelect, controller, modifier)
     }

@@ -338,6 +338,7 @@ internal fun WebMap(
     quality: MapQuality,
     onFail: () -> Unit,
     modifier: Modifier = Modifier,
+    dottedPlaceholder: Boolean = true,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -421,13 +422,13 @@ internal fun WebMap(
     Box(modifier) {
         AndroidView({ webView }, Modifier.fillMaxSize())
         // jusqu'à la première image complète : le petit globe dessiné dans l'app (les épingles déjà là), jamais un écran vide
-        AnimatedVisibility(!drawn, exit = fadeOut(tween(300))) { Placeholder(pins) }
+        AnimatedVisibility(!drawn, exit = fadeOut(tween(300))) { Placeholder(pins, dottedPlaceholder) }
     }
 }
 
 /** Fond provisoire : dégradé « espace » et globe en points (Canvas) avec les épingles, pendant que la WebView démarre. */
 @Composable
-private fun Placeholder(pins: List<MapPin>) {
+private fun Placeholder(pins: List<MapPin>, dotted: Boolean = true) {
     val light = NK.light
     val ids = remember(pins) { pins.mapIndexed { i, p -> p.key to (i + 1).toLong() }.toMap() }
     val globePins = remember(pins) { pins.map { GlobePin(ids.getValue(it.key), it.lat, it.lon, it.emoji) } }
@@ -441,7 +442,7 @@ private fun Placeholder(pins: List<MapPin>) {
             ),
         ),
     ) {
-        Globe(globePins, selectedId = null, onSelect = {}, modifier = Modifier.fillMaxSize(), autoRotate = true, interactive = false, startLat = startLat, startLon = startLon)
+        if (dotted) Globe(globePins, selectedId = null, onSelect = {}, modifier = Modifier.fillMaxSize(), autoRotate = true, interactive = false, startLat = startLat, startLon = startLon)
     }
 }
 
