@@ -25,15 +25,18 @@ enum class Platform(val label: String) {
 
     /** Vidéo, publication, épingle… : le mot juste pour « Vidéo YouTube » / « Publication Reddit ». */
     val noun: String get() = when (this) {
-        TikTok, YouTube, Vimeo, Dailymotion, Twitch, Snapchat -> "Vidéo"
-        Spotify, SoundCloud -> "Titre"
-        Pinterest -> "Épingle"
-        Web -> "Lien"
-        else -> "Publication"
+        TikTok, YouTube, Vimeo, Dailymotion, Twitch, Snapchat -> tr("Vidéo", "video")
+        Spotify, SoundCloud -> tr("Titre", "track")
+        Pinterest -> tr("Épingle", "pin")
+        Web -> tr("Lien", "link")
+        else -> tr("Publication", "post")
     }
 
+    /** « Vidéo YouTube » en français, « YouTube video » en anglais. */
+    val kindLabel: String get() = if (this == Web) tr("Lien web", "Web link") else tr("$noun $label", "$label $noun")
+
     /** Libellé du bouton « Ouvrir dans … » du détail. */
-    val openLabel: String get() = if (this == Web) "Ouvrir le lien" else "Ouvrir dans $label"
+    val openLabel: String get() = if (this == Web) tr("Ouvrir le lien", "Open the link") else tr("Ouvrir dans $label", "Open in $label")
 
     companion object {
         fun fromName(name: String?): Platform = entries.firstOrNull { it.name == name } ?: Web

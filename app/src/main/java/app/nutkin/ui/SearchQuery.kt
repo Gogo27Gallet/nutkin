@@ -1,5 +1,6 @@
 package app.nutkin.ui
 
+import app.nutkin.core.tr
 import app.nutkin.core.Platform
 import app.nutkin.data.CollectionWithCount
 import app.nutkin.data.SaveEntity
@@ -8,8 +9,12 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-enum class DateRange(val label: String, val token: String) {
-    Today("Aujourd'hui", "aujourdhui"), Week("7 jours", "7j"), Month("30 jours", "30j"), Year("Cette année", "annee");
+enum class DateRange(private val fr: String, private val en: String, val token: String) {
+    Today("Aujourd'hui", "Today", "aujourdhui"), Week("7 jours", "7 days", "7j"), Month("30 jours", "30 days", "30j"), Year("Cette année", "This year", "annee");
+
+    val label: String get() = tr(fr, en)
+    /** Mots compris après « date: » : le jeton français et son équivalent anglais. */
+    val tokens: Set<String> get() = setOf(token) + when (this) { Today -> setOf("today"); Week -> setOf("7d"); Month -> setOf("30d"); Year -> setOf("year") }
 
     /** Début de la période (ms), dans le fuseau du téléphone. */
     fun since(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
@@ -24,8 +29,12 @@ enum class DateRange(val label: String, val token: String) {
     }
 }
 
-enum class SortOrder(val label: String, val token: String) {
-    Recent("Récent", "recent"), Oldest("Ancien", "ancien"), Alpha("A → Z", "az"), Place("Par lieu", "lieu"),
+enum class SortOrder(private val fr: String, private val en: String, val token: String) {
+    Recent("Récent", "Newest", "recent"), Oldest("Ancien", "Oldest", "ancien"), Alpha("A → Z", "A → Z", "az"), Place("Par lieu", "By place", "lieu");
+
+    val label: String get() = tr(fr, en)
+    /** Mots compris après « tri: » / « sort: ». */
+    val tokens: Set<String> get() = setOf(token) + when (this) { Recent -> setOf("newest"); Oldest -> setOf("oldest"); Alpha -> setOf("alpha"); Place -> setOf("place") }
 }
 
 /** Filtres choisis avec les puces. Tout est combiné en ET avec ce qui est tapé dans le champ. */
@@ -71,10 +80,10 @@ data class ParsedQuery(
         places.forEach { add("📍 $it") }
         playlists.forEach { add("🗂️ $it") }
         platforms.forEach { add("▶️ $it") }
-        if (withPlace) add("avec un lieu")
-        if (withNote) add("avec une note")
+        if (withPlace) add(tr("avec un lieu", "with a place"))
+        if (withNote) add(tr("avec une note", "with a note"))
         date?.let { add("🗓️ ${it.label}") }
-        sort?.let { add("Tri : ${it.label}") }
+        sort?.let { add(tr("Tri : ${it.label}", "Sort: ${it.label}")) }
     }
 }
 
@@ -110,11 +119,11 @@ object SearchQuery {
             when (fold(key)) {
                 "lieu", "place", "ou" -> places += v
                 "playlist", "liste", "collection" -> playlists += v
-                "plateforme", "source", "app" -> platforms += v
-                "avec" -> when (fold(v)) { "lieu", "lieux" -> withPlace = true; "note", "notes" -> withNote = true; else -> free += "$key:$value" }
-                "date", "depuis" -> DateRange.entries.firstOrNull { it.token == fold(v).replace("'", "") || fold(it.label) == fold(v) }?.let { date = it } ?: run { free += "$key:$value" }
-                "tri", "trier" -> SortOrder.entries.firstOrNull { it.token == fold(v) }?.let { sort = it } ?: run { free += "$key:$value" }
-                "auteur", "compte" -> authors += v.removePrefix("@")
+                "plateforme", "platform", "source", "app" -> platforms += v
+                "avec", "with" -> when (fold(v)) { "lieu", "lieux", "place", "places" -> withPlace = true; "note", "notes" -> withNote = true; else -> free += "$key:$value" }
+                "date", "depuis", "since" -> DateRange.entries.firstOrNull { fold(v).replace("'", "") in it.tokens || fold(it.label) == fold(v) }?.let { date = it } ?: run { free += "$key:$value" }
+                "tri", "trier", "sort" -> SortOrder.entries.firstOrNull { fold(v) in it.tokens }?.let { sort = it } ?: run { free += "$key:$value" }
+                "auteur", "compte", "author", "account" -> authors += v.removePrefix("@")
                 "tag" -> tags += v.removePrefix("#")
                 else -> free += "$key:$value"
             }
@@ -132,12 +141,13 @@ object SearchQuery {
     /** Les puces écrites en opérateurs, pour épingler une recherche complète dans une seule ligne de texte. */
     fun serialize(text: String, f: SearchFilters, collections: List<CollectionWithCount>): String = buildList {
         if (text.isNotBlank()) add(text.trim())
-        (f.platforms + f.others).forEach { add("plateforme:${it.name.lowercase()}") }
+        // jetons écrits dans la langue de l'interface (les deux sont toujours compris par [parse])
+        (f.platforms + f.others).forEach { add(tr("plateforme:", "platform:") + it.name.lowercase()) }
         f.collectionId?.let { id -> collections.firstOrNull { it.id == id }?.let { add("playlist:" + quote(it.name)) } }
-        if (f.withPlace) add("avec:lieu")
-        if (f.withNote) add("avec:note")
-        f.date?.let { add("date:${it.token}") }
-        if (f.sort != SortOrder.Recent) add("tri:${f.sort.token}")
+        if (f.withPlace) add(tr("avec:lieu", "with:place"))
+        if (f.withNote) add(tr("avec:note", "with:note"))
+        f.date?.let { add("date:" + if (app.nutkin.core.Lang.fr) it.token else it.tokens.last()) }
+        if (f.sort != SortOrder.Recent) add(tr("tri:", "sort:") + if (app.nutkin.core.Lang.fr) f.sort.token else f.sort.tokens.last())
     }.joinToString(" ")
 
     private fun quote(v: String) = if (v.any { it.isWhitespace() }) "\"$v\"" else v

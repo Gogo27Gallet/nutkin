@@ -1,5 +1,6 @@
 package app.nutkin.ui.screens
 
+import app.nutkin.core.tr
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -54,25 +55,25 @@ fun StartChecklistCard(steps: List<StartStep>, onDismiss: () -> Unit, modifier: 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 ProgressRing(
                     done / steps.size.toFloat(), size = 52.dp, label = "$done/${steps.size}",
-                    modifier = Modifier.semantics { contentDescription = "$done étapes sur ${steps.size}" },
+                    modifier = Modifier.semantics { contentDescription = tr("$done étapes sur ${steps.size}", "$done of ${steps.size} steps") },
                 )
                 Column(Modifier.weight(1f)) {
-                    Text(if (all) "Tout est prêt" else "Pour bien démarrer", style = NkText.title3, color = NK.ink, modifier = Modifier.semantics { heading() })
+                    Text(if (all) tr("Tout est prêt", "All set") else tr("Pour bien démarrer", "Getting started"), style = NkText.title3, color = NK.ink, modifier = Modifier.semantics { heading() })
                     Text(
                         when (steps.size - done) {
-                            0 -> "Tu connais tout l'essentiel. Bonnes trouvailles !"
-                            1 -> "Plus qu'une étape."
-                            else -> "Encore ${steps.size - done} petits pas."
+                            0 -> tr("Tu connais tout l'essentiel. Bonnes trouvailles !", "You know all the essentials. Happy finding!")
+                            1 -> tr("Plus qu'une étape.", "Just one more step.")
+                            else -> tr("Encore ${steps.size - done} petits pas.", "${steps.size - done} small steps to go.")
                         },
                         style = NkText.small, color = NK.muted,
                     )
                 }
-                NkIconButton("close", "Masquer « Pour bien démarrer »", onDismiss, style = IconButtonStyle.Plain, tint = NK.muted)
+                NkIconButton("close", tr("Masquer « Pour bien démarrer »", "Hide “Getting started”"), onDismiss, style = IconButtonStyle.Plain, tint = NK.muted)
             }
             if (!all) Spacer(Modifier.height(6.dp))
             if (!all) steps.forEachIndexed { i, st -> StepRow(i + 1, st) }
             else Box(Modifier.fillMaxWidth().padding(end = 12.dp, top = 8.dp), contentAlignment = Alignment.CenterEnd) {
-                NkButton("Masquer", onDismiss, size = ButtonSize.Md, variant = ButtonVariant.Secondary)
+                NkButton(tr("Masquer", "Hide"), onDismiss, size = ButtonSize.Md, variant = ButtonVariant.Secondary)
             }
         }
         if (all) ConfettiBurst(true, Modifier.matchParentSize(), origin = Offset(0.12f, 0.3f), count = 28, power = 0.7f)
@@ -85,7 +86,7 @@ private fun StepRow(n: Int, st: StartStep) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).pressScale(source, 0.98f).clip(NkShapes.tile)
             .then(if (st.onClick != null && !st.done) Modifier.clickable(source, null, role = Role.Button, onClick = st.onClick) else Modifier)
-            .semantics(mergeDescendants = true) { stateDescription = if (st.done) "Fait" else "À faire" }
+            .semantics(mergeDescendants = true) { stateDescription = if (st.done) tr("Fait", "Done") else tr("À faire", "To do") }
             .padding(end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -114,13 +115,13 @@ private fun StepRow(n: Int, st: StartStep) {
 fun ageLabel(createdAt: Long, now: Long = System.currentTimeMillis()): String {
     val days = ((now - createdAt) / DAY_MS).toInt()
     return when {
-        days < 1 -> "aujourd'hui"
-        days == 1 -> "hier"
-        days < 14 -> "il y a $days jours"
-        days < 60 -> "il y a ${days / 7} semaines"
-        days < 365 -> "il y a ${days / 30} mois"
-        days < 730 -> "il y a un an"
-        else -> "il y a ${days / 365} ans"
+        days < 1 -> tr("aujourd'hui", "today")
+        days == 1 -> tr("hier", "yesterday")
+        days < 14 -> tr("il y a $days jours", "$days days ago")
+        days < 60 -> tr("il y a ${days / 7} semaines", "${days / 7} weeks ago")
+        days < 365 -> tr("il y a ${days / 30} mois", "${days / 30} months ago")
+        days < 730 -> tr("il y a un an", "a year ago")
+        else -> tr("il y a ${days / 365} ans", "${days / 365} years ago")
     }
 }
 
@@ -157,19 +158,19 @@ fun RediscoverCard(save: SaveEntity, collections: CollectionIndex, onReview: () 
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Thumbnail(save, Modifier.size(width = 76.dp, height = 96.dp).clip(NkShapes.tile), col?.emoji, 26.dp, tone = NK.surfaceDeep)
             Column(Modifier.weight(1f).padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Tu avais gardé ça", style = NkText.label, color = NK.accent, modifier = Modifier.semantics { heading() })
+                Text(tr("Tu avais gardé ça", "You saved this"), style = NkText.label, color = NK.accent, modifier = Modifier.semantics { heading() })
                 Text(save.displayTitle(), style = NkText.bodyStrong, color = NK.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull("Rangé ${ageLabel(save.createdAt, now)}", col?.let { "${it.emoji} ${it.name}" }).joinToString(" · "),
+                    listOfNotNull(tr("Rangé ${ageLabel(save.createdAt, now)}", "Saved ${ageLabel(save.createdAt, now)}"), col?.let { "${it.emoji} ${it.name}" }).joinToString(" · "),
                     style = NkText.small, color = NK.muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
-            NkIconButton("close", "Pas maintenant", onDismiss, style = IconButtonStyle.Plain, tint = NK.muted)
+            NkIconButton("close", tr("Pas maintenant", "Not now"), onDismiss, style = IconButtonStyle.Plain, tint = NK.muted)
         }
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(Modifier.padding(end = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            NkButton("Revoir", onReview, size = ButtonSize.Md, icon = "restart_alt")
-            NkButton("Ranger ailleurs", onMove, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "folder")
+            NkButton(tr("Revoir", "Look again"), onReview, size = ButtonSize.Md, icon = "restart_alt")
+            NkButton(tr("Ranger ailleurs", "Move it"), onMove, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "folder")
         }
     }
 }
@@ -190,18 +191,18 @@ fun WeekRecapCard(r: WeekRecap, onClick: () -> Unit, modifier: Modifier = Modifi
     val source = remember { MutableInteractionSource() }
     Row(
         modifier.fillMaxWidth().pressScale(source, 0.98f).clip(NkShapes.card).background(NK.surface)
-            .clickable(source, null, role = Role.Button, onClickLabel = "Voir tout ce que j'ai rangé", onClick = onClick)
+            .clickable(source, null, role = Role.Button, onClickLabel = tr("Voir tout ce que j'ai rangé", "See everything I saved"), onClick = onClick)
             .semantics(mergeDescendants = true) {}
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Cette semaine", style = NkText.label, color = NK.muted)
+            Text(tr("Cette semaine", "This week"), style = NkText.label, color = NK.muted)
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Bottom) {
-                Stat(r.saves, if (r.saves > 1) "trouvailles" else "trouvaille")
-                if (r.places > 0) Stat(r.places, if (r.places > 1) "lieux" else "lieu")
+                Stat(r.saves, app.nutkin.core.plural(r.saves, "trouvaille", "trouvailles", "find", "finds"))
+                if (r.places > 0) Stat(r.places, app.nutkin.core.plural(r.places, "lieu", "lieux", "place", "places"))
             }
-            if (r.topName != null) Text("Surtout dans ${r.topEmoji} ${r.topName}", style = NkText.small, color = NK.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (r.topName != null) Text(tr("Surtout dans ${r.topEmoji} ${r.topName}", "Mostly in ${r.topEmoji} ${r.topName}"), style = NkText.small, color = NK.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         NkIcon("chevron_right", size = 22.dp, tint = NK.faint)
     }
@@ -225,10 +226,10 @@ fun ExamplesBanner(onRemove: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Text("👀", style = NkText.title3, modifier = Modifier.clearAndSetSemantics { })
         Column(Modifier.weight(1f)) {
-            Text("Tu regardes des exemples", style = NkText.bodyStrong, color = NK.ink)
-            Text("Ils partent d'eux-mêmes dès ta première vraie trouvaille.", style = NkText.small, color = NK.muted)
+            Text(tr("Tu regardes des exemples", "You're looking at examples"), style = NkText.bodyStrong, color = NK.ink)
+            Text(tr("Ils partent d'eux-mêmes dès ta première vraie trouvaille.", "They go away on their own with your first real find."), style = NkText.small, color = NK.muted)
         }
-        NkButton("Retirer", onRemove, size = ButtonSize.Md, variant = ButtonVariant.Primary)
+        NkButton(tr("Retirer", "Remove"), onRemove, size = ButtonSize.Md, variant = ButtonVariant.Primary)
     }
 }
 
@@ -240,6 +241,6 @@ fun NoticeCard(text: String, onDismiss: () -> Unit, modifier: Modifier = Modifie
     ) {
         Text(emoji, style = NkText.title3, modifier = Modifier.clearAndSetSemantics { })
         Text(text, Modifier.weight(1f), style = NkText.small, color = NK.ink)
-        NkIconButton("close", "Fermer", onDismiss, style = IconButtonStyle.Plain, tint = NK.muted)
+        NkIconButton("close", tr("Fermer", "Close"), onDismiss, style = IconButtonStyle.Plain, tint = NK.muted)
     }
 }

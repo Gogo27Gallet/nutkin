@@ -1,5 +1,6 @@
 package app.nutkin.ui.screens
 
+import app.nutkin.core.tr
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -72,16 +73,28 @@ class HomeViewModel(private val repo: SaveRepository, prefs: Prefs) : ViewModel(
 }
 
 /** Outils de l'accueil (ronds) : chacun ouvre un écran dédié. */
-enum class HomeTool(val label: String, val emoji: String) {
-    Decide("Décider", "🎲"), Clean("Nettoyer", "🧹"), Trips("Itinéraires", "🗺️"), Todo("À faire", "✅"), Random("Au hasard", "🔀"),
+enum class HomeTool(private val fr: String, private val en: String, val emoji: String) {
+    Decide("Décider", "Decide", "🎲"), Clean("Nettoyer", "Tidy up", "🧹"), Trips("Itinéraires", "Trips", "🗺️"), Todo("À faire", "To do", "✅"),
+    Random("Au hasard", "Surprise me", "🔀");
+
+    val label: String get() = tr(fr, en)
 }
 
-private enum class LibTab(val label: String) { Lists("Listes"), Places("Lieux"), Favorites("Favoris"), Recent("Récents") }
-private enum class ListOrder(val label: String) { Recent("Derniers ajouts en premier"), Default("Ordre de la bibliothèque"), Fullest("Les plus remplies"), Az("De A à Z") }
+private enum class LibTab(private val fr: String, private val en: String) {
+    Lists("Listes", "Lists"), Places("Lieux", "Places"), Favorites("Favoris", "Favorites"), Recent("Récents", "Recent");
+
+    val label: String get() = tr(fr, en)
+}
+private enum class ListOrder(private val fr: String, private val en: String) {
+    Recent("Derniers ajouts en premier", "Latest additions first"), Default("Ordre de la bibliothèque", "Library order"),
+    Fullest("Les plus remplies", "Fullest first"), Az("De A à Z", "A to Z");
+
+    val label: String get() = tr(fr, en)
+}
 
 /** « 12 trouvailles · 5 lieux » */
 fun countsLine(saves: Int, places: Int): String =
-    if (saves == 0) "Vide pour l'instant" else videos(saves) + if (places > 0) " · ${frNumber(places)} ${if (places > 1) "lieux" else "lieu"}" else ""
+    if (saves == 0) tr("Vide pour l'instant", "Empty for now") else videos(saves) + if (places > 0) " · ${frNumber(places)} ${app.nutkin.core.plural(places, "lieu", "lieux", "place", "places")}" else ""
 
 @Composable
 fun HomeScreen(
@@ -138,10 +151,10 @@ fun HomeScreen(
     }
 
     val steps = listOf(
-        StartStep("Découvrir Nutkin", "Fait : tu connais le geste.", true, null),
-        StartStep("Partage ta première vidéo", "Partager, puis Nutkin, depuis TikTok, Insta ou YouTube", real.isNotEmpty()) { showHow = true },
-        StartStep("Essaie la carte", "Tes lieux sur une vraie carte, jusqu'à la rue", ui.mapVisited) { onMap(null) },
-        StartStep("Crée une playlist", "Un voyage, un menu, un projet", state.collections.any(::isUserPlaylist)) { creating = true },
+        StartStep(tr("Découvrir Nutkin", "Discover Nutkin"), tr("Fait : tu connais le geste.", "Done: you know the move."), true, null),
+        StartStep(tr("Partage ta première vidéo", "Share your first video"), tr("Partager, puis Nutkin, depuis TikTok, Insta ou YouTube", "Share, then Nutkin, from TikTok, Insta or YouTube"), real.isNotEmpty()) { showHow = true },
+        StartStep(tr("Essaie la carte", "Try the map"), tr("Tes lieux sur une vraie carte, jusqu'à la rue", "Your places on a real map, down to the street"), ui.mapVisited) { onMap(null) },
+        StartStep(tr("Crée une playlist", "Create a playlist"), tr("Un voyage, un menu, un projet", "A trip, a menu, a project"), state.collections.any(::isUserPlaylist)) { creating = true },
     )
     val showChecklist = state.loaded && !ui.checklistDismissed
     val rediscover = remember(saves, ui.rediscoverPick) { pickRediscovery(saves, ui) }
@@ -173,17 +186,17 @@ fun HomeScreen(
                 Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 8.dp).enter(0, 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            firstName.ifBlank { null }?.let { "Salut $it" } ?: "Tes trouvailles",
+                            firstName.ifBlank { null }?.let { tr("Salut $it", "Hi $it") } ?: tr("Tes trouvailles", "Your finds"),
                             Modifier.semantics { heading() }, style = NkText.title1, color = NK.ink,
                         )
                         Text(
-                            if (real.isEmpty()) "Ta réserve t'attend" else countsLine(real.size, real.count { it.hasPlace }),
+                            if (real.isEmpty()) tr("Ta réserve t'attend", "Your stash is waiting") else countsLine(real.size, real.count { it.hasPlace }),
                             style = NkText.body, color = NK.muted,
                         )
                     }
                     Box(
                         Modifier.size(48.dp).clip(NkShapes.pill).background(NK.surface).clickable(role = Role.Button, onClick = onSearch)
-                            .semantics { contentDescription = "Chercher" },
+                            .semantics { contentDescription = tr("Chercher", "Search") },
                         contentAlignment = Alignment.Center,
                     ) { NkIcon("search", size = 24.dp, tint = NK.ink) }
                 }
@@ -194,7 +207,7 @@ fun HomeScreen(
                 ExamplesBanner(vm::removeExamples, Modifier.padding(horizontal = 20.dp).animateItem().enter(150, 12.dp))
             }
             if (examplesCleared && !hasExamples) item(key = "cleared") {
-                NoticeCard("Les exemples sont partis : place à tes vraies trouvailles.", { vm.examplesCleared.value = false }, Modifier.padding(horizontal = 20.dp).animateItem())
+                NoticeCard(tr("Les exemples sont partis : place à tes vraies trouvailles.", "The examples are gone: make room for your real finds."), { vm.examplesCleared.value = false }, Modifier.padding(horizontal = 20.dp).animateItem())
             }
             if (showChecklist) item(key = "checklist") {
                 StartChecklistCard(steps, { ui.checklistDismissed = true }, Modifier.padding(horizontal = 20.dp).animateItem().enter(160, 14.dp))
@@ -226,7 +239,7 @@ fun HomeScreen(
 
             // les dernières, en polaroïds
             item {
-                SectionTitle("Les dernières", Modifier.padding(horizontal = 20.dp).enter(180, 12.dp), action = if (saves.isNotEmpty()) "Tout voir" else null, onAction = onAll)
+                SectionTitle(tr("Les dernières", "Latest"), Modifier.padding(horizontal = 20.dp).enter(180, 12.dp), action = if (saves.isNotEmpty()) tr("Tout voir", "See all") else null, onAction = onAll)
             }
             item {
                 if (!state.loaded) Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -243,7 +256,7 @@ fun HomeScreen(
             }
 
             // bibliothèque
-            item { SectionLink("Bibliothèque", Modifier.padding(horizontal = 20.dp).enter(300, 12.dp), onClick = onAll) }
+            item { SectionLink(tr("Bibliothèque", "Library"), Modifier.padding(horizontal = 20.dp).enter(300, 12.dp), onClick = onAll) }
             item {
                 LazyRow(Modifier.enter(340, 12.dp), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item { OutlineChip("", order != ListOrder.Recent, { ordering = true }, icon = "tune") }
@@ -260,27 +273,27 @@ fun HomeScreen(
                 LibTab.Lists -> {
                     item {
                         RichRow(
-                            "🔖", "Toutes mes trouvailles", if (saves.isEmpty()) "Tes trouvailles arriveront ici" else countsLine(saves.size, places.size),
-                            onAll, Modifier.enter(380, 14.dp), onMenu = { sharing = 0L }, menuLabel = "Partager la bibliothèque",
+                            "🔖", tr("Toutes mes trouvailles", "All my finds"), if (saves.isEmpty()) tr("Tes trouvailles arriveront ici", "Your finds will land here") else countsLine(saves.size, places.size),
+                            onAll, Modifier.enter(380, 14.dp), onMenu = { sharing = 0L }, menuLabel = tr("Partager la bibliothèque", "Share the library"),
                         )
                     }
                     items(lists, key = { "c${it.id}" }) { c ->
                         RichRow(
                             c.emoji, c.name, countsLine(c.count, placesBySave[c.id]?.size ?: 0), { onCollection(c.id) },
                             Modifier.animateItem().enter(420 + lists.indexOf(c).coerceAtMost(8) * 50, 14.dp), onMenu = { menuFor = c },
-                            menuLabel = "Options de ${c.name}",
+                            menuLabel = tr("Options de ${c.name}", "Options for ${c.name}"),
                         )
                     }
                     item {
                         RichRow(
-                            "", "Nouvelle playlist", "Un voyage, un menu, un projet", { creating = true }, Modifier.enter(600, 14.dp),
+                            "", tr("Nouvelle playlist", "New playlist"), tr("Un voyage, un menu, un projet", "A trip, a menu, a project"), { creating = true }, Modifier.enter(600, 14.dp),
                             leading = { DashedAddTile(Modifier.size(64.dp)) { creating = true } },
                         )
                     }
                 }
                 LibTab.Places -> {
                     if (places.isEmpty()) item {
-                        EmptyState("📍", "Aucun lieu pour l'instant", "Quand une vidéo cite des lieux, ils apparaissent ici et sur la carte, un par un.")
+                        EmptyState("📍", tr("Aucun lieu pour l'instant", "No places yet"), tr("Quand une vidéo cite des lieux, ils apparaissent ici et sur la carte, un par un.", "When a video mentions places, they show up here and on the map, one by one."))
                     }
                     items(places, key = { "p${it.key}" }) { p ->
                         RichRow(
@@ -294,14 +307,14 @@ fun HomeScreen(
                 }
                 LibTab.Favorites -> {
                     if (favorites.isEmpty()) item {
-                        EmptyState("⭐", "Pas encore de favoris", "Touche l'étoile d'une trouvaille pour la garder sous la main ici.")
+                        EmptyState("⭐", tr("Pas encore de favoris", "No favorites yet"), tr("Touche l'étoile d'une trouvaille pour la garder sous la main ici.", "Tap the star on a find to keep it handy here."))
                     }
                     items(favorites, key = { "f${it.id}" }) { s ->
                         SaveRow(s, index, { onOpen(s.id) }, Modifier.padding(horizontal = 20.dp).animateItem(), onLongClick = { actions.open(s) })
                     }
                 }
                 LibTab.Recent -> {
-                    if (saves.isEmpty()) item { EmptyState("🕘", "Rien de récent", "Ce que tu ranges arrive ici, le plus récent en haut.") }
+                    if (saves.isEmpty()) item { EmptyState("🕘", tr("Rien de récent", "Nothing recent"), tr("Ce que tu ranges arrive ici, le plus récent en haut.", "What you save lands here, newest on top.")) }
                     items(saves.take(20), key = { "r${it.id}" }) { s ->
                         SaveRow(s, index, { onOpen(s.id) }, Modifier.padding(horizontal = 20.dp).animateItem(), onLongClick = { actions.open(s) })
                     }
@@ -316,10 +329,10 @@ fun HomeScreen(
     )
     SaveActionsHost(actions)
     if (ordering) NkSheet({ ordering = false }) {
-        Text("Ordre des listes", style = NkText.title2, color = NK.ink)
+        Text(tr("Ordre des listes", "List order"), style = NkText.title2, color = NK.ink)
         ListOrder.entries.forEach { o -> SheetAction(o.label + if (o == order) " ✓" else "", { order = o; ordering = false }) }
     }
-    if (creating) CollectionEditorSheet("Nouvelle playlist", "", "🎬", "Créer", { n, e, r -> vm.createCollection(n, e, r); creating = false }, { creating = false })
+    if (creating) CollectionEditorSheet(tr("Nouvelle playlist", "New playlist"), "", "🎬", tr("Créer", "Create"), { n, e, r -> vm.createCollection(n, e, r); creating = false }, { creating = false })
     menuFor?.let { c ->
         NkSheet({ menuFor = null }) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -329,21 +342,21 @@ fun HomeScreen(
                     Text(countsLine(c.count, placesBySave[c.id]?.size ?: 0), style = NkText.small, color = NK.muted)
                 }
             }
-            SheetAction("Renommer", { editing = c; menuFor = null }, "✏️")
-            SheetAction("Changer l'emoji", { editing = c; menuFor = null }, "😀")
-            SheetAction("Ajout automatique et conditions", { editing = c; menuFor = null }, "⚡")
-            SheetAction("Partager", { sharing = c.id; menuFor = null }, "📤")
-            SheetAction("Supprimer", { deleting = c; menuFor = null }, "🗑️", danger = true)
+            SheetAction(tr("Renommer", "Rename"), { editing = c; menuFor = null }, "✏️")
+            SheetAction(tr("Changer l'emoji", "Change emoji"), { editing = c; menuFor = null }, "😀")
+            SheetAction(tr("Ajout automatique et conditions", "Auto-add and conditions"), { editing = c; menuFor = null }, "⚡")
+            SheetAction(tr("Partager", "Share"), { sharing = c.id; menuFor = null }, "📤")
+            SheetAction(tr("Supprimer", "Delete"), { deleting = c; menuFor = null }, "🗑️", danger = true)
         }
     }
     editing?.let { c ->
         CollectionEditorSheet(
-            "Modifier", c.name, c.emoji, "Enregistrer", { n, e, r -> vm.editCollection(c.id, n, e, r); editing = null }, { editing = null },
+            tr("Modifier", "Edit"), c.name, c.emoji, tr("Enregistrer", "Save"), { n, e, r -> vm.editCollection(c.id, n, e, r); editing = null }, { editing = null },
             rules = app.nutkin.core.PlaylistRules.decode(c.rules),
         )
     }
     deleting?.let { c ->
-        ConfirmSheet("Supprimer « ${c.name} » ?", "Tes trouvailles ne sont pas supprimées : elles passent dans « En vrac ».", "Supprimer", { vm.deleteCollection(c.id); deleting = null }, { deleting = null })
+        ConfirmSheet(tr("Supprimer « ${c.name} » ?", "Delete “${c.name}”?"), tr("Tes trouvailles ne sont pas supprimées : elles passent dans « En vrac ».", "Your finds aren't deleted: they move to “Unsorted”."), tr("Supprimer", "Delete"), { vm.deleteCollection(c.id); deleting = null }, { deleting = null })
     }
     if (showHow) HowToSheet(state.collections.firstOrNull(), onAdd = { showHow = false; onAdd() }, onDismiss = { showHow = false })
     sharing?.let { id -> PlaylistShareSheet(id, onDismiss = { sharing = null }) }
@@ -355,10 +368,10 @@ private fun EmptyRecent(onAdd: () -> Unit, onHow: () -> Unit, onExamples: () -> 
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
         DashedAddTile(Modifier.size(width = 112.dp, height = 150.dp), size = 64.dp, onClick = onAdd)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Rien de rangé pour l'instant", style = NkText.title3, color = NK.ink)
-            Text("Ce que tu partages vers Nutkin apparaît ici.", style = NkText.body, color = NK.muted)
-            PillLink("Montre-moi comment", onHow, Modifier.padding(top = 6.dp), outlined = true)
-            PillLink("Voir avec des exemples", onExamples, tone = NK.accentSoft)
+            Text(tr("Rien de rangé pour l'instant", "Nothing saved yet"), style = NkText.title3, color = NK.ink)
+            Text(tr("Ce que tu partages vers Nutkin apparaît ici.", "What you share to Nutkin shows up here."), style = NkText.body, color = NK.muted)
+            PillLink(tr("Montre-moi comment", "Show me how"), onHow, Modifier.padding(top = 6.dp), outlined = true)
+            PillLink(tr("Voir avec des exemples", "Try with examples"), onExamples, tone = NK.accentSoft)
         }
     }
 }

@@ -1,5 +1,6 @@
 package app.nutkin.ui
 
+import app.nutkin.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -95,8 +96,8 @@ fun EmojiChooser(selected: String, onSelect: (String) -> Unit, modifier: Modifie
                 Box(
                     Modifier.size(52.dp).clip(NkShapes.tile).background(if (custom != null) NK.ink else tone)
                         .border(1.5.dp, if (on) NK.accent else NK.line, NkShapes.tile)
-                        .clickable(role = Role.Button, onClickLabel = "Taper ton emoji") { typing = true }
-                        .semantics { contentDescription = if (custom != null) "Ton emoji : $custom" else "Ton emoji" },
+                        .clickable(role = Role.Button, onClickLabel = tr("Taper ton emoji", "Type your emoji")) { typing = true }
+                        .semantics { contentDescription = if (custom != null) tr("Ton emoji : $custom", "Your emoji: $custom") else tr("Ton emoji", "Your emoji") },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (custom != null) Text(custom, style = NkText.title3) else NkIcon("add", size = 24.dp, tint = NK.ink)
@@ -118,7 +119,7 @@ fun EmojiChooser(selected: String, onSelect: (String) -> Unit, modifier: Modifie
                 Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(NkShapes.pill).background(tone).border(1.5.dp, NK.ink, NkShapes.pill).padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Ton emoji", style = NkText.label, color = NK.muted)
+                Text(tr("Ton emoji", "Your emoji"), style = NkText.label, color = NK.muted)
                 BasicTextField(
                     raw,
                     { v ->
@@ -127,12 +128,12 @@ fun EmojiChooser(selected: String, onSelect: (String) -> Unit, modifier: Modifie
                         raw = e.orEmpty()
                         if (e != null) onSelect(e)
                     },
-                    Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Tape ou colle un emoji" },
+                    Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = tr("Tape ou colle un emoji", "Type or paste an emoji") },
                     singleLine = true,
                     textStyle = TextStyle(fontSize = 24.sp, color = NK.ink, textAlign = TextAlign.Start),
                     cursorBrush = SolidColor(NK.accent),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                    decorationBox = { inner -> Box { if (raw.isEmpty()) Text("Tape ou colle un emoji", style = NkText.body, color = NK.faint); inner() } },
+                    decorationBox = { inner -> Box { if (raw.isEmpty()) Text(tr("Tape ou colle un emoji", "Type or paste an emoji"), style = NkText.body, color = NK.faint); inner() } },
                 )
             }
         }

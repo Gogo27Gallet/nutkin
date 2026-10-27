@@ -8,8 +8,8 @@ object PlaylistShare {
     /** [places] : lieux de chaque sauvegarde (id → lieux) ; sans, seul le lieu principal est cité. */
     fun text(name: String, emoji: String, saves: List<SaveEntity>, places: Map<Long, List<SavePlaceEntity>> = emptyMap()): String = buildString {
         val n = saves.size
-        append(emoji.ifBlank { "📁" }).append(' ').append(name).append(" · ").append(if (n > 1) "$n trouvailles" else "$n trouvaille").append('\n')
-        append("Rangé avec Nutkin\n")
+        append(emoji.ifBlank { "📁" }).append(' ').append(name).append(" · ").append(app.nutkin.core.plural(n, "$n trouvaille", "$n trouvailles", "$n find", "$n finds")).append('\n')
+        append(app.nutkin.core.tr("Rangé avec Nutkin\n", "Saved with Nutkin\n"))
         saves.take(MAX_ITEMS).forEachIndexed { i, s ->
             append('\n').append(i + 1).append(". ").append(label(s))
             if (s.author.isNotBlank()) append(" · ").append(if (s.author.startsWith("@")) s.author else "@" + s.author)
@@ -52,7 +52,7 @@ object PlaylistShare {
      * Colonnes : titre, lien, plateforme, auteur, lieu, catégorie, adresse, latitude, longitude, note, date.
      */
     fun csv(saves: List<SaveEntity>, places: Map<Long, List<SavePlaceEntity>> = emptyMap()): String = buildString {
-        append("titre,lien,plateforme,auteur,lieu,catégorie,adresse,latitude,longitude,note,date\n")
+        append(app.nutkin.core.tr("titre,lien,plateforme,auteur,lieu,catégorie,adresse,latitude,longitude,note,date\n", "title,link,platform,author,place,category,address,latitude,longitude,note,date\n"))
         saves.forEach { s ->
             val date = java.time.Instant.ofEpochMilli(s.createdAt).toString()
             val list = places[s.id].orEmpty()

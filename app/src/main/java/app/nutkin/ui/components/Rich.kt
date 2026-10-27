@@ -1,5 +1,6 @@
 package app.nutkin.ui.components
 
+import app.nutkin.core.tr
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -90,7 +91,7 @@ fun DashedAddTile(modifier: Modifier = Modifier, size: Dp = 60.dp, onClick: () -
                     style = Stroke(1.6.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 7.dp.toPx()))),
                 )
             }
-            .clickable(source, null, role = Role.Button, onClick = onClick).semantics { contentDescription = "Ajouter" },
+            .clickable(source, null, role = Role.Button, onClick = onClick).semantics { contentDescription = tr("Ajouter", "Add") },
         contentAlignment = Alignment.Center,
     ) { NkIcon("add", size = size * 0.45f, tint = NK.ink) }
 }

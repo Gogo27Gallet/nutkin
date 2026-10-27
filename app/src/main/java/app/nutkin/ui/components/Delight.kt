@@ -1,5 +1,6 @@
 package app.nutkin.ui.components
 
+import app.nutkin.core.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -140,9 +141,9 @@ fun UndoBar(message: String, onUndo: () -> Unit, key: Any, windowMs: Long, modif
         Row(Modifier.padding(start = 18.dp, end = 6.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(message, Modifier.weight(1f).padding(vertical = 8.dp), style = NkText.bodyStrong, color = NK.onInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Box(
-                Modifier.heightIn(min = 48.dp).clip(NkShapes.pill).clickableRole("Annuler la suppression", onUndo).padding(horizontal = 14.dp),
+                Modifier.heightIn(min = 48.dp).clip(NkShapes.pill).clickableRole(tr("Annuler la suppression", "Undo delete"), onUndo).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text("Annuler", style = NkText.label, color = if (NK.light) Color(0xFF8FB0FF) else Color(0xFF2F6BFF)) }
+            ) { Text(app.nutkin.core.tr("Annuler", "Undo"), style = NkText.label, color = if (NK.light) Color(0xFF8FB0FF) else Color(0xFF2F6BFF)) }
         }
         Box(Modifier.fillMaxWidth().height(3.dp).background(NK.onInk.copy(alpha = 0.08f))) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(left.value).background(NK.onInk.copy(alpha = 0.35f)))
@@ -174,11 +175,11 @@ fun CoachMark(title: String, body: String, onDismiss: () -> Unit, modifier: Modi
                 Text(title, style = NkText.bodyStrong, color = NK.ink)
                 Text(body, style = NkText.small, color = NK.muted)
             }
-            NkIconButton("close", "Fermer l'astuce", onDismiss, style = IconButtonStyle.Plain, tint = NK.muted)
+            NkIconButton("close", tr("Fermer l'astuce", "Close the tip"), onDismiss, style = IconButtonStyle.Plain, tint = NK.muted)
         }
         if (visual != null) Box(Modifier.padding(end = 10.dp)) { visual() }
         Box(Modifier.fillMaxWidth().padding(end = 10.dp), contentAlignment = Alignment.CenterEnd) {
-            NkButton("J'ai compris", onDismiss, size = ButtonSize.Md, variant = ButtonVariant.Secondary)
+            NkButton(tr("J'ai compris", "Got it"), onDismiss, size = ButtonSize.Md, variant = ButtonVariant.Secondary)
         }
     }
 }
@@ -228,7 +229,7 @@ fun MilestoneToast(m: Milestone?, onDismiss: () -> Unit, modifier: Modifier = Mo
                         style = NkText.label, color = NK.accent,
                     )
                 }
-                NkIconButton("close", "Fermer", onDismiss, style = IconButtonStyle.Plain, tint = NK.muted)
+                NkIconButton("close", tr("Fermer", "Close"), onDismiss, style = IconButtonStyle.Plain, tint = NK.muted)
             }
         }
     }
@@ -238,13 +239,13 @@ object Milestones {
     val saves = listOf(1, 5, 10, 25)
 
     fun forSaves(n: Int) = when (n) {
-        1 -> Milestone("1", "🌱", "Ta première trouvaille est rangée", "Elle t'attend ici, même hors ligne.")
-        5 -> Milestone("5", "✨", "5 trouvailles, ça prend forme", "Ta bibliothèque commence à te ressembler.")
-        10 -> Milestone("10", "🔟", "10 trouvailles !", "Astuce : un mot de la légende suffit pour retrouver une vidéo.")
-        else -> Milestone("25", "🏆", "25 trouvailles, bravo", "Une vraie collection. Un tour sur la carte ?")
+        1 -> Milestone("1", "🌱", tr("Ta première trouvaille est rangée", "Your first find is saved"), tr("Elle t'attend ici, même hors ligne.", "It's waiting for you here, even offline."))
+        5 -> Milestone("5", "✨", tr("5 trouvailles, ça prend forme", "5 finds, it's taking shape"), tr("Ta bibliothèque commence à te ressembler.", "Your library is starting to look like you."))
+        10 -> Milestone("10", "🔟", tr("10 trouvailles !", "10 finds!"), tr("Astuce : un mot de la légende suffit pour retrouver une vidéo.", "Tip: one word from the caption is enough to find a video."))
+        else -> Milestone("25", "🏆", tr("25 trouvailles, bravo", "25 finds, well done"), tr("Une vraie collection. Un tour sur la carte ?", "A real collection. Take a look at the map?"))
     }
 
-    val firstPlace = Milestone("map", "📍", "Premier lieu sur ta carte", "Il est épinglé sur le globe.", action = "Voir la carte")
+    val firstPlace = Milestone("map", "📍", tr("Premier lieu sur ta carte", "First place on your map"), tr("Il est épinglé sur le globe.", "It's pinned on the globe."), action = tr("Voir la carte", "See the map"))
 
     /** Prochaine étape à fêter, et toutes celles qu'on peut marquer comme vues avec elle. */
     fun next(realCount: Int, onMap: Int, celebrated: List<String>): Pair<Milestone, List<String>>? {

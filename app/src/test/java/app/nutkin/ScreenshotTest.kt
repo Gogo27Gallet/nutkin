@@ -31,6 +31,7 @@ import app.nutkin.ui.theme.NutkinTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,11 +43,16 @@ import org.robolectric.annotation.GraphicsMode
 /** Rendu de vérification du design. Opt-in : SHOTS=true ./gradlew :app:testDebugUnitTest --tests '*ScreenshotTest*' */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi", application = NutkinApp::class)
+@Config(sdk = [34], qualifiers = "fr-rFR-w393dp-h852dp-xxhdpi", application = NutkinApp::class)
 class ScreenshotTest {
     @get:Rule val rule = createComposeRule()
 
     private val container get() = (RuntimeEnvironment.getApplication() as NutkinApp).container
+
+    @After fun frenchAgain() = app.nutkin.core.Lang.apply("fr")
+
+    /** Même rendu, interface en anglais (téléphone en anglais) : « en_nom ». */
+    private fun english(block: () -> Unit) { app.nutkin.core.Lang.apply("en"); block() }
 
     private fun persona() {
         container.prefs.firstName = "Léa"
@@ -235,6 +241,17 @@ class ScreenshotTest {
     }
 
     @Test fun home() { seed(); quiet(); shot("home") { Home() } }
+    @Test fun en_home() = english { seed(); quiet(); shot("en_home", light = true) { Home() } }
+    @Test fun en_settings() = english { seed(); shot("en_settings", light = true) { SettingsScreen({}, {}) } }
+    @Test fun en_paywall() = english { persona(); shot("en_paywall", light = true) { PaywallScreen(appViewModel { PaywallViewModel(it.billing) }, {}, {}) } }
+    @Test fun en_search() = english { seed(); ui.recentSearches = listOf("lisbon", "brunch", "tacos"); shot("en_search", light = true) { SearchScreen {} } }
+    @Test fun en_collection() = english { seed(); shot("en_collection", light = true) { CollectionDetailScreen(1, {}, {}) } }
+    @Test fun en_detail() = english { seed(); shot("en_detail", light = true) { DetailScreen(3, {}, {}) } }
+    @Test fun en_o00() = english { persona(); shot("en_o00_welcome", light = true) { OnboardingScreen({}, 0) } }
+    @Test fun en_o02() = english { persona(); shot("en_o02_goals", light = true) { OnboardingScreen({}, 2) } }
+    @Test fun en_o04() = english { persona(); shot("en_o04_pain", light = true) { OnboardingScreen({}, 4) } }
+    @Test fun en_o07() = english { persona(); shot("en_o07_autosort", light = true) { OnboardingScreen({}, 7) } }
+    @Test fun en_o11() = english { persona(); shot("en_o11_trial", light = true) { OnboardingScreen({}, 11) } }
     /** Retour d'une personne qui a fini ses premiers pas : la semaine en chiffres. */
     @Test fun home_recap() { seed(); quiet(); ui.checklistDismissed = true; shot("home_recap") { Home() } }
     /** Sortie d'onboarding : « Pour bien démarrer » à 1/4, état vide avec « Voir avec des exemples ». */

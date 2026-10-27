@@ -64,14 +64,15 @@ private object Route {
     const val PAYWALL = "paywall"
 }
 
-private val allTabs = listOf(
-    NavItem(Route.HOME, "Trouvailles", app.nutkin.ui.components.LIBRARY_ICON),
-    NavItem(Route.SEARCH, "Chercher", "search"),
+// getters : les intitulés suivent la langue de l'interface
+private val allTabs get() = listOf(
+    NavItem(Route.HOME, app.nutkin.core.tr("Trouvailles", "Finds"), app.nutkin.ui.components.LIBRARY_ICON),
+    NavItem(Route.SEARCH, app.nutkin.core.tr("Chercher", "Search"), "search"),
     NavItem(Route.MAP_TAB, "Globe", "public"),
-    NavItem(Route.SETTINGS, "Moi", "person"),
+    NavItem(Route.SETTINGS, app.nutkin.core.tr("Moi", "Me"), "person"),
 )
 
-private val tabs = allTabs.filter { app.nutkin.core.Features.PLACES || it.route != Route.MAP_TAB }
+private val tabs get() = allTabs.filter { app.nutkin.core.Features.PLACES || it.route != Route.MAP_TAB }
 
 /**
  * Changement d'onglet. La racine est l'accueil (Bibliothèque) dès qu'il est dans la pile : juste après l'onboarding,

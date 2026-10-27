@@ -1,5 +1,6 @@
 package app.nutkin.data.sync
 
+import app.nutkin.core.tr
 import app.nutkin.data.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -37,7 +38,7 @@ class SupabaseAuth(
 
     /** Jeton d'accès valable, rafraîchi si besoin. */
     suspend fun token(): String {
-        if (prefs.syncRefreshToken.isBlank()) throw SyncException("Pas connecté")
+        if (prefs.syncRefreshToken.isBlank()) throw SyncException(tr("Pas connecté", "Not signed in"))
         if (prefs.syncAccessToken.isNotBlank() && now() < prefs.syncExpiresAt - 60_000) return prefs.syncAccessToken
         val r = post("/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", prefs.syncRefreshToken), null)
         store(r)
@@ -62,7 +63,7 @@ class SupabaseAuth(
             val text = resp.body?.string().orEmpty()
             if (!resp.isSuccessful) {
                 val msg = runCatching { JSONObject(text).let { it.optString("msg").ifBlank { it.optString("error_description") } } }.getOrNull().orEmpty()
-                throw SyncException(msg.ifBlank { "Erreur ${resp.code}" }, resp.code)
+                throw SyncException(msg.ifBlank { app.nutkin.core.tr("Erreur ${resp.code}", "Error ${resp.code}") }, resp.code)
             }
             if (text.isBlank()) JSONObject() else JSONObject(text)
         }

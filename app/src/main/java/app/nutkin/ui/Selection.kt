@@ -1,5 +1,6 @@
 package app.nutkin.ui
 
+import app.nutkin.core.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -61,13 +62,13 @@ fun SelectionTopBar(state: SelectionState, all: List<Long>, modifier: Modifier =
         modifier.fillMaxWidth().height(56.dp).semantics { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NkIconButton("close", "Quitter la sélection", state::clear, style = IconButtonStyle.Plain)
+        NkIconButton("close", tr("Quitter la sélection", "Exit selection"), state::clear, style = IconButtonStyle.Plain)
         AnimatedContent(n, transitionSpec = { (fadeIn() + slideInVertically { if (targetState > initialState) it / 2 else -it / 2 }) togetherWith fadeOut() }, label = "sel-count", modifier = Modifier.weight(1f)) { c ->
-            Text(if (c > 1) "$c sélectionnées" else "$c sélectionnée", style = NkText.title3, color = NK.ink)
+            Text(if (c > 1) tr("$c sélectionnées", "$c selected") else tr("$c sélectionnée", "$c selected"), style = NkText.title3, color = NK.ink)
         }
         val everything = all.isNotEmpty() && all.all { it in state.ids }
         Text(
-            if (everything) "Tout désélectionner" else "Tout sélectionner",
+            if (everything) tr("Tout désélectionner", "Deselect all") else tr("Tout sélectionner", "Select all"),
             Modifier.heightIn(min = 48.dp).clip(NkShapes.pill).clickable(role = Role.Button) { if (everything) state.clear() else state.setAll(all) }
                 .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 12.dp),
             style = NkText.label, color = NK.accent,
@@ -97,9 +98,9 @@ fun SelectionActions(state: SelectionState, saves: List<SaveEntity>, bottom: Dp,
                 Modifier.fillMaxWidth().floatShadow(NkShapes.card).clip(NkShapes.card).background(NK.paper).border(1.dp, NK.line, NkShapes.card).padding(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                BulkAction("folder", "Déplacer", Modifier.weight(1f)) { moving = true }
-                BulkAction("ios_share", "Partager", Modifier.weight(1f), enabled = chosen.any { !it.isExample }) { shareSelection(context, chosen) }
-                BulkAction("delete", "Supprimer", Modifier.weight(1f), danger = true) {
+                BulkAction("folder", tr("Déplacer", "Move"), Modifier.weight(1f)) { moving = true }
+                BulkAction("ios_share", tr("Partager", "Share"), Modifier.weight(1f), enabled = chosen.any { !it.isExample }) { shareSelection(context, chosen) }
+                BulkAction("delete", tr("Supprimer", "Delete"), Modifier.weight(1f), danger = true) {
                     haptics.success(); UndoDeletes.deleteAll(vm.repo, chosen); state.clear()
                 }
             }

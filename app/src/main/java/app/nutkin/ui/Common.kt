@@ -1,5 +1,6 @@
 package app.nutkin.ui
 
+import app.nutkin.core.tr
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.contentDescription
 import android.content.Context
@@ -64,22 +65,24 @@ inline fun <reified T : ViewModel> appViewModel(key: String? = null, crossinline
 }
 
 private val frInt = NumberFormat.getIntegerInstance(Locale.FRANCE)
+private val enInt = NumberFormat.getIntegerInstance(Locale.US)
 
-/** Chiffres à la française : « 1 234 vidéos ». */
-fun videos(n: Int): String = "${frInt.format(n)} ${if (n > 1) "trouvailles" else "trouvaille"}"
-fun frNumber(n: Int): String = frInt.format(n)
+/** « 1 234 trouvailles » en français, « 1,234 finds » en anglais. */
+fun videos(n: Int): String = "${frNumber(n)} ${app.nutkin.core.plural(n, "trouvaille", "trouvailles", "find", "finds")}"
+/** Nombre dans l'écriture de la langue de l'interface (espace insécable en français, virgule en anglais). */
+fun frNumber(n: Int): String = (if (app.nutkin.core.Lang.fr) frInt else enInt).format(n)
 
 fun SaveEntity.platformEnum() = Platform.fromName(platform)
 
 fun SaveEntity.displayTitle(): String = title.ifBlank {
     caption.lineSequence().firstOrNull().orEmpty().trim().take(120).ifBlank {
-        if (platformEnum() == Platform.Web) PlatformDetector.hostOf(url) ?: "Lien web" else "${platformEnum().noun} ${platformEnum().label}"
+        if (platformEnum() == Platform.Web) PlatformDetector.hostOf(url) ?: tr("Lien web", "Web link") else platformEnum().kindLabel
     }
 }
 
 fun SaveEntity.thumbModel(): Any? = thumbnailPath?.takeIf { File(it).exists() }?.let { File(it) } ?: thumbnailUrl
 
-fun SaveEntity.dateLabel(): String = SimpleDateFormat("d MMMM yyyy", Locale.FRANCE).format(Date(createdAt))
+fun SaveEntity.dateLabel(): String = SimpleDateFormat(if (app.nutkin.core.Lang.fr) "d MMMM yyyy" else "MMMM d, yyyy", app.nutkin.core.Lang.locale).format(Date(createdAt))
 
 fun openLink(context: Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -166,7 +169,7 @@ fun SaveCard(
             Thumbnail(save, Modifier.fillMaxSize(), col?.emoji, 40.dp)
             if (selected != null) SelectionDot(selected, Modifier.align(Alignment.BottomEnd).padding(10.dp))
             Text(
-                if (save.isExample) "Exemple" else save.platformEnum().label,
+                if (save.isExample) tr("Exemple", "Example") else save.platformEnum().label,
                 Modifier.align(Alignment.TopStart).padding(10.dp).clip(NkShapes.pill)
                     .background(if (save.isExample) NK.accent else NK.black.copy(alpha = 0.6f)).padding(horizontal = 9.dp, vertical = 4.dp),
                 style = NkText.caption, color = NK.white,
@@ -229,7 +232,7 @@ fun SaveRow(
             Text(highlight(save.displayTitle(), highlight, NK.accent), style = NkText.bodyStrong, color = NK.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(
-                    if (save.isExample) "Exemple" else null,
+                    if (save.isExample) tr("Exemple", "Example") else null,
                     if (linkLike && !save.isExample) save.sourceLine() else save.platformEnum().label,
                     col?.let { "${it.emoji} ${it.name}" },
                 ).joinToString(" · "),
@@ -332,9 +335,9 @@ fun SaveActionsSheet(save: SaveEntity, collections: CollectionIndex, onDismiss: 
             }
         }
         if (!save.isExample) SheetAction(save.platformEnum().openLabel, { openLink(context, save.url); onDismiss() }, "↗️")
-        SheetAction("Changer de playlist", onAddToCollection, "🗂️")
-        if (!save.isExample) SheetAction("Partager le lien", { shareLink(context, save.url, save.displayTitle()); onDismiss() }, "📤")
-        SheetAction("Supprimer", onDelete, "🗑️", danger = true)
+        SheetAction(tr("Changer de playlist", "Change playlist"), onAddToCollection, "🗂️")
+        if (!save.isExample) SheetAction(tr("Partager le lien", "Share the link"), { shareLink(context, save.url, save.displayTitle()); onDismiss() }, "📤")
+        SheetAction(tr("Supprimer", "Delete"), onDelete, "🗑️", danger = true)
     }
 }
 
@@ -343,13 +346,13 @@ fun SaveActionsSheet(save: SaveEntity, collections: CollectionIndex, onDismiss: 
 fun PickCollectionSheet(current: Long?, collections: List<CollectionWithCount>, onPick: (Long) -> Unit, onCreate: (String, String) -> Unit, onDismiss: () -> Unit) {
     var creating by remember { mutableStateOf(false) }
     NkSheet(onDismiss) {
-        Text("Dans quelle playlist ?", style = NkText.title2, color = NK.ink)
+        Text(tr("Dans quelle playlist ?", "Which playlist?"), style = NkText.title2, color = NK.ink)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             collections.forEach { c -> NkChip(c.name, c.id == current, { onPick(c.id) }, emoji = c.emoji, count = c.count) }
-            NkChip("Nouvelle", false, { creating = true }, emoji = "＋")
+            NkChip(tr("Nouvelle", "New"), false, { creating = true }, emoji = "＋")
         }
     }
-    if (creating) CollectionEditorSheet("Nouvelle playlist", "", DefaultCollections.emojiChoices.first(), "Créer", { n, e -> onCreate(n, e); creating = false }, { creating = false })
+    if (creating) CollectionEditorSheet(tr("Nouvelle playlist", "New playlist"), "", DefaultCollections.emojiChoices.first(), tr("Créer", "Create"), { n, e -> onCreate(n, e); creating = false }, { creating = false })
 }
 
 /**
@@ -376,18 +379,18 @@ fun CollectionEditorSheet(
             // aperçu en direct : l'emoji choisi (ou tapé) et le nom
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 EmojiTile(e, 56.dp, NK.surface)
-                Text(n.ifBlank { "Nom de la playlist" }, style = NkText.title3, color = if (n.isBlank()) NK.faint else NK.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(n.ifBlank { tr("Nom de la playlist", "Playlist name") }, style = NkText.title3, color = if (n.isBlank()) NK.faint else NK.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            NkField(n, { n = it; if (!picked) app.nutkin.core.EmojiGuess.forName(it)?.let { g -> e = g } }, "Nom de la playlist", tone = NK.surface)
-            Label(if (picked) "Un emoji pour la reconnaître" else "Emoji choisi d'après le nom, touche-en un autre si tu veux")
+            NkField(n, { n = it; if (!picked) app.nutkin.core.EmojiGuess.forName(it)?.let { g -> e = g } }, tr("Nom de la playlist", "Playlist name"), tone = NK.surface)
+            Label(if (picked) tr("Un emoji pour la reconnaître", "An emoji to recognize it") else tr("Emoji choisi d'après le nom, touche-en un autre si tu veux", "Emoji picked from the name, tap another if you like"))
             EmojiChooser(e, { e = it; picked = true })
 
             Box(Modifier.fillMaxWidth().height(1.dp).background(NK.line))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("Ajout automatique", style = NkText.bodyStrong, color = NK.ink)
+                    Text(tr("Ajout automatique", "Auto-add"), style = NkText.bodyStrong, color = NK.ink)
                     Text(
-                        if (auto) "Les nouvelles trouvailles qui correspondent arrivent ici toutes seules" else "Rien n'arrive ici sans toi",
+                        if (auto) tr("Les nouvelles trouvailles qui correspondent arrivent ici toutes seules", "New finds that match land here on their own") else tr("Rien n'arrive ici sans toi", "Nothing lands here without you"),
                         style = NkText.small, color = NK.muted,
                     )
                 }
@@ -397,16 +400,16 @@ fun CollectionEditorSheet(
                         checkedThumbColor = NK.white, checkedTrackColor = NK.accent, uncheckedThumbColor = NK.muted,
                         uncheckedTrackColor = NK.surfaceDeep, uncheckedBorderColor = NK.faint,
                     ),
-                    modifier = Modifier.semantics { contentDescription = "Ajout automatique" },
+                    modifier = Modifier.semantics { contentDescription = tr("Ajout automatique", "Auto-add") },
                 )
             }
             androidx.compose.animation.AnimatedVisibility(auto) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    NkField(desc, { desc = it.take(200) }, "Décris-la en une phrase (facultatif)", tone = NK.surface, singleLine = false, label = "Description")
-                    RulesBox(include, include = true, "Ajoute une condition, p. ex. « recettes végétariennes »")
-                    RulesBox(exclude, include = false, "Ajoute ce qu'il faut exclure, p. ex. « desserts »")
+                    NkField(desc, { desc = it.take(200) }, tr("Décris-la en une phrase (facultatif)", "Describe it in one sentence (optional)"), tone = NK.surface, singleLine = false, label = "Description")
+                    RulesBox(include, include = true, tr("Ajoute une condition, p. ex. « recettes végétariennes »", "Add a condition, e.g. “vegetarian recipes”"))
+                    RulesBox(exclude, include = false, tr("Ajoute ce qu'il faut exclure, p. ex. « desserts »", "Add what to exclude, e.g. “desserts”"))
                     Text(
-                        "Le tri lit ces conditions comme toi : le sens compte, pas seulement les mots. Une trouvaille qui tombe dans « exclure » ne vient jamais ici.",
+                        tr("Le tri lit ces conditions comme toi : le sens compte, pas seulement les mots. Une trouvaille qui tombe dans « exclure » ne vient jamais ici.", "Sorting reads these conditions like you do: meaning counts, not just words. A find that falls under “exclude” never lands here."),
                         style = NkText.small, color = NK.muted,
                     )
                 }
@@ -439,7 +442,7 @@ private fun RulesBox(items: androidx.compose.runtime.snapshots.SnapshotStateList
                     NkIcon(if (include) "check" else "close", size = 15.dp, tint = NK.white)
                 }
                 Text(text, Modifier.weight(1f), style = NkText.body, color = NK.ink)
-                NkIconButton("close", "Retirer « $text »", { items.removeAt(i) }, style = IconButtonStyle.Plain, tint = NK.muted)
+                NkIconButton("close", tr("Retirer « $text »", "Remove “$text”"), { items.removeAt(i) }, style = IconButtonStyle.Plain, tint = NK.muted)
             }
             Box(Modifier.padding(start = 50.dp).fillMaxWidth().height(1.dp).background(NK.line))
         }
@@ -455,7 +458,7 @@ private fun RulesBox(items: androidx.compose.runtime.snapshots.SnapshotStateList
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { add() }),
                 decorationBox = { inner -> Box { if (draft.isEmpty()) Text(placeholder, style = NkText.body, color = NK.faint, maxLines = 1, overflow = TextOverflow.Ellipsis); inner() } },
             )
-            NkIconButton("add", "Ajouter", { add() }, style = IconButtonStyle.Plain, tint = if (draft.isBlank()) NK.faint else NK.accent)
+            NkIconButton("add", tr("Ajouter", "Add"), { add() }, style = IconButtonStyle.Plain, tint = if (draft.isBlank()) NK.faint else NK.accent)
         }
     }
 }
@@ -466,7 +469,7 @@ fun ConfirmSheet(title: String, body: String, confirm: String, onConfirm: () -> 
         Text(title, style = NkText.title2, color = NK.ink)
         Text(body, style = NkText.body, color = NK.muted)
         NkButton(confirm, onConfirm, full = true, variant = ButtonVariant.Danger)
-        NkButton("Annuler", onDismiss, full = true, variant = ButtonVariant.Ghost, size = ButtonSize.Md)
+        NkButton(tr("Annuler", "Cancel"), onDismiss, full = true, variant = ButtonVariant.Ghost, size = ButtonSize.Md)
     }
 }
 
@@ -519,7 +522,7 @@ fun SwipeSaveRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                     ) {
                         NkIcon(if (toStart) "delete" else "folder", size = 22.dp, tint = if (toStart) NK.red else NK.accent)
-                        Text(if (toStart) "Supprimer" else "Changer de playlist", style = NkText.label, color = if (toStart) NK.red else NK.accent)
+                        Text(if (toStart) tr("Supprimer", "Delete") else tr("Changer de playlist", "Change playlist"), style = NkText.label, color = if (toStart) NK.red else NK.accent)
                     }
                 }
             }
@@ -527,8 +530,8 @@ fun SwipeSaveRow(
         gesturesEnabled = selected == null,
         modifier = modifier.semantics {
             customActions = listOf(
-                androidx.compose.ui.semantics.CustomAccessibilityAction("Changer de playlist") { onMove(); true },
-                androidx.compose.ui.semantics.CustomAccessibilityAction("Supprimer") { onDelete(); true },
+                androidx.compose.ui.semantics.CustomAccessibilityAction(tr("Changer de playlist", "Change playlist")) { onMove(); true },
+                androidx.compose.ui.semantics.CustomAccessibilityAction(tr("Supprimer", "Delete")) { onDelete(); true },
             )
         },
     ) {

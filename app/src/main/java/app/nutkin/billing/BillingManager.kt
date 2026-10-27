@@ -1,5 +1,6 @@
 package app.nutkin.billing
 
+import app.nutkin.core.tr
 import android.app.Activity
 import android.app.Application
 import app.nutkin.BuildConfig
@@ -75,7 +76,7 @@ class BillingManager(private val app: Application, private val prefs: Prefs) {
     }
 
     suspend fun purchase(activity: Activity, plan: Plan): PurchaseResult {
-        val pkg = packages[plan] ?: return PurchaseResult.Error("L'offre n'est pas disponible. Réessaie dans un instant.")
+        val pkg = packages[plan] ?: return PurchaseResult.Error(tr("L'offre n'est pas disponible. Réessaie dans un instant.", "This plan isn't available right now. Try again in a moment."))
         return suspendCancellableCoroutine { cont ->
             Purchases.sharedInstance.purchaseWith(
                 PurchaseParams.Builder(activity, pkg).build(),

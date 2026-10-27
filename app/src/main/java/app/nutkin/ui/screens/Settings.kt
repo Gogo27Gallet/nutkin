@@ -1,5 +1,6 @@
 package app.nutkin.ui.screens
 
+import app.nutkin.core.tr
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import android.content.Context
@@ -55,9 +56,9 @@ class SettingsViewModel(private val repo: SaveRepository, private val billing: B
     fun restore() {
         viewModelScope.launch {
             message.value = when {
-                billing.restore() -> "Achats restaurés. Nutkin Pro est actif."
-                !billing.isConfigured -> "Les achats ne sont pas encore branchés dans cette version."
-                else -> "Aucun achat à restaurer pour ce compte Google Play."
+                billing.restore() -> tr("Achats restaurés. Nutkin Pro est actif.", "Purchases restored. Nutkin Pro is active.")
+                !billing.isConfigured -> tr("Les achats ne sont pas encore branchés dans cette version.", "Purchases aren't connected in this version yet.")
+                else -> tr("Aucun achat à restaurer pour ce compte Google Play.", "No purchase to restore for this Google Play account.")
             }
         }
     }
@@ -67,8 +68,8 @@ class SettingsViewModel(private val repo: SaveRepository, private val billing: B
             message.value = runCatching {
                 val json = repo.exportJson()
                 context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) }
-                "Export prêt."
-            }.getOrElse { "L'export a échoué. Réessaie." }
+                tr("Export prêt.", "Export ready.")
+            }.getOrElse { tr("L'export a échoué. Réessaie.", "The export failed. Try again.") }
         }
     }
 
@@ -104,39 +105,40 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit) {
 
         if (!isPro) ProCard(count, onPaywall, Modifier.enter(80))
         else NkCard(Modifier.fillMaxWidth().enter(80), tone = NK.accentSoft) {
-            Text("Merci de soutenir Nutkin. Tout est débloqué, sans limite.", style = NkText.bodyStrong, color = NK.ink)
+            Text(tr("Merci de soutenir Nutkin. Tout est débloqué, sans limite.", "Thanks for supporting Nutkin. Everything is unlocked, no limits."), style = NkText.bodyStrong, color = NK.ink)
         }
 
-        Group("Apparence", Modifier.enter(100)) { ThemePicker(ui.themeMode, { ui.themeMode = it }) }
+        Group(tr("Apparence", "Appearance"), Modifier.enter(100)) { ThemePicker(ui.themeMode, { ui.themeMode = it }) }
+        Group(tr("Langue", "Language"), Modifier.enter(105)) { LanguagePicker(ui.language, { ui.language = it }) }
         Group("Globe", Modifier.enter(110)) {
             MapLookPicker(ui.mapLook, ui.mapQuality, { ui.mapLook = it })
             MapQualityPicker(ui.mapQuality, { ui.mapQuality = it })
         }
-        Group("Bien démarrer", Modifier.enter(120)) {
-            SettingRow("Comment ranger", "Revoir le geste Partager, Nutkin", emoji = "👆", onClick = { showHow = true })
-            SettingRow("Revoir les astuces", "La carte des premiers pas et les conseils dans l'app", emoji = "💡", onClick = {
-                ui.replayTips(); vm.message.value = "Les astuces reviendront au bon endroit."
+        Group(tr("Bien démarrer", "Getting started"), Modifier.enter(120)) {
+            SettingRow(tr("Comment ranger", "How to save"), tr("Revoir le geste Partager, Nutkin", "See the Share, Nutkin move again"), emoji = "👆", onClick = { showHow = true })
+            SettingRow(tr("Revoir les astuces", "Show tips again"), tr("La carte des premiers pas et les conseils dans l'app", "The getting-started card and the tips in the app"), emoji = "💡", onClick = {
+                ui.replayTips(); vm.message.value = tr("Les astuces reviendront au bon endroit.", "Tips will come back in the right places.")
             })
-            SettingRow("Invite un ami", "Partage Nutkin à quelqu'un qui garde tout en favoris", emoji = "💌", last = true, onClick = { inviteFriend(context) })
+            SettingRow(tr("Invite un ami", "Invite a friend"), tr("Partage Nutkin à quelqu'un qui garde tout en favoris", "Share Nutkin with someone who bookmarks everything"), emoji = "💌", last = true, onClick = { inviteFriend(context) })
         }
-        Group("Abonnement", Modifier.enter(140)) { SettingRow("Restaurer mes achats", "Retrouve ton abonnement Google Play", emoji = "🧾", last = true, onClick = vm::restore) }
+        Group(tr("Abonnement", "Subscription"), Modifier.enter(140)) { SettingRow(tr("Restaurer mes achats", "Restore purchases"), tr("Retrouve ton abonnement Google Play", "Get your Google Play subscription back"), emoji = "🧾", last = true, onClick = vm::restore) }
         AiGroup(Modifier.enter(160), onSignIn = { scope.launch { scroll.animateScrollTo(syncY) } })
         SyncGroup(Modifier.enter(170).onGloballyPositioned { syncY = it.positionInParent().y.toInt() })
-        Group("Tes données", Modifier.enter(200)) {
-            SettingRow("Partager ma bibliothèque", "Envoyer la liste, un lien public, Markdown ou CSV", emoji = "📤", onClick = { sharingAll = true })
-            SettingRow("Exporter en JSON", "Tous tes liens, notes, lieux et playlists", emoji = "💾", onClick = { exporter.launch("nutkin-export.json") })
-            SettingRow("Supprimer mes données", "Efface tout ce que Nutkin garde sur ce téléphone", emoji = "🗑️", danger = true, last = true, onClick = { confirmWipe = true })
+        Group(tr("Tes données", "Your data"), Modifier.enter(200)) {
+            SettingRow(tr("Partager ma bibliothèque", "Share my library"), tr("Envoyer la liste, un lien public, Markdown ou CSV", "Send the list, a public link, Markdown or CSV"), emoji = "📤", onClick = { sharingAll = true })
+            SettingRow(tr("Exporter en JSON", "Export as JSON"), tr("Tous tes liens, notes, lieux et playlists", "All your links, notes, places and playlists"), emoji = "💾", onClick = { exporter.launch("nutkin-export.json") })
+            SettingRow(tr("Supprimer mes données", "Delete my data"), tr("Efface tout ce que Nutkin garde sur ce téléphone", "Erases everything Nutkin keeps on this phone"), emoji = "🗑️", danger = true, last = true, onClick = { confirmWipe = true })
         }
         Text(
-            "Sans compte, sans pub. Tout reste sur ton téléphone. Seuls l'aperçu du lien partagé et la recherche d'un lieu passent par Internet.",
+            tr("Sans compte, sans pub. Tout reste sur ton téléphone. Seuls l'aperçu du lien partagé et la recherche d'un lieu passent par Internet.", "No account, no ads. Everything stays on your phone. Only the shared link preview and place search go through the internet."),
             style = NkText.small, color = NK.muted, modifier = Modifier.enter(260),
         )
         if (message != null) Text(message!!, style = NkText.body, color = NK.green)
-        Text("Nutkin ${app.nutkin.BuildConfig.VERSION_NAME} · Lieux © OpenStreetMap", style = NkText.caption, color = NK.faint)
+        Text(tr("Nutkin ${app.nutkin.BuildConfig.VERSION_NAME} · Lieux © OpenStreetMap", "Nutkin ${app.nutkin.BuildConfig.VERSION_NAME} · Places © OpenStreetMap"), style = NkText.caption, color = NK.faint)
     }
     if (confirmWipe) ConfirmSheet(
-        "Tout supprimer ?", "Trouvailles, playlists et lieux seront effacés de ce téléphone. Impossible de revenir en arrière.",
-        "Tout supprimer", onConfirm = { confirmWipe = false; ui.clear(); vm.deleteAll(onWiped) }, onDismiss = { confirmWipe = false },
+        tr("Tout supprimer ?", "Delete everything?"), tr("Trouvailles, playlists et lieux seront effacés de ce téléphone. Impossible de revenir en arrière.", "Finds, playlists and places will be erased from this phone. This can't be undone."),
+        tr("Tout supprimer", "Delete everything"), onConfirm = { confirmWipe = false; ui.clear(); vm.deleteAll(onWiped) }, onDismiss = { confirmWipe = false },
     )
     if (showHow) HowToSheet(firstCollection, onAdd = null, onDismiss = { showHow = false })
     if (renaming) RenameSheet(vm.name, { vm.rename(it); renaming = false }, { renaming = false })
@@ -159,7 +161,7 @@ private fun ThemePicker(current: app.nutkin.ui.theme.ThemeMode, onPick: (app.nut
                     Modifier.weight(1f).pressScale(source, 0.96f).clip(NkShapes.tile).background(NK.paper)
                         .border(2.dp, border, NkShapes.tile)
                         .clickable(source, null, role = Role.RadioButton) { haptics.tick(); onPick(m) }
-                        .semantics { this.selected = selected; contentDescription = "Apparence : ${m.label}" }
+                        .semantics { this.selected = selected; contentDescription = tr("Apparence : ${m.label}", "Appearance: ${m.label}") }
                         .padding(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -170,9 +172,9 @@ private fun ThemePicker(current: app.nutkin.ui.theme.ThemeMode, onPick: (app.nut
         }
         Text(
             when (current) {
-                app.nutkin.ui.theme.ThemeMode.System -> "Nutkin suit le réglage de ton téléphone, de jour comme de nuit."
-                app.nutkin.ui.theme.ThemeMode.Light -> "Toujours clair, même quand ton téléphone passe en sombre."
-                app.nutkin.ui.theme.ThemeMode.Dark -> "Toujours sombre : les photos ressortent, l'écran repose les yeux."
+                app.nutkin.ui.theme.ThemeMode.System -> tr("Nutkin suit le réglage de ton téléphone, de jour comme de nuit.", "Nutkin follows your phone's setting, day and night.")
+                app.nutkin.ui.theme.ThemeMode.Light -> tr("Toujours clair, même quand ton téléphone passe en sombre.", "Always light, even when your phone goes dark.")
+                app.nutkin.ui.theme.ThemeMode.Dark -> tr("Toujours sombre : les photos ressortent, l'écran repose les yeux.", "Always dark: photos pop, and it's easy on the eyes.")
             },
             style = NkText.small, color = NK.muted, modifier = Modifier.padding(horizontal = 4.dp),
         )
@@ -216,9 +218,9 @@ private fun ThemeSwatch(mode: app.nutkin.ui.theme.ThemeMode, modifier: Modifier)
 }
 
 private fun inviteFriend(context: Context) {
-    val text = "Je range les vidéos que je garde (TikTok, Insta, YouTube) avec Nutkin : une playlist en un geste, et une carte de tous les lieux. Sans compte, sans pub. https://nutkin.app"
+    val text = tr("Je range les vidéos que je garde (TikTok, Insta, YouTube) avec Nutkin : une playlist en un geste, et une carte de tous les lieux. Sans compte, sans pub. https://nutkin.app", "I save the videos I want to keep (TikTok, Insta, YouTube) with Nutkin: a playlist in one move, and a map of every place. No account, no ads. https://nutkin.app")
     val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
-    runCatching { context.startActivity(android.content.Intent.createChooser(send, "Inviter avec…").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    runCatching { context.startActivity(android.content.Intent.createChooser(send, tr("Inviter avec…", "Invite with…")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 /** Trois chiffres qui montent, dans une seule carte : ce que tu as déjà construit. */
@@ -226,18 +228,18 @@ private fun inviteFriend(context: Context) {
 private fun StatsRow(stats: Triple<Int, Int, Int>?, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(NkShapes.card).background(NK.surface).padding(vertical = 16.dp)) {
         listOf(
-            Triple(stats?.first, "trouvaille", "trouvailles"),
-            Triple(stats?.second, "lieu", "lieux"),
+            Triple(stats?.first, tr("trouvaille", "find"), tr("trouvailles", "finds")),
+            Triple(stats?.second, tr("lieu", "place"), tr("lieux", "places")),
             Triple(stats?.third, "playlist", "playlists"),
         ).forEachIndexed { i, (n, one, many) ->
             if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(NK.line))
             Column(
-                Modifier.weight(1f).semantics(mergeDescendants = true) { if (n != null) contentDescription = "$n ${if (n > 1) many else one}" },
+                Modifier.weight(1f).semantics(mergeDescendants = true) { if (n != null) contentDescription = "$n ${app.nutkin.core.plural(n, one, many, one, many)}" },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (n == null) SkeletonBlock(Modifier.size(40.dp, 30.dp), NkShapes.tile)
                 else CountUp(n, NkText.title1, NK.ink, durationMs = 1_000)
-                Text(if ((n ?: 0) > 1) many else one, style = NkText.small, color = NK.muted, maxLines = 1)
+                Text(app.nutkin.core.plural(n ?: 0, one, many, one, many), style = NkText.small, color = NK.muted, maxLines = 1)
             }
         }
     }
@@ -247,7 +249,7 @@ private fun StatsRow(stats: Triple<Int, Int, Int>?, modifier: Modifier = Modifie
 @Composable
 private fun ProfileHeader(name: String, isPro: Boolean, onRename: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.fillMaxWidth().clip(NkShapes.card).clickable(role = Role.Button, onClickLabel = "Changer mon prénom", onClick = onRename).padding(vertical = 8.dp),
+        modifier.fillMaxWidth().clip(NkShapes.card).clickable(role = Role.Button, onClickLabel = tr("Changer mon prénom", "Change my first name"), onClick = onRename).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Box(
@@ -256,9 +258,9 @@ private fun ProfileHeader(name: String, isPro: Boolean, onRename: () -> Unit, mo
             contentAlignment = Alignment.Center,
         ) { Text(name.take(1).uppercase().ifBlank { "N" }, style = NkText.hero, color = NK.white) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(name.ifBlank { "Toi" }, style = NkText.title1, color = NK.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(name.ifBlank { tr("Toi", "You") }, style = NkText.title1, color = NK.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(
-                if (isPro) "✦ Nutkin Pro" else "Offre gratuite",
+                if (isPro) "✦ Nutkin Pro" else tr("Offre gratuite", "Free plan"),
                 Modifier.clip(NkShapes.pill).background(if (isPro) NK.accent else NK.surface).padding(horizontal = 10.dp, vertical = 4.dp),
                 style = NkText.caption, color = if (isPro) NK.white else NK.ink2,
             )
@@ -276,12 +278,12 @@ private fun ProCard(count: Int, onPaywall: () -> Unit, modifier: Modifier = Modi
             .clickable(role = Role.Button, onClick = onPaywall).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Garde tout, sans limite", style = NkText.title2, color = NK.white)
-        Text("${frNumber(count)} sur $FREE_LIMIT trouvailles gratuites", style = NkText.body, color = NK.white.copy(alpha = 0.88f))
+        Text(tr("Garde tout, sans limite", "Keep everything, no limits"), style = NkText.title2, color = NK.white)
+        Text(tr("${frNumber(count)} sur $FREE_LIMIT trouvailles gratuites", "${frNumber(count)} of $FREE_LIMIT free finds"), style = NkText.body, color = NK.white.copy(alpha = 0.88f))
         Box(Modifier.fillMaxWidth().height(8.dp).clip(NkShapes.pill).background(NK.white.copy(alpha = 0.25f))) {
             Box(Modifier.fillMaxHeight().fillMaxWidth((count / FREE_LIMIT.toFloat()).coerceIn(0.03f, 1f)).clip(NkShapes.pill).background(NK.white))
         }
-        NkButton("Découvrir Pro", onPaywall, variant = ButtonVariant.Light, size = ButtonSize.Md, trailingIcon = "arrow_forward")
+        NkButton(tr("Découvrir Pro", "Discover Pro"), onPaywall, variant = ButtonVariant.Light, size = ButtonSize.Md, trailingIcon = "arrow_forward")
     }
 }
 
@@ -290,9 +292,9 @@ private fun ProCard(count: Int, onPaywall: () -> Unit, modifier: Modifier = Modi
 private fun RenameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var v by remember { mutableStateOf(current) }
     NkSheet(onDismiss) {
-        Text("Ton prénom", style = NkText.title2, color = NK.ink)
-        NkField(v, { v = it.take(24) }, "Ton prénom", label = "Prénom")
-        NkButton("Enregistrer", { onSave(v) }, full = true)
+        Text(tr("Ton prénom", "Your first name"), style = NkText.title2, color = NK.ink)
+        NkField(v, { v = it.take(24) }, tr("Ton prénom", "Your first name"), label = tr("Prénom", "First name"))
+        NkButton(tr("Enregistrer", "Save"), { onSave(v) }, full = true)
     }
 }
 
@@ -315,7 +317,7 @@ fun MapLookPicker(value: app.nutkin.ui.map.MapLook, quality: app.nutkin.ui.map.M
                     Modifier.weight(1f).pressScale(source, 0.96f).clip(NkShapes.tile).background(NK.paper)
                         .border(2.dp, border, NkShapes.tile)
                         .clickable(source, null, role = Role.RadioButton) { haptics.tick(); onChange(m) }
-                        .semantics { this.selected = selected; contentDescription = "Style de carte : ${m.label}" }
+                        .semantics { this.selected = selected; contentDescription = tr("Style de carte : ${m.label}", "Map style: ${m.label}") }
                         .padding(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -326,10 +328,10 @@ fun MapLookPicker(value: app.nutkin.ui.map.MapLook, quality: app.nutkin.ui.map.M
         }
         Text(
             when {
-                value == app.nutkin.ui.map.MapLook.Relief && quality == app.nutkin.ui.map.MapQuality.Lite -> "Le relief demande plus de ton téléphone : en carte légère, tu vois le plan."
-                value == app.nutkin.ui.map.MapLook.Relief -> "Le terrain en ombres : montagnes, vallées, côtes."
-                value == app.nutkin.ui.map.MapLook.Plan -> "Une carte stylisée, claire ou sombre comme l'appli."
-                else -> "Les photos aériennes, avec les noms des lieux par-dessus."
+                value == app.nutkin.ui.map.MapLook.Relief && quality == app.nutkin.ui.map.MapQuality.Lite -> tr("Le relief demande plus de ton téléphone : en carte légère, tu vois le plan.", "Terrain needs more from your phone: in light mode, you see the plain map.")
+                value == app.nutkin.ui.map.MapLook.Relief -> tr("Le terrain en ombres : montagnes, vallées, côtes.", "Terrain in shades: mountains, valleys, coastlines.")
+                value == app.nutkin.ui.map.MapLook.Plan -> tr("Une carte stylisée, claire ou sombre comme l'appli.", "A styled map, light or dark like the app.")
+                else -> tr("Les photos aériennes, avec les noms des lieux par-dessus.", "Aerial photos, with place names on top.")
             },
             style = NkText.small, color = NK.muted, modifier = Modifier.padding(horizontal = 4.dp),
         )
@@ -385,16 +387,34 @@ private fun MapLookSwatch(look: app.nutkin.ui.map.MapLook, modifier: Modifier) {
 @Composable
 fun MapQualityPicker(value: app.nutkin.ui.map.MapQuality, onChange: (app.nutkin.ui.map.MapQuality) -> Unit) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Qualité", style = NkText.label, color = NK.ink, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(tr("Qualité", "Quality"), style = NkText.label, color = NK.ink, modifier = Modifier.padding(horizontal = 4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             app.nutkin.ui.map.MapQuality.entries.forEach { q -> NkChip(q.label, q == value, { onChange(q) }) }
         }
         Text(
             when (value) {
-                app.nutkin.ui.map.MapQuality.Auto -> "Complète si ton téléphone suit, sinon légère d'elle-même."
-                app.nutkin.ui.map.MapQuality.Lite -> "Sans atmosphère ni relief, moins d'étiquettes : plus fluide, moins de batterie."
-                app.nutkin.ui.map.MapQuality.Full -> "Globe avec atmosphère, plus de détails. Plus gourmande."
+                app.nutkin.ui.map.MapQuality.Auto -> tr("Complète si ton téléphone suit, sinon légère d'elle-même.", "Full if your phone keeps up, otherwise light on its own.")
+                app.nutkin.ui.map.MapQuality.Lite -> tr("Sans atmosphère ni relief, moins d'étiquettes : plus fluide, moins de batterie.", "No atmosphere or terrain, fewer labels: smoother, less battery.")
+                app.nutkin.ui.map.MapQuality.Full -> tr("Globe avec atmosphère, plus de détails. Plus gourmande.", "Globe with atmosphere, more detail. Heavier.")
             },
+            style = NkText.small, color = NK.muted,
+        )
+    }
+}
+
+/** Automatique (langue du téléphone) / Français / English. Chaque langue écrite dans sa propre langue, pour qu'on la reconnaisse. */
+@Composable
+private fun LanguagePicker(value: String?, onChange: (String?) -> Unit) {
+    val haptics = rememberHaptics()
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(null to tr("Automatique", "Automatic"), "fr" to "Français", "en" to "English").forEach { (code, label) ->
+                NkChip(label, code == value, { haptics.tick(); onChange(code) })
+            }
+        }
+        Text(
+            if (value == null) tr("Comme ton téléphone : français s'il est en français, anglais sinon.", "Same as your phone: French if it's set to French, English otherwise.")
+            else tr("Toujours en français, quelle que soit la langue du téléphone.", "Always in English, whatever your phone's language."),
             style = NkText.small, color = NK.muted,
         )
     }
@@ -418,13 +438,13 @@ private fun AiGroup(modifier: Modifier, onSignIn: () -> Unit) {
 /** Carte des réglages IA (sans état : captures). */
 @Composable
 fun AiSettingsCard(signedIn: Boolean, enabled: Boolean, onToggle: (Boolean) -> Unit, onSignIn: () -> Unit, modifier: Modifier = Modifier) {
-    Group("Intelligence artificielle (bêta)", modifier) {
+    Group(tr("Intelligence artificielle (bêta)", "Artificial intelligence (beta)"), modifier) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("✨", style = NkText.title3)
                 Column(Modifier.weight(1f)) {
-                    Text("Tri et lieux par l'IA", style = NkText.bodyStrong, color = NK.ink)
-                    Text(if (signedIn) (if (enabled) "Activé" else "Désactivé") else "Connecte-toi pour activer", style = NkText.small, color = if (signedIn) NK.muted else NK.accent)
+                    Text(tr("Tri et lieux par l'IA", "AI sorting and places"), style = NkText.bodyStrong, color = NK.ink)
+                    Text(if (signedIn) (if (enabled) tr("Activé", "On") else tr("Désactivé", "Off")) else tr("Connecte-toi pour activer", "Sign in to turn on"), style = NkText.small, color = if (signedIn) NK.muted else NK.accent)
                 }
                 androidx.compose.material3.Switch(
                     checked = enabled && signedIn, onCheckedChange = onToggle, enabled = signedIn,
@@ -432,14 +452,14 @@ fun AiSettingsCard(signedIn: Boolean, enabled: Boolean, onToggle: (Boolean) -> U
                         checkedThumbColor = NK.white, checkedTrackColor = NK.accent, uncheckedThumbColor = NK.muted,
                         uncheckedTrackColor = NK.surfaceDeep, uncheckedBorderColor = NK.faint,
                     ),
-                    modifier = Modifier.semantics { contentDescription = "Tri et lieux par l'IA" },
+                    modifier = Modifier.semantics { contentDescription = tr("Tri et lieux par l'IA", "AI sorting and places") },
                 )
             }
             Text(
-                "Quand tu ranges un lien, Nutkin envoie le texte (légende, hashtags, titre) et les noms de tes playlists à un modèle de langage pour choisir la bonne playlist et repérer les lieux. Rien d'autre n'est envoyé. Désactivé par défaut.",
+                tr("Quand tu ranges un lien, Nutkin envoie le texte (légende, hashtags, titre) et les noms de tes playlists à un modèle de langage pour choisir la bonne playlist et repérer les lieux. Rien d'autre n'est envoyé. Désactivé par défaut.", "When you save a link, Nutkin sends the text (caption, hashtags, title) and your playlist names to a language model to pick the right playlist and spot places. Nothing else is sent. Off by default."),
                 style = NkText.small, color = NK.muted,
             )
-            if (!signedIn) NkButton("Se connecter", onSignIn, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "person")
+            if (!signedIn) NkButton(tr("Se connecter", "Sign in"), onSignIn, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "person")
         }
     }
 }
@@ -451,26 +471,26 @@ private fun SyncGroup(modifier: Modifier) {
     val state by sync.state.collectAsStateWithLifecycle()
     var email by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
-    Group("Synchronisation", modifier) {
+    Group(tr("Synchronisation", "Sync"), modifier) {
         when (val st = state) {
             is app.nutkin.data.sync.SyncState.SignedOut, is app.nutkin.data.sync.SyncState.Error -> if (st is app.nutkin.data.sync.SyncState.Error && st.signedIn) {
-                SettingRow("Réessayer", st.message, last = true, onClick = { sync.syncSoon(0) })
+                SettingRow(tr("Réessayer", "Try again"), st.message, last = true, onClick = { sync.syncSoon(0) })
             } else Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Retrouve tes trouvailles sur tous tes appareils. Un code arrive par e-mail, pas de mot de passe.", style = NkText.small, color = NK.muted)
+                Text(tr("Retrouve tes trouvailles sur tous tes appareils. Un code arrive par e-mail, pas de mot de passe.", "Get your finds on all your devices. A code arrives by email, no password."), style = NkText.small, color = NK.muted)
                 if (st is app.nutkin.data.sync.SyncState.Error) Text(st.message, style = NkText.small, color = NK.red)
-                NkField(email, { email = it }, "ton@email.com", icon = "person")
-                NkButton("Recevoir un code", { sync.requestCode(email) }, variant = ButtonVariant.Primary, size = ButtonSize.Md, enabled = email.contains("@"))
+                NkField(email, { email = it }, tr("ton@email.com", "you@email.com"), icon = "person")
+                NkButton(tr("Recevoir un code", "Get a code"), { sync.requestCode(email) }, variant = ButtonVariant.Primary, size = ButtonSize.Md, enabled = email.contains("@"))
             }
             is app.nutkin.data.sync.SyncState.CodeSent -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Code envoyé à ${st.email}. Regarde tes mails.", style = NkText.small, color = NK.muted)
-                NkField(code, { code = it.filter(Char::isDigit).take(8) }, "Code à 6 chiffres")
-                NkButton("Se connecter", { sync.verify(code) }, variant = ButtonVariant.Primary, size = ButtonSize.Md, enabled = code.length >= 6)
-                NkButton("Changer d'e-mail", sync::cancelCode, variant = ButtonVariant.Ghost, size = ButtonSize.Md)
+                Text(tr("Code envoyé à ${st.email}. Regarde tes mails.", "Code sent to ${st.email}. Check your email."), style = NkText.small, color = NK.muted)
+                NkField(code, { code = it.filter(Char::isDigit).take(8) }, tr("Code à 6 chiffres", "6-digit code"))
+                NkButton(tr("Se connecter", "Sign in"), { sync.verify(code) }, variant = ButtonVariant.Primary, size = ButtonSize.Md, enabled = code.length >= 6)
+                NkButton(tr("Changer d'e-mail", "Change email"), sync::cancelCode, variant = ButtonVariant.Ghost, size = ButtonSize.Md)
             }
-            is app.nutkin.data.sync.SyncState.Syncing -> SettingRow("Synchronisation…", st.email, onClick = {})
+            is app.nutkin.data.sync.SyncState.Syncing -> SettingRow(tr("Synchronisation…", "Syncing…"), st.email, onClick = {})
             is app.nutkin.data.sync.SyncState.Idle -> {
-                SettingRow("Synchroniser maintenant", if (st.lastSyncAt > 0) "Connecté : ${st.email}" else "Connecté : ${st.email}, pas encore synchronisé", onClick = { sync.syncSoon(0) })
-                SettingRow("Se déconnecter", "Tes données restent sur ce téléphone", last = true, onClick = sync::signOut)
+                SettingRow(tr("Synchroniser maintenant", "Sync now"), if (st.lastSyncAt > 0) tr("Connecté : ${st.email}", "Signed in: ${st.email}") else tr("Connecté : ${st.email}, pas encore synchronisé", "Signed in: ${st.email}, not synced yet"), onClick = { sync.syncSoon(0) })
+                SettingRow(tr("Se déconnecter", "Sign out"), tr("Tes données restent sur ce téléphone", "Your data stays on this phone"), last = true, onClick = sync::signOut)
             }
             is app.nutkin.data.sync.SyncState.Disabled -> Unit
         }

@@ -1,5 +1,6 @@
 package app.nutkin.data.sync
 
+import app.nutkin.core.tr
 import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -68,14 +69,14 @@ class SyncManager(
     fun requestCode(email: String) = scope.launch {
         runCatching { auth!!.sendCode(email.trim()) }
             .onSuccess { _state.value = SyncState.CodeSent(email.trim()) }
-            .onFailure { _state.value = SyncState.Error(it.message ?: "Envoi impossible", false) }
+            .onFailure { _state.value = SyncState.Error(it.message ?: tr("Envoi impossible", "Couldn't send"), false) }
     }
 
     fun verify(code: String) = scope.launch {
         val email = prefs.syncEmail
         runCatching { auth!!.verify(email, code) }
             .onSuccess { schedulePeriodic(); syncNow() }
-            .onFailure { _state.value = SyncState.Error("Code incorrect ou expiré", false) }
+            .onFailure { _state.value = SyncState.Error(tr("Code incorrect ou expiré", "Wrong or expired code"), false) }
     }
 
     fun cancelCode() { _state.value = SyncState.SignedOut }
@@ -104,11 +105,11 @@ class SyncManager(
                 _state.value = SyncState.Idle(email, prefs.lastSyncAt)
                 report
             } catch (e: SyncException) {
-                if (e.code == 401) { auth.signOut(); _state.value = SyncState.Error("Reconnecte-toi pour synchroniser", false) }
-                else _state.value = SyncState.Error(e.message ?: "Synchro impossible", true)
+                if (e.code == 401) { auth.signOut(); _state.value = SyncState.Error(tr("Reconnecte-toi pour synchroniser", "Sign in again to sync"), false) }
+                else _state.value = SyncState.Error(e.message ?: tr("Synchro impossible", "Sync failed"), true)
                 null
             } catch (e: java.io.IOException) {
-                _state.value = SyncState.Error("Hors ligne : on réessaie plus tard", true)
+                _state.value = SyncState.Error(tr("Hors ligne : on réessaie plus tard", "Offline, we'll try again later"), true)
                 null
             }
         }

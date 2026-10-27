@@ -104,6 +104,8 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach {
+    // interface en français dans les tests (textes vérifiés) ; les captures anglaises le changent à la demande
+    jvmArgs("-Duser.language=fr", "-Duser.country=FR")
     systemProperty("linkcheck", System.getProperty("linkcheck") ?: "")
     systemProperty("roborazzi.test.record", "true")
     testLogging {

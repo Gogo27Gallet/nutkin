@@ -113,7 +113,7 @@ object PlaceChoices {
     fun summary(list: List<PlaceChoice>): String? {
         if (list.isEmpty()) return null
         val n = list.count { it.selected }.takeIf { it > 0 } ?: list.size
-        return if (n == 1) "On a trouvé 1 lieu" else "On a trouvé $n lieux"
+        return if (n == 1) tr("On a trouvé 1 lieu", "Found 1 place") else tr("On a trouvé $n lieux", "Found $n places")
     }
 
     /** Lieux à enregistrer : les cochés, dans l'ordre affiché. */

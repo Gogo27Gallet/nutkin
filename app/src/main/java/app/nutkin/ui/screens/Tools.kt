@@ -1,5 +1,6 @@
 package app.nutkin.ui.screens
 
+import app.nutkin.core.tr
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -66,7 +67,7 @@ private fun List<PlaceUi>.of(saves: List<SaveEntity>): List<PlaceUi> { val ids =
 @Composable
 private fun ToolHeader(title: String, subtitle: String, emoji: String, onBack: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = topBarInset()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.offset(x = (-8).dp)) { NkIconButton("arrow_back", "Retour", onBack, style = IconButtonStyle.Plain) }
+        Box(Modifier.offset(x = (-8).dp)) { NkIconButton("arrow_back", tr("Retour", "Back"), onBack, style = IconButtonStyle.Plain) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 RevealText(title, NkText.serifTitle, NK.ink, Modifier.semantics { heading() })
@@ -78,7 +79,7 @@ private fun ToolHeader(title: String, subtitle: String, emoji: String, onBack: (
 }
 
 private fun scopeName(id: Long, collections: List<CollectionWithCount>) =
-    if (id == 0L) "toute ta bibliothèque" else collections.firstOrNull { it.id == id }?.let { "« ${it.name} »" } ?: "cette playlist"
+    if (id == 0L) tr("toute ta bibliothèque", "your whole library") else collections.firstOrNull { it.id == id }?.let { tr("« ${it.name} »", "“${it.name}”") } ?: tr("cette playlist", "this playlist")
 
 // ---------- Décider ----------
 
@@ -130,17 +131,17 @@ fun DecideScreen(collectionId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit,
 
     Box(Modifier.fillMaxSize().background(NK.canvas)) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            ToolHeader("Décider", "Au hasard parmi ${videos(pool.size)} de ${scopeName(collectionId, collections)}", "🎲", onBack)
+            ToolHeader(tr("Décider", "Decide"), tr("Au hasard parmi ${videos(pool.size)} de ${scopeName(collectionId, collections)}", "Random pick from ${videos(pool.size)} in ${scopeName(collectionId, collections)}"), "🎲", onBack)
             Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineChip("À faire seulement", onlyTodo, { onlyTodo = !onlyTodo; roll++ }, icon = "task_alt")
-                OutlineChip("Tout", !onlyTodo, { onlyTodo = false; roll++ })
+                OutlineChip(tr("À faire seulement", "To do only"), onlyTodo, { onlyTodo = !onlyTodo; roll++ }, icon = "task_alt")
+                OutlineChip(tr("Tout", "All"), !onlyTodo, { onlyTodo = false; roll++ })
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 36.dp), contentAlignment = Alignment.Center) {
                 val s = shown
                 if (saves != null && pool.isEmpty()) EmptyState(
-                    "🎉", if (all.isEmpty()) "Rien à tirer au sort" else "Tout est fait",
-                    if (all.isEmpty()) "Range quelques trouvailles ici, puis reviens décider." else "Il ne reste rien à faire ici. Montre tout pour retenter ta chance.",
-                    action = if (all.isNotEmpty()) "Tirer parmi tout" else null, onAction = { onlyTodo = false; roll++ },
+                    "🎉", if (all.isEmpty()) tr("Rien à tirer au sort", "Nothing to pick from") else tr("Tout est fait", "All done"),
+                    if (all.isEmpty()) tr("Range quelques trouvailles ici, puis reviens décider.", "Save a few finds here, then come back to decide.") else tr("Il ne reste rien à faire ici. Montre tout pour retenter ta chance.", "Nothing left to do here. Show everything to try your luck again."),
+                    action = if (all.isNotEmpty()) tr("Tirer parmi tout", "Pick from everything") else null, onAction = { onlyTodo = false; roll++ },
                 )
                 else if (s != null) {
                     // pile de cartes derrière, la carte tirée devant
@@ -154,7 +155,7 @@ fun DecideScreen(collectionId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit,
                     Column(
                         Modifier.fillMaxWidth().graphicsLayer { rotationZ = wobble.value * 6f; translationX = wobble.value * 14.dp.toPx() }
                             .softShadow(NkShapes.sheet, 18.dp).clip(NkShapes.sheet).background(NK.paper)
-                            .clickable(enabled = !spinning, role = Role.Button, onClickLabel = "Ouvrir") { onOpen(s.id) }
+                            .clickable(enabled = !spinning, role = Role.Button, onClickLabel = tr("Ouvrir", "Open")) { onOpen(s.id) }
                             .semantics { liveRegion = LiveRegionMode.Polite },
                     ) {
                         Box(Modifier.fillMaxWidth().aspectRatio(0.95f)) {
@@ -174,10 +175,10 @@ fun DecideScreen(collectionId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit,
             }
             val s = shown
             Column(Modifier.padding(horizontal = 20.dp).padding(bottom = bottomInset()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                NkButton("On le fait ?", { s?.let { onOpen(it.id) } }, full = true, enabled = s != null && !spinning, icon = "play_arrow")
+                NkButton(tr("On le fait ?", "Shall we?"), { s?.let { onOpen(it.id) } }, full = true, enabled = s != null && !spinning, icon = "play_arrow")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NkButton("Autre", { roll++ }, variant = ButtonVariant.Secondary, size = ButtonSize.Md, icon = "shuffle", enabled = !spinning && pool.size > 1, modifier = Modifier.weight(1f))
-                    NkButton("C'est fait", { s?.let { flags.setDone(it, true) }; roll++ }, variant = ButtonVariant.Secondary, size = ButtonSize.Md, icon = "check", enabled = s != null && !spinning, modifier = Modifier.weight(1f))
+                    NkButton(tr("Autre", "Another"), { roll++ }, variant = ButtonVariant.Secondary, size = ButtonSize.Md, icon = "shuffle", enabled = !spinning && pool.size > 1, modifier = Modifier.weight(1f))
+                    NkButton(tr("C'est fait", "Done it"), { s?.let { flags.setDone(it, true) }; roll++ }, variant = ButtonVariant.Secondary, size = ButtonSize.Md, icon = "check", enabled = s != null && !spinning, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -192,11 +193,11 @@ data class CleanItem(val save: SaveEntity, val reason: String, val emoji: String
 /** Doublons (même titre ou même lien à peu de chose près), liens morts, trouvailles anciennes jamais faites, exemples. */
 fun cleanCandidates(saves: List<SaveEntity>, kept: Set<String>, done: (SaveEntity) -> Boolean, now: Long = System.currentTimeMillis()): List<CleanItem> {
     val out = LinkedHashMap<Long, CleanItem>()
-    saves.filter { it.isExample }.forEach { out[it.id] = CleanItem(it, "Exemple", "🧪") }
+    saves.filter { it.isExample }.forEach { out[it.id] = CleanItem(it, tr("Exemple", "Example"), "🧪") }
     val byTitle = saves.filter { it.displayTitle().length >= 6 }.groupBy { fold(it.displayTitle()).filter(Char::isLetterOrDigit) }
-    byTitle.values.filter { it.size > 1 }.forEach { g -> g.sortedBy { it.createdAt }.drop(1).forEach { out.putIfAbsent(it.id, CleanItem(it, "Doublon possible", "👯")) } }
-    saves.filter { it.metaStatus == MetaStatus.FAILED && it.thumbnailUrl == null && it.title.isBlank() }.forEach { out.putIfAbsent(it.id, CleanItem(it, "Aperçu introuvable", "🕳️")) }
-    saves.filter { now - it.createdAt > 90 * DAY_MS && !done(it) }.forEach { out.putIfAbsent(it.id, CleanItem(it, "Rangé ${ageLabel(it.createdAt, now)}", "🕸️")) }
+    byTitle.values.filter { it.size > 1 }.forEach { g -> g.sortedBy { it.createdAt }.drop(1).forEach { out.putIfAbsent(it.id, CleanItem(it, tr("Doublon possible", "Possible duplicate"), "👯")) } }
+    saves.filter { it.metaStatus == MetaStatus.FAILED && it.thumbnailUrl == null && it.title.isBlank() }.forEach { out.putIfAbsent(it.id, CleanItem(it, tr("Aperçu introuvable", "Preview not found"), "🕳️")) }
+    saves.filter { now - it.createdAt > 90 * DAY_MS && !done(it) }.forEach { out.putIfAbsent(it.id, CleanItem(it, tr("Rangé ${ageLabel(it.createdAt, now)}", "Saved ${ageLabel(it.createdAt, now)}"), "🕸️")) }
     return out.values.filterNot { it.save.id.toString() in kept }
 }
 
@@ -225,8 +226,8 @@ fun CleanScreen(collectionId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) 
     Box(Modifier.fillMaxSize().background(NK.canvas)) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             ToolHeader(
-                "Nettoyer",
-                if (items.isEmpty()) "Rien à trier dans ${scopeName(collectionId, collections)}" else "${items.size} à revoir : doublons, liens morts, vieilles idées",
+                tr("Nettoyer", "Tidy up"),
+                if (items.isEmpty()) tr("Rien à trier dans ${scopeName(collectionId, collections)}", "Nothing to tidy in ${scopeName(collectionId, collections)}") else tr("${items.size} à revoir : doublons, liens morts, vieilles idées", "${items.size} to review: duplicates, dead links, old ideas"),
                 "🧹", onBack,
             )
             if (total > 0 && items.isNotEmpty()) {
@@ -239,7 +240,7 @@ fun CleanScreen(collectionId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) 
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
-                if (saves != null && items.isEmpty()) EmptyState("✨", "Tout est propre", "Plus de doublons ni de vieilles idées oubliées. Reviens dans quelques semaines.", action = "Retour", onAction = onBack)
+                if (saves != null && items.isEmpty()) EmptyState("✨", tr("Tout est propre", "All clean"), tr("Plus de doublons ni de vieilles idées oubliées. Reviens dans quelques semaines.", "No more duplicates or forgotten old ideas. Come back in a few weeks."), action = tr("Retour", "Back"), onAction = onBack)
                 items.take(3).reversed().forEachIndexed { i, c ->
                     val depth = minOf(items.size, 3) - 1 - i
                     key(c.save.id) {
@@ -251,8 +252,8 @@ fun CleanScreen(collectionId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) 
             }
             val top = items.firstOrNull()
             Row(Modifier.padding(horizontal = 20.dp).padding(bottom = bottomInset() + 60.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                NkButton("Supprimer", { top?.let(::drop) }, variant = ButtonVariant.Danger, icon = "delete", enabled = top != null, modifier = Modifier.weight(1f))
-                NkButton("Garder", { top?.let(::keep) }, icon = "check", enabled = top != null, modifier = Modifier.weight(1f))
+                NkButton(tr("Supprimer", "Delete"), { top?.let(::drop) }, variant = ButtonVariant.Danger, icon = "delete", enabled = top != null, modifier = Modifier.weight(1f))
+                NkButton(tr("Garder", "Keep"), { top?.let(::keep) }, icon = "check", enabled = top != null, modifier = Modifier.weight(1f))
             }
         }
         UndoHost(bottomInset() + 4.dp)
@@ -290,13 +291,13 @@ private fun SwipeCard(c: CleanItem, index: CollectionIndex, depth: Int, onKeep: 
                     ) { change, drag -> change.consume(); scope.launch { dx.snapTo(dx.value + drag.x) } }
                 }.semantics {
                     customActions = listOf(
-                        CustomAccessibilityAction("Garder") { onKeep(); true },
-                        CustomAccessibilityAction("Supprimer") { onDrop(); true },
+                        CustomAccessibilityAction(tr("Garder", "Keep")) { onKeep(); true },
+                        CustomAccessibilityAction(tr("Supprimer", "Delete")) { onDrop(); true },
                     )
                 } else Modifier,
             )
             .softShadow(NkShapes.sheet, if (depth == 0) 16.dp else 4.dp).clip(NkShapes.sheet).background(NK.paper)
-            .clickable(enabled = depth == 0, role = Role.Button, onClickLabel = "Ouvrir", onClick = onOpen),
+            .clickable(enabled = depth == 0, role = Role.Button, onClickLabel = tr("Ouvrir", "Open"), onClick = onOpen),
     ) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -312,8 +313,8 @@ private fun SwipeCard(c: CleanItem, index: CollectionIndex, depth: Int, onKeep: 
             }
         }
         // tampons « GARDER » / « SUPPRIMER » qui apparaissent avec le geste
-        if (p > 0.05f) Stamp("Garder", NK.green, Modifier.align(Alignment.TopEnd).padding(18.dp).graphicsLayer { alpha = p; rotationZ = 12f })
-        if (p < -0.05f) Stamp("Supprimer", NK.red, Modifier.align(Alignment.TopEnd).padding(18.dp).graphicsLayer { alpha = -p; rotationZ = -12f })
+        if (p > 0.05f) Stamp(tr("Garder", "Keep"), NK.green, Modifier.align(Alignment.TopEnd).padding(18.dp).graphicsLayer { alpha = p; rotationZ = 12f })
+        if (p < -0.05f) Stamp(tr("Supprimer", "Delete"), NK.red, Modifier.align(Alignment.TopEnd).padding(18.dp).graphicsLayer { alpha = -p; rotationZ = -12f })
     }
 }
 
@@ -375,14 +376,14 @@ fun TripsScreen(collectionId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit, 
     ) {
         item {
             ToolHeader(
-                "Voyages",
-                if (list.isEmpty()) "Tes lieux, ville par ville" else "${list.size} ${if (list.size > 1) "villes" else "ville"}" +
-                    (if (countries.size > 1) " · ${countries.size} pays" else "") + " · ${list.sumOf { it.places.size }} lieux",
+                tr("Voyages", "Trips"),
+                if (list.isEmpty()) tr("Tes lieux, ville par ville", "Your places, city by city") else tr("${list.size} ${if (list.size > 1) "villes" else "ville"}", "${list.size} ${if (list.size == 1) "city" else "cities"}") +
+                    (if (countries.size > 1) tr(" · ${countries.size} pays", " · ${countries.size} ${if (countries.size == 1) "country" else "countries"}") else "") + tr(" · ${list.sumOf { it.places.size }} lieux", " · ${list.sumOf { it.places.size }} places"),
                 "🧳", onBack,
             )
         }
         if (saves != null && list.isEmpty()) item {
-            EmptyState("🗺️", "Pas encore de voyage", "Quand tes vidéos citent des lieux, Nutkin les regroupe ici par ville, prêts pour l'itinéraire.")
+            EmptyState("🗺️", tr("Pas encore de voyage", "No trips yet"), tr("Quand tes vidéos citent des lieux, Nutkin les regroupe ici par ville, prêts pour l'itinéraire.", "When your videos mention places, Nutkin groups them here by city, ready for directions."))
         }
         if (countries.size > 1) item {
             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -396,14 +397,14 @@ fun TripsScreen(collectionId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit, 
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(
-                    Modifier.fillMaxWidth().clip(NkShapes.tile).clickable(role = Role.Button, onClickLabel = if (expanded) "Replier" else "Voir l'itinéraire") { open = if (expanded) null else t.city },
+                    Modifier.fillMaxWidth().clip(NkShapes.tile).clickable(role = Role.Button, onClickLabel = if (expanded) tr("Replier", "Collapse") else tr("Voir l'itinéraire", "See the route")) { open = if (expanded) null else t.city },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     StickerTile(t.places.groupingBy { it.category.emoji }.eachCount().maxBy { it.value }.key.takeIf { t.places.size > 1 } ?: "🏙️", 56.dp, tone = NK.paper)
                     Column(Modifier.weight(1f)) {
                         Text(t.city, style = NkText.title3, color = NK.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            listOfNotNull(t.country.ifBlank { null }, "${t.places.size} ${if (t.places.size > 1) "lieux" else "lieu"}", videos(t.saves)).joinToString(" · "),
+                            listOfNotNull(t.country.ifBlank { null }, tr("${t.places.size} ${if (t.places.size > 1) "lieux" else "lieu"}", "${t.places.size} ${if (t.places.size == 1) "place" else "places"}"), videos(t.saves)).joinToString(" · "),
                             style = NkText.small, color = NK.muted, maxLines = 1,
                         )
                     }
@@ -420,12 +421,12 @@ fun TripsScreen(collectionId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit, 
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (t.located.isNotEmpty()) NkButton(
-                            "Tout ouvrir dans Google Maps", { MapsIntents.routeMany(context, t.located.map { it.lat!! to it.lon!! }) },
+                            tr("Tout ouvrir dans Google Maps", "Open all in Google Maps"), { MapsIntents.routeMany(context, t.located.map { it.lat!! to it.lon!! }) },
                             size = ButtonSize.Md, icon = "route", modifier = Modifier.weight(1f),
                         )
-                        if (t.located.isNotEmpty()) NkIconButton("map", "Voir ${t.city} sur la carte", { onMap(t.located.first().saveId) }, style = IconButtonStyle.White)
+                        if (t.located.isNotEmpty()) NkIconButton("map", tr("Voir ${t.city} sur la carte", "See ${t.city} on the map"), { onMap(t.located.first().saveId) }, style = IconButtonStyle.White)
                     }
-                    if (t.located.size > 10) Text("Google Maps garde les 10 premières étapes.", style = NkText.small, color = NK.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    if (t.located.size > 10) Text(tr("Google Maps garde les 10 premières étapes.", "Google Maps keeps the first 10 stops."), style = NkText.small, color = NK.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
             }
         }

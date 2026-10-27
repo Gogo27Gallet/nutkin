@@ -23,8 +23,9 @@
   var map = null;
   var opts = {
     styles: { dark: '', light: '' }, satellite: '', dem: '', dark: true, mode: 'plan',
-    center: [10, 30], zoom: 1.75, pitch: 20, bearing: 0, spin: true, quality: 'auto', relief: false, warm: false
+    center: [10, 30], zoom: 1.75, pitch: 20, bearing: 0, spin: true, quality: 'auto', relief: false, warm: false, lang: 'fr'
   };
+  function en() { return opts.lang === 'en'; }
   var quality = 'full';          // qualité effective
   var pins = [];
   var pinsKey = '';
@@ -324,9 +325,9 @@
       if (l.type === 'symbol') setProp(id, 'l', 'text-padding', lite ? 8 : 4);
       // forêts, champs, sable : de près seulement (à l'échelle d'un pays, des taches sans intérêt)
       if (l.type === 'fill' && /landcover|landuse|wood|forest|grass|scrub|sand|farmland|wetland/i.test(id)) setZoom(id, Math.max(l.minzoom || 0, 7), 24);
-      // pays, villes, mers : en français quand la carte le connaît, sinon en alphabet latin, sinon le nom local
+      // pays, villes, mers : dans la langue de l'app quand la carte la connaît, sinon en alphabet latin, sinon le nom local
       if (l.type === 'symbol' && (isPlaceLabel(l) || /water_?name|label_(country|state|city|town|village)|ocean|sea/i.test(id))) {
-        setProp(id, 'l', 'text-field', ['coalesce', ['get', 'name:fr'], ['get', 'name:latin'], ['get', 'name']]);
+        setProp(id, 'l', 'text-field', ['coalesce', ['get', en() ? 'name:en' : 'name:fr'], ['get', 'name:latin'], ['get', 'name']]);
       }
 
       if (sat) {
@@ -400,8 +401,8 @@
   // ---------- style de départ : globe, sans aucun réseau ----------
 
   var CONTINENTS = [
-    ['Afrique', 18, 4], ['Europe', 15, 52], ['Asie', 90, 45], ['Amérique du Nord', -100, 45], ['Amérique du Sud', -60, -18],
-    ['Océanie', 135, -25], ['Antarctique', 0, -78]
+    ['Afrique', 18, 4, 'Africa'], ['Europe', 15, 52, 'Europe'], ['Asie', 90, 45, 'Asia'], ['Amérique du Nord', -100, 45, 'North America'],
+    ['Amérique du Sud', -60, -18, 'South America'], ['Océanie', 135, -25, 'Oceania'], ['Antarctique', 0, -78, 'Antarctica']
   ];
   var FIRST_SOURCES = ['nk-land', 'nk-base', 'nk-places'];
   var COUNTRY_Z = [1.5, 2, 2.5, 3, 3.4], PLACE_Z = [2.8, 3.3];   // niveaux de basemap/labels.geojson (propriété z)
@@ -430,6 +431,11 @@
       : { 'sky-color': '#2a1a10', 'horizon-color': '#d98a52', 'fog-color': '#1c130c', 'atmosphere-blend': blend };
   }
 
+  function continentsData() {
+    return { type: 'FeatureCollection', features: CONTINENTS.map(function (c) { return { type: 'Feature', geometry: { type: 'Point', coordinates: [c[1], c[2]] }, properties: { name: (en() ? c[3] : c[0]).toUpperCase() } }; }) };
+  }
+  function labelField() { return en() ? ['coalesce', ['get', 'e'], ['get', 'n']] : ['get', 'n']; }
+
   function labelLayer(kind, z) {
     var p = pal();
     var id = 'nk-lbl-' + kind + '-' + String(z).replace('.', '_');
@@ -438,7 +444,7 @@
       id: id, type: 'symbol', source: 'nk-labels', minzoom: z, maxzoom: 8,
       filter: ['all', ['==', ['get', 'k'], kind], ['==', ['get', 'z'], z]],
       layout: {
-        'text-field': ['get', 'n'], 'text-font': font, 'text-max-width': 7, 'text-padding': 8,
+        'text-field': labelField(), 'text-font': font, 'text-max-width': 7, 'text-padding': 8,
         'text-size': kind === 'c' ? ['interpolate', ['linear'], ['zoom'], 1, 10, 4, 14] : 11.5
       },
       paint: { 'text-color': p.label, 'text-halo-color': p.labelHalo, 'text-halo-width': 1.3 }
@@ -479,7 +485,7 @@
       map.addSource('nk-labels', { type: 'geojson', data: BASE + 'basemap/labels.geojson' });
       map.addSource('nk-continents', {
         type: 'geojson',
-        data: { type: 'FeatureCollection', features: CONTINENTS.map(function (c) { return { type: 'Feature', geometry: { type: 'Point', coordinates: [c[1], c[2]] }, properties: { name: c[0].toUpperCase() } }; }) }
+        data: continentsData()
       });
       var before = 'nk-me-halo';
       map.addLayer({
@@ -948,6 +954,7 @@
       opts.relief = !!o.relief;
       opts.spin = o.spin !== false;
       opts.warm = !!o.warm;
+      opts.lang = o.lang === 'en' ? 'en' : 'fr';
       shown = !opts.warm;
       opts.quality = o.quality === 'lite' || o.quality === 'full' ? o.quality : 'auto';
       quality = opts.quality === 'lite' ? 'lite' : 'full';
@@ -960,6 +967,19 @@
     },
     setLook: setLook,
     setQuality: function (q) { opts.quality = q; setQuality(q === 'lite' ? 'lite' : 'full', false); },
+    /** Langue des étiquettes (pays, villes, continents, style détaillé), à chaud. */
+    setLang: function (l) {
+      var next = l === 'en' ? 'en' : 'fr';
+      if (next === opts.lang) return;
+      opts.lang = next;
+      if (!map || !styleLoaded) return;
+      try {
+        LABEL_IDS.forEach(function (id) { if (map.getLayer(id)) map.setLayoutProperty(id, 'text-field', labelField()); });
+        var src = map.getSource('nk-continents');
+        if (src) src.setData(continentsData());
+        restyle();
+      } catch (e) { }
+    },
     setPins: function (list) {
       var next = (Array.isArray(list) ? list : []).filter(function (p) {
         return p && isFinite(p.lat) && isFinite(p.lon);

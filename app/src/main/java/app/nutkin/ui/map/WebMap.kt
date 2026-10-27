@@ -1,5 +1,6 @@
 package app.nutkin.ui.map
 
+import app.nutkin.core.Lang
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.ComponentCallbacks2
@@ -170,7 +171,7 @@ internal class MapWebHost private constructor(private val app: Context) {
             .put("styles", JSONObject().put("dark", MapStyles.DARK).put("light", MapStyles.LIGHT))
             .put("satellite", MapStyles.SATELLITE_TILES).put("dem", MapStyles.DEM_TILES)
             .put("dark", dark).put("mode", mode).put("relief", eff == MapLook.Relief).put("quality", quality)
-            .put("spin", cam == null).put("warm", warm)
+            .put("spin", cam == null).put("warm", warm).put("lang", Lang.code)
             .put("zoom", cam?.zoom ?: 1.75).put("pitch", cam?.pitch ?: 20.0).put("bearing", cam?.bearing ?: 0.0)
             .put("center", JSONArray().put(cam?.lat ?: 30.0).put(cam?.lon ?: 10.0))
     }
@@ -443,6 +444,9 @@ internal fun WebMap(
         }
         host.lastLook = Triple(dark, lookPref, q)
     }
+    // langue changée dans Profil : étiquettes de la carte à chaud (l'init porte déjà la langue du moment)
+    val lang = Lang.code
+    LaunchedEffect(lang) { if (host.initialized) host.queue.send("setLang", lang) }
     LaunchedEffect(pins) {
         if (pins != host.lastPins) { host.queue.send("setPins", pinsJson(pins)); host.lastPins = pins }
     }

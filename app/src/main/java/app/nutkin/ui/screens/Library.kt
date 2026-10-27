@@ -1,5 +1,6 @@
 package app.nutkin.ui.screens
 
+import app.nutkin.core.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -77,13 +78,13 @@ fun HowToSheet(first: CollectionWithCount?, onAdd: (() -> Unit)?, onDismiss: () 
     var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(450); ready = true }
     NkSheet(onDismiss) {
-        Text("Comment ranger", style = NkText.title2, color = NK.ink)
-        Text("Depuis n'importe quelle app : Partager, Nutkin, ta playlist. La feuille se ferme seule, tu restes dans ta vidéo.", style = NkText.body, color = NK.muted)
+        Text(tr("Comment ranger", "How to save"), style = NkText.title2, color = NK.ink)
+        Text(tr("Depuis n'importe quelle app : Partager, Nutkin, ta playlist. La feuille se ferme seule, tu restes dans ta vidéo.", "From any app: Share, Nutkin, your playlist. The sheet closes by itself, you stay in your video."), style = NkText.body, color = NK.muted)
         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
             if (first != null) ShareDemo(height = 380.dp, emoji = first.emoji, collection = first.name, goalKey = first.slug.ifBlank { null }, paused = !ready)
             else ShareDemo(height = 380.dp, paused = !ready)
         }
-        if (onAdd != null) NkButton("Coller un lien à la place", onAdd, full = true, variant = ButtonVariant.Secondary, size = ButtonSize.Md, icon = "content_paste")
+        if (onAdd != null) NkButton(tr("Coller un lien à la place", "Paste a link instead"), onAdd, full = true, variant = ButtonVariant.Secondary, size = ButtonSize.Md, icon = "content_paste")
     }
 }
 
@@ -162,13 +163,13 @@ fun SearchScreen(onOpen: (Long) -> Unit) {
         item {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (selection.active) SelectionTopBar(selection, results?.visible().orEmpty().map { it.id }, Modifier.offset(x = (-8).dp))
-                else RevealText("Chercher", NkText.title1, NK.ink, Modifier.semantics { heading() })
+                else RevealText(tr("Chercher", "Search"), NkText.title1, NK.ink, Modifier.semantics { heading() })
                 NkField(
-                    value = query, onValueChange = { vm.query.value = it }, placeholder = "Titre, #tag, @compte, lieu:…", icon = "search", label = "Recherche",
+                    value = query, onValueChange = { vm.query.value = it }, placeholder = tr("Titre, #tag, @compte, lieu:…", "Title, #tag, @account, place:…"), icon = "search", label = tr("Recherche", "Search"),
                     modifier = Modifier.focusRequester(focus),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { ui.addRecentSearch(query) }),
-                    trailing = if (query.isNotEmpty()) ({ NkIconButton("close", "Effacer", { vm.query.value = "" }, style = IconButtonStyle.Plain) }) else null,
+                    trailing = if (query.isNotEmpty()) ({ NkIconButton("close", tr("Effacer", "Clear"), { vm.query.value = "" }, style = IconButtonStyle.Plain) }) else null,
                 )
                 if (parsed.hasOperators) Understood(parsed)
             }
@@ -176,32 +177,32 @@ fun SearchScreen(onOpen: (Long) -> Unit) {
         item { FilterChips(filters, { vm.filters.value = it }, all, library.collections) }
         if (browsing) {
             if (ui.pinnedSearches.isNotEmpty()) {
-                item { SectionHeader("Recherches épinglées", Modifier.padding(horizontal = 20.dp)) }
+                item { SectionHeader(tr("Recherches épinglées", "Pinned searches"), Modifier.padding(horizontal = 20.dp)) }
                 item { ChipRow(ui.pinnedSearches, label = { it }, selected = { false }, onClick = { applyPinned(it) }, emoji = { "📌" }) }
             }
             if (ui.recentSearches.isNotEmpty()) {
-                item { SectionHeader("Recherches récentes", Modifier.padding(horizontal = 20.dp), action = "Effacer", onAction = { ui.recentSearches = emptyList() }) }
+                item { SectionHeader(tr("Recherches récentes", "Recent searches"), Modifier.padding(horizontal = 20.dp), action = tr("Effacer", "Clear"), onAction = { ui.recentSearches = emptyList() }) }
                 item { ChipRow(ui.recentSearches, label = { it }, selected = { false }, onClick = { vm.query.value = it }, emoji = { "🕘" }) }
             }
             if (all.isNotEmpty()) {
-                item { Text("Essaie", Modifier.padding(horizontal = 20.dp).semantics { heading() }, style = NkText.title3, color = NK.ink) }
+                item { Text(tr("Essaie", "Try"), Modifier.padding(horizontal = 20.dp).semantics { heading() }, style = NkText.title3, color = NK.ink) }
                 item {
                     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(placeHints) { NkChip(it, false, { suggest("lieu:" + quoteIfNeeded(it)) }, emoji = "📍") }
+                        items(placeHints) { NkChip(it, false, { suggest(tr("lieu:", "place:") + quoteIfNeeded(it)) }, emoji = "📍") }
                         items(tagHints) { NkChip(it, false, { suggest(it) }, emoji = "🏷️") }
                         items(authorHints) { NkChip(it, false, { suggest(it) }, emoji = "👤") }
-                        item { NkChip("Avec une note", false, { vm.filters.update { f -> f.copy(withNote = true) } }, emoji = "📝") }
+                        item { NkChip(tr("Avec une note", "With a note"), false, { vm.filters.update { f -> f.copy(withNote = true) } }, emoji = "📝") }
                     }
                 }
                 item { SearchTips(Modifier.padding(horizontal = 20.dp)) { vm.query.value = (query.trim() + " " + it).trim() } }
             }
             if (all.isEmpty() && library.loaded) item {
                 Text(
-                    "Rien à chercher pour l'instant. Dès que tu ranges des vidéos, un mot de la légende, un lieu ou un compte suffit pour les retrouver.",
+                    tr("Rien à chercher pour l'instant. Dès que tu ranges des vidéos, un mot de la légende, un lieu ou un compte suffit pour les retrouver.", "Nothing to search yet. Once you save videos, a word from the caption, a place or an account is enough to find them."),
                     Modifier.padding(horizontal = 20.dp), style = NkText.body, color = NK.muted,
                 )
             }
-            item { Text("Parcourir", Modifier.padding(horizontal = 20.dp).semantics { heading() }, style = NkText.title3, color = NK.ink) }
+            item { Text(tr("Parcourir", "Browse"), Modifier.padding(horizontal = 20.dp).semantics { heading() }, style = NkText.title3, color = NK.ink) }
             item {
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     library.collections.chunked(2).forEachIndexed { r, row ->
@@ -216,7 +217,7 @@ fun SearchScreen(onOpen: (Long) -> Unit) {
                                     Text(c.emoji, style = NkText.title1)
                                     Column {
                                         Text(c.name, style = NkText.bodyStrong, color = NK.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(if (c.count == 0) "Vide" else videos(c.count), style = NkText.small, color = NK.muted)
+                                        Text(if (c.count == 0) tr("Vide", "Empty") else videos(c.count), style = NkText.small, color = NK.muted)
                                     }
                                 }
                             }
@@ -236,18 +237,18 @@ fun SearchScreen(onOpen: (Long) -> Unit) {
         item {
             Row(Modifier.padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (list.isEmpty()) "Aucun résultat" else videos(list.size) + if (list.size > 1) " trouvées" else " trouvée",
+                    if (list.isEmpty()) tr("Aucun résultat", "No results") else videos(list.size) + if (list.size > 1) tr(" trouvées", " found") else tr(" trouvée", " found"),
                     Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = NkText.small, color = NK.muted,
                 )
-                SmallAction(if (pinned) "Épinglée" else "Épingler", if (pinned) "📌" else "📍") { ui.togglePinned(spec) }
-                SmallAction("Tout effacer", null) { vm.clearAll() }
+                SmallAction(if (pinned) tr("Épinglée", "Pinned") else tr("Épingler", "Pin"), if (pinned) "📌" else "📍") { ui.togglePinned(spec) }
+                SmallAction(tr("Tout effacer", "Clear all"), null) { vm.clearAll() }
             }
         }
         if (list.isEmpty()) {
             item {
                 NoResults(
                     query = query, filtered = filters.active || parsed.hasOperators,
-                    hints = (placeHints.map { "lieu:" + quoteIfNeeded(it) } + tagHints + filledCollections.map { it.name }).filterNot { it.equals(query, true) }.distinct().take(6),
+                    hints = (placeHints.map { tr("lieu:", "place:") + quoteIfNeeded(it) } + tagHints + filledCollections.map { it.name }).filterNot { it.equals(query, true) }.distinct().take(6),
                     onHint = { h -> val c = filledCollections.firstOrNull { it.name == h }; if (c != null) { vm.query.value = ""; vm.setCollection(c.id) } else suggest(h) },
                     onClearFilters = { vm.clearAll() },
                 )
@@ -255,7 +256,7 @@ fun SearchScreen(onOpen: (Long) -> Unit) {
         } else {
             if (!ui.coachSwipeSeen) item(key = "coach") {
                 CoachMark(
-                    "Glisse pour aller plus vite", "Vers la droite : changer de playlist. Vers la gauche : supprimer, avec « Annuler » juste après. Appui long : en choisir plusieurs.",
+                    tr("Glisse pour aller plus vite", "Swipe to go faster"), tr("Vers la droite : changer de playlist. Vers la gauche : supprimer, avec « Annuler » juste après. Appui long : en choisir plusieurs.", "Right: change playlist. Left: delete, with “Undo” right after. Long press: pick several."),
                     { ui.coachSwipeSeen = true }, Modifier.padding(horizontal = 20.dp).animateItem(), emoji = "👆",
                 )
             }
@@ -266,7 +267,7 @@ fun SearchScreen(onOpen: (Long) -> Unit) {
                     onDelete = { delete(s) },
                     modifier = Modifier.padding(horizontal = 20.dp).animateItem(),
                     onLongClick = { if (selection.active) actions.open(s) else selection.start(s.id) }, delayMs = list.indexOf(s).coerceAtMost(8) * 40, highlight = parsed.text,
-                    selected = selection.isSelected(s.id), longClickLabel = if (selection.active) "Actions" else "Sélectionner",
+                    selected = selection.isSelected(s.id), longClickLabel = if (selection.active) "Actions" else tr("Sélectionner", "Select"),
                 )
             }
         }
@@ -295,11 +296,11 @@ private fun SmallAction(label: String, emoji: String?, onClick: () -> Unit) {
 @Composable
 private fun Understood(q: ParsedQuery) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Je cherche", style = NkText.small, color = NK.muted, modifier = Modifier.padding(vertical = 4.dp))
+        Text(tr("Je cherche", "I'm looking for"), style = NkText.small, color = NK.muted, modifier = Modifier.padding(vertical = 4.dp))
         q.understood().forEach {
             Text(it, Modifier.clip(NkShapes.pill).background(NK.accentSoft).padding(horizontal = 10.dp, vertical = 4.dp), style = NkText.small, color = NK.accent)
         }
-        if (q.text.isNotBlank()) Text("« ${q.text} »", Modifier.padding(vertical = 4.dp), style = NkText.small, color = NK.ink)
+        if (q.text.isNotBlank()) Text(tr("« ${q.text} »", "“${q.text}”"), Modifier.padding(vertical = 4.dp), style = NkText.small, color = NK.ink)
     }
 }
 
@@ -308,12 +309,12 @@ private fun Understood(q: ParsedQuery) {
 @Composable
 private fun SearchTips(modifier: Modifier = Modifier, onInsert: (String) -> Unit) {
     Column(modifier.fillMaxWidth().clip(NkShapes.card).background(NK.surface).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Astuces de recherche", style = NkText.bodyStrong, color = NK.ink)
-        Text("Combine-les avec des mots : « pâtes #recette @cuisinefacile ».", style = NkText.small, color = NK.muted)
+        Text(tr("Astuces de recherche", "Search tips"), style = NkText.bodyStrong, color = NK.ink)
+        Text(tr("Combine-les avec des mots : « pâtes #recette @cuisinefacile ».", "Combine them with words: “pasta #recipe @easycooking”."), style = NkText.small, color = NK.muted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("#tag", "@compte", "lieu:", "playlist:", "plateforme:", "avec:note", "date:7j", "tri:az").forEach { t ->
+            listOf("#tag", tr("@compte", "@account"), tr("lieu:", "place:"), "playlist:", tr("plateforme:", "platform:"), tr("avec:note", "with:note"), tr("date:7j", "date:7d"), tr("tri:az", "sort:az")).forEach { t ->
                 Text(
-                    t, Modifier.heightIn(min = 40.dp).clip(NkShapes.pill).background(NK.paper).clickable(role = Role.Button) { onInsert(if (t == "#tag" || t == "@compte") t.take(1) else t) }
+                    t, Modifier.heightIn(min = 40.dp).clip(NkShapes.pill).background(NK.paper).clickable(role = Role.Button) { onInsert(if (t == "#tag" || t == tr("@compte", "@account")) t.take(1) else t) }
                         .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 12.dp),
                     style = NkText.label, color = NK.ink,
                 )
@@ -332,32 +333,32 @@ fun FilterChips(filters: SearchFilters, onChange: (SearchFilters) -> Unit, all: 
     val (main, others) = remember(all) { platformChips(all) }
     val col = collections.firstOrNull { it.id == filters.collectionId }
     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { NkChip("Tri : ${filters.sort.label}", filters.sort != SortOrder.Recent, { picker = FilterPicker.Sort }, emoji = "↕️") }
+        item { NkChip(tr("Tri : ${filters.sort.label}", "Sort: ${filters.sort.label}"), filters.sort != SortOrder.Recent, { picker = FilterPicker.Sort }, emoji = "↕️") }
         item { NkChip(filters.date?.label ?: "Date", filters.date != null, { picker = FilterPicker.Date }, emoji = "🗓️") }
         if (showPlaylist) item { NkChip(col?.name ?: "Playlist", col != null, { picker = FilterPicker.Playlist }, emoji = col?.emoji ?: "🗂️") }
-        item { NkChip("Avec lieu", filters.withPlace, { onChange(filters.copy(withPlace = !filters.withPlace)) }, emoji = "📍") }
-        item { NkChip("Avec note", filters.withNote, { onChange(filters.copy(withNote = !filters.withNote)) }, emoji = "📝") }
+        item { NkChip(tr("Avec lieu", "With a place"), filters.withPlace, { onChange(filters.copy(withPlace = !filters.withPlace)) }, emoji = "📍") }
+        item { NkChip(tr("Avec note", "With a note"), filters.withNote, { onChange(filters.copy(withNote = !filters.withNote)) }, emoji = "📝") }
         items(main) { p -> NkChip(p.label, p in filters.platforms, { onChange(filters.copy(platforms = if (p in filters.platforms) filters.platforms - p else filters.platforms + p)) }) }
-        if (others.isNotEmpty()) item { NkChip("Autres", filters.others.isNotEmpty(), { onChange(filters.copy(others = if (filters.others.isEmpty()) others else emptySet())) }, count = others.size) }
+        if (others.isNotEmpty()) item { NkChip(tr("Autres", "Others"), filters.others.isNotEmpty(), { onChange(filters.copy(others = if (filters.others.isEmpty()) others else emptySet())) }, count = others.size) }
     }
     when (picker) {
         FilterPicker.Sort -> NkSheet({ picker = null }) {
-            Text("Trier", style = NkText.title2, color = NK.ink)
+            Text(tr("Trier", "Sort"), style = NkText.title2, color = NK.ink)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SortOrder.entries.forEach { o -> NkChip(o.label, o == filters.sort, { onChange(filters.copy(sort = o)); picker = null }) }
             }
         }
         FilterPicker.Date -> NkSheet({ picker = null }) {
-            Text("Rangé quand ?", style = NkText.title2, color = NK.ink)
+            Text(tr("Rangé quand ?", "Saved when?"), style = NkText.title2, color = NK.ink)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NkChip("N'importe quand", filters.date == null, { onChange(filters.copy(date = null)); picker = null })
+                NkChip(tr("N'importe quand", "Anytime"), filters.date == null, { onChange(filters.copy(date = null)); picker = null })
                 DateRange.entries.forEach { d -> NkChip(d.label, d == filters.date, { onChange(filters.copy(date = d)); picker = null }) }
             }
         }
         FilterPicker.Playlist -> NkSheet({ picker = null }) {
-            Text("Dans quelle playlist ?", style = NkText.title2, color = NK.ink)
+            Text(tr("Dans quelle playlist ?", "Which playlist?"), style = NkText.title2, color = NK.ink)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NkChip("Toutes", filters.collectionId == null, { onChange(filters.copy(collectionId = null)); picker = null })
+                NkChip(tr("Toutes", "All"), filters.collectionId == null, { onChange(filters.copy(collectionId = null)); picker = null })
                 collections.forEach { c -> NkChip(c.name, c.id == filters.collectionId, { onChange(filters.copy(collectionId = c.id)); picker = null }, emoji = c.emoji, count = c.count) }
             }
         }
@@ -371,15 +372,15 @@ fun FilterChips(filters: SearchFilters, onChange: (SearchFilters) -> Unit, all: 
 private fun NoResults(query: String, filtered: Boolean, hints: List<String>, onHint: (String) -> Unit, onClearFilters: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 36.dp, start = 28.dp, end = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("🔎", style = NkText.hero, modifier = Modifier.enter().bob(3.dp, 3_200))
-        Text(if (query.isBlank()) "Rien avec ces filtres" else "Rien pour « ${query.trim()} »", style = NkText.title2, color = NK.ink, textAlign = TextAlign.Center, modifier = Modifier.enter(80).semantics { liveRegion = LiveRegionMode.Polite })
+        Text(if (query.isBlank()) tr("Rien avec ces filtres", "Nothing with these filters") else tr("Rien pour « ${query.trim()} »", "Nothing for “${query.trim()}”"), style = NkText.title2, color = NK.ink, textAlign = TextAlign.Center, modifier = Modifier.enter(80).semantics { liveRegion = LiveRegionMode.Polite })
         Text(
-            if (filtered) "Enlève un filtre, ou essaie un mot plus court : la recherche lit le début des mots."
-            else "Essaie un mot plus court, un lieu, ou un mot de ta note : la recherche lit le début des mots.",
+            if (filtered) tr("Enlève un filtre, ou essaie un mot plus court : la recherche lit le début des mots.", "Remove a filter, or try a shorter word: search reads the start of words.")
+            else tr("Essaie un mot plus court, un lieu, ou un mot de ta note : la recherche lit le début des mots.", "Try a shorter word, a place, or a word from your note: search reads the start of words."),
             style = NkText.body, color = NK.muted, textAlign = TextAlign.Center, modifier = Modifier.enter(140),
         )
-        if (filtered) NkButton("Enlever les filtres", onClearFilters, size = ButtonSize.Md, variant = ButtonVariant.Secondary, modifier = Modifier.enter(180))
+        if (filtered) NkButton(tr("Enlever les filtres", "Remove filters"), onClearFilters, size = ButtonSize.Md, variant = ButtonVariant.Secondary, modifier = Modifier.enter(180))
         if (hints.isNotEmpty()) {
-            Text("Essaie plutôt", style = NkText.label, color = NK.muted, modifier = Modifier.padding(top = 8.dp).enter(200))
+            Text(tr("Essaie plutôt", "Try instead"), style = NkText.label, color = NK.muted, modifier = Modifier.padding(top = 8.dp).enter(200))
             FlowRow(Modifier.enter(240), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                 hints.forEach { NkChip(it, false, { onHint(it) }) }
             }

@@ -1,5 +1,6 @@
 package app.nutkin.ui.components
 
+import app.nutkin.core.tr
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -26,18 +27,18 @@ data class DemoVideo(
     val tag: String,
     val place: String,
     val host: String = "tiktok.com",
-    val likes: String = "12,4 k",
+    val likes: String = tr("12,4 k", "12.4K"),
     val count: Int = 12,
 )
 
 object Demo {
-    val videos = listOf(
-        DemoVideo("cuisine", R.drawable.nk_photo_pasta, "@cuisinefacile", "Pâtes crémeuses au citron en 15 min", "#recette", "Rome"),
-        DemoVideo("escapades", R.drawable.nk_photo_lisbon, "@petitsvoyages", "Lisbonne en 3 jours : mon itinéraire", "#voyage", "Lisbonne", likes = "48,1 k", count = 7),
-        DemoVideo("tables", R.drawable.nk_photo_table, "@parisgourmand", "Le bistrot qu'on garde pour nous", "#restaurant", "Paris 11e", likes = "9 302", count = 5),
-        DemoVideo("mouvement", R.drawable.nk_photo_run, "@courirlibre", "Ton premier 5 km en 4 semaines", "#running", "Bordeaux", likes = "21,7 k", count = 9),
-        DemoVideo("inspirations", R.drawable.nk_photo_coffee, "@cafedumatin", "Latte art maison en 2 minutes", "#diy", "Lyon", likes = "6 418", count = 4),
-        DemoVideo("style", R.drawable.nk_photo_style, "@dressingminimal", "Une garde-robe en 12 pièces", "#style", "Paris", likes = "33,9 k", count = 11),
+    val videos get() = listOf(
+        DemoVideo("cuisine", R.drawable.nk_photo_pasta, tr("@cuisinefacile", "@easycooking"), tr("Pâtes crémeuses au citron en 15 min", "Creamy lemon pasta in 15 min"), tr("#recette", "#recipe"), "Rome"),
+        DemoVideo("escapades", R.drawable.nk_photo_lisbon, tr("@petitsvoyages", "@littletrips"), tr("Lisbonne en 3 jours : mon itinéraire", "Lisbon in 3 days: my itinerary"), tr("#voyage", "#travel"), tr("Lisbonne", "Lisbon"), likes = tr("48,1 k", "48.1K"), count = 7),
+        DemoVideo("tables", R.drawable.nk_photo_table, tr("@parisgourmand", "@parisfoodie"), tr("Le bistrot qu'on garde pour nous", "The bistro we keep to ourselves"), "#restaurant", tr("Paris 11e", "Paris 11th"), likes = tr("9 302", "9,302"), count = 5),
+        DemoVideo("mouvement", R.drawable.nk_photo_run, tr("@courirlibre", "@runfree"), tr("Ton premier 5 km en 4 semaines", "Your first 5K in 4 weeks"), "#running", "Bordeaux", likes = tr("21,7 k", "21.7K"), count = 9),
+        DemoVideo("inspirations", R.drawable.nk_photo_coffee, tr("@cafedumatin", "@morningcoffee"), tr("Latte art maison en 2 minutes", "Homemade latte art in 2 minutes"), "#diy", "Lyon", likes = tr("6 418", "6,418"), count = 4),
+        DemoVideo("style", R.drawable.nk_photo_style, tr("@dressingminimal", "@minimalcloset"), tr("Une garde-robe en 12 pièces", "A 12-piece wardrobe"), "#style", "Paris", likes = tr("33,9 k", "33.9K"), count = 11),
     )
 
     fun forGoal(key: String?): DemoVideo = videos.firstOrNull { it.key == key } ?: videos.first()

@@ -1,5 +1,6 @@
 package app.nutkin.data
 
+import app.nutkin.core.tr
 import android.content.Context
 import androidx.room.withTransaction
 import androidx.work.BackoffPolicy
@@ -611,7 +612,7 @@ class SaveRepository(
     /** Playlist à partager ; id 0 = toute la bibliothèque. Null si elle n'existe pas. */
     suspend fun playlistForShare(collectionId: Long): Pair<CollectionEntity, List<SaveEntity>>? {
         val all = saves.getAll()
-        if (collectionId == 0L) return CollectionEntity(id = 0, name = "Ma bibliothèque", emoji = "📚") to all
+        if (collectionId == 0L) return CollectionEntity(id = 0, name = tr("Ma bibliothèque", "My library"), emoji = "📚") to all
         val c = collections.getAll().firstOrNull { it.id == collectionId } ?: return null
         return c to all.filter { it.collectionId == collectionId }
     }

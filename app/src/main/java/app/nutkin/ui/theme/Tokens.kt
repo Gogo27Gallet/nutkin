@@ -1,5 +1,6 @@
 package app.nutkin.ui.theme
 
+import app.nutkin.core.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -7,7 +8,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /** Réglage « Apparence » de Profil. */
-enum class ThemeMode(val label: String) { System("Système"), Light("Clair"), Dark("Sombre") }
+enum class ThemeMode(private val fr: String, private val en: String) {
+    System("Système", "System"), Light("Clair", "Light"), Dark("Sombre", "Dark");
+
+    val label: String get() = tr(fr, en)
+}
 
 /**
  * Deux thèmes complets, clair et sombre. [mode] vient de Profil (« Système » par défaut : on suit le téléphone,

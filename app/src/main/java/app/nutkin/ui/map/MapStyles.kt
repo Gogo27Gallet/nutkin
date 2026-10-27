@@ -37,6 +37,10 @@ object MapStyles {
 
     fun url(dark: Boolean) = if (dark) DARK else LIGHT
     const val ATTRIBUTION_RELIEF = " · relief : Mapzen, AWS Terrain Tiles"
-    fun attribution(dark: Boolean, satellite: Boolean = false, relief: Boolean = false) =
-        (if (satellite) ATTRIBUTION_SATELLITE else if (dark) ATTRIBUTION_DARK else ATTRIBUTION_LIGHT) + if (relief && !satellite) ATTRIBUTION_RELIEF else ""
+    fun attribution(dark: Boolean, satellite: Boolean = false, relief: Boolean = false): String {
+        val fr = (if (satellite) ATTRIBUTION_SATELLITE else if (dark) ATTRIBUTION_DARK else ATTRIBUTION_LIGHT) + if (relief && !satellite) ATTRIBUTION_RELIEF else ""
+        return if (app.nutkin.core.Lang.fr) fr else fr
+            .replace("les contributeurs d'OpenStreetMap", "OpenStreetMap contributors")
+            .replace("Source :", "Source:").replace("étiquettes", "labels").replace("relief :", "terrain:")
+    }
 }

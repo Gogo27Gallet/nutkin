@@ -1,5 +1,6 @@
 package app.nutkin.ui
 
+import app.nutkin.core.tr
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -69,7 +70,7 @@ object PlaylistSharing {
     fun sendText(context: Context, title: String, text: String) {
         runCatching {
             ShareCompat.IntentBuilder(context).setType("text/plain").setText(text).setSubject(title)
-                .setChooserTitle("Partager « $title »").startChooser()
+                .setChooserTitle(tr("Partager « $title »", "Share “$title”")).startChooser()
         }
     }
 
@@ -81,7 +82,7 @@ object PlaylistSharing {
         val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, title)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = ClipData.newRawUri(fileName, uri)
-        context.startActivity(Intent.createChooser(send, "Exporter « $title »").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        context.startActivity(Intent.createChooser(send, tr("Exporter « $title »", "Export “$title”")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         true
     }.getOrDefault(false)
 
@@ -95,7 +96,7 @@ object PlaylistSharing {
 fun shareSelection(context: Context, saves: List<SaveEntity>) {
     val real = saves.filterNot { it.isExample }
     if (real.isEmpty()) return
-    PlaylistSharing.sendText(context, "Ma sélection", PlaylistShare.text("Ma sélection", "✨", real))
+    PlaylistSharing.sendText(context, tr("Ma sélection", "My selection"), PlaylistShare.text(tr("Ma sélection", "My selection"), "✨", real))
 }
 
 private fun SyncState.signedIn() = this is SyncState.Idle || this is SyncState.Syncing || (this is SyncState.Error && signedIn)
@@ -135,9 +136,9 @@ fun PlaylistShareSheet(collectionId: Long, onDismiss: () -> Unit, preview: Share
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             EmojiTile(p?.emoji ?: "📁", 52.dp, NK.surface)
             Column(Modifier.weight(1f)) {
-                Text("Partager la playlist", style = NkText.small, color = NK.muted)
+                Text(tr("Partager la playlist", "Share the playlist"), style = NkText.small, color = NK.muted)
                 Text(p?.name ?: "…", style = NkText.title2, color = NK.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (p != null) Text(if (p.saves.isEmpty()) "Rien à partager" else videos(p.saves.size), style = NkText.small, color = NK.muted)
+                if (p != null) Text(if (p.saves.isEmpty()) tr("Rien à partager", "Nothing to share") else videos(p.saves.size), style = NkText.small, color = NK.muted)
             }
         }
         if (!loaded) {
@@ -147,14 +148,14 @@ fun PlaylistShareSheet(collectionId: Long, onDismiss: () -> Unit, preview: Share
         if (empty) {
             NkCard(Modifier.fillMaxWidth(), tone = NK.accentSoft) {
                 Text(
-                    "Rien à partager pour l'instant. Les exemples restent sur ton téléphone : range une vraie trouvaille, puis reviens ici.",
+                    tr("Rien à partager pour l'instant. Les exemples restent sur ton téléphone : range une vraie trouvaille, puis reviens ici.", "Nothing to share yet. Examples stay on your phone: save a real find, then come back here."),
                     style = NkText.body, color = NK.ink,
                 )
             }
             return@NkSheet
         }
         if (p == null) return@NkSheet
-        ShareOption("💬", "Envoyer la liste", "Un message lisible partout : titres, liens et lieux", Modifier.enter(40, 10.dp)) {
+        ShareOption("💬", tr("Envoyer la liste", "Send the list"), tr("Un message lisible partout : titres, liens et lieux", "A message that reads anywhere: titles, links and places"), Modifier.enter(40, 10.dp)) {
             PlaylistSharing.sendText(context, p.name, PlaylistSharing.text(p)); onDismiss()
         }
         if (sync.enabled && syncState.signedIn()) {
@@ -162,23 +163,23 @@ fun PlaylistShareSheet(collectionId: Long, onDismiss: () -> Unit, preview: Share
                 link = LinkState.Loading
                 scope.launch {
                     link = try {
-                        sync.shareLink(collectionId)?.let { LinkState.Ready(it) } ?: LinkState.Failed("Connecte-toi dans Moi pour créer un lien.")
+                        sync.shareLink(collectionId)?.let { LinkState.Ready(it) } ?: LinkState.Failed(tr("Connecte-toi dans Moi pour créer un lien.", "Sign in under Me to create a link."))
                     } catch (e: app.nutkin.data.sync.SyncException) {
-                        LinkState.Failed("Le lien n'a pas pu être créé (${e.message ?: "erreur du serveur"}). Réessaie.")
+                        LinkState.Failed(tr("Le lien n'a pas pu être créé (${e.message ?: "erreur du serveur"}). Réessaie.", "The link couldn't be created (${e.message ?: "server error"}). Try again."))
                     } catch (e: java.io.IOException) {
-                        LinkState.Failed("Pas de réseau : réessaie quand tu es connecté.")
+                        LinkState.Failed(tr("Pas de réseau : réessaie quand tu es connecté.", "No network: try again when you're online."))
                     }
                 }
             }, onCopy = { url -> PlaylistSharing.copy(context, p.name, url) }, onShare = { url -> PlaylistSharing.sendText(context, p.name, "${p.emoji} ${p.name}\n$url") })
         }
-        ShareOption("📝", "Exporter en Markdown", "Pour Notion, Obsidian ou tes notes", Modifier.enter(120, 10.dp)) {
-            if (!PlaylistSharing.sendFile(context, p.name, PlaylistSharing.fileName(p.name, "md"), "text/markdown", PlaylistSharing.markdown(p))) notice = "L'export n'a pas pu partir. Réessaie."
+        ShareOption("📝", tr("Exporter en Markdown", "Export as Markdown"), tr("Pour Notion, Obsidian ou tes notes", "For Notion, Obsidian or your notes"), Modifier.enter(120, 10.dp)) {
+            if (!PlaylistSharing.sendFile(context, p.name, PlaylistSharing.fileName(p.name, "md"), "text/markdown", PlaylistSharing.markdown(p))) notice = tr("L'export n'a pas pu partir. Réessaie.", "The export couldn't be sent. Try again.")
         }
-        ShareOption("📊", "Exporter en CSV", "Un tableau : titre, lien, plateforme, lieu, note", Modifier.enter(160, 10.dp)) {
-            if (!PlaylistSharing.sendFile(context, p.name, PlaylistSharing.fileName(p.name, "csv"), "text/csv", PlaylistSharing.csv(p))) notice = "L'export n'a pas pu partir. Réessaie."
+        ShareOption("📊", tr("Exporter en CSV", "Export as CSV"), tr("Un tableau : titre, lien, plateforme, lieu, note", "A spreadsheet: title, link, platform, place, note"), Modifier.enter(160, 10.dp)) {
+            if (!PlaylistSharing.sendFile(context, p.name, PlaylistSharing.fileName(p.name, "csv"), "text/csv", PlaylistSharing.csv(p))) notice = tr("L'export n'a pas pu partir. Réessaie.", "The export couldn't be sent. Try again.")
         }
         notice?.let { Text(it, style = NkText.small, color = NK.red) }
-        Text("Les exemples ne sont jamais partagés.", style = NkText.caption, color = NK.faint)
+        Text(tr("Les exemples ne sont jamais partagés.", "Examples are never shared."), style = NkText.caption, color = NK.faint)
     }
 }
 
@@ -203,9 +204,9 @@ private fun ShareOption(emoji: String, title: String, subtitle: String, modifier
 private fun PublicLinkOption(state: LinkState, modifier: Modifier, onCreate: () -> Unit, onCopy: (String) -> Unit, onShare: (String) -> Unit) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ShareOption(
-            "🔗", "Lien public",
-            "Un instantané en lecture seule : on voit la playlist telle qu'elle est maintenant",
-            trailing = if (state is LinkState.Loading) ({ Text("Je crée…", style = NkText.label, color = NK.muted, modifier = Modifier.breathe()) }) else null,
+            "🔗", tr("Lien public", "Public link"),
+            tr("Un instantané en lecture seule : on voit la playlist telle qu'elle est maintenant", "A read-only snapshot: people see the playlist as it is now"),
+            trailing = if (state is LinkState.Loading) ({ Text(tr("Je crée…", "Creating…"), style = NkText.label, color = NK.muted, modifier = Modifier.breathe()) }) else null,
             onClick = { if (state !is LinkState.Loading && state !is LinkState.Ready) onCreate() },
         )
         AnimatedVisibility(state is LinkState.Ready, enter = fadeIn() + slideInVertically(spring(0.75f, Spring.StiffnessMediumLow)) { -it / 3 }) {
@@ -219,9 +220,9 @@ private fun PublicLinkOption(state: LinkState, modifier: Modifier, onCreate: () 
                 Text(url, style = NkText.label, color = NK.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CopyButton(copied, Modifier.weight(1f)) { onCopy(url); copied = true }
-                    NkButton("Partager", { onShare(url) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "ios_share", modifier = Modifier.weight(1f))
+                    NkButton(tr("Partager", "Share"), { onShare(url) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "ios_share", modifier = Modifier.weight(1f))
                 }
-                Text("Tes changements à venir n'y apparaîtront pas : recrée un lien pour une version à jour.", style = NkText.caption, color = NK.muted)
+                Text(tr("Tes changements à venir n'y apparaîtront pas : recrée un lien pour une version à jour.", "Future changes won't show up there: create a new link for an up-to-date version."), style = NkText.caption, color = NK.muted)
             }
         }
         if (state is LinkState.Failed) Text(state.message, style = NkText.small, color = NK.red, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -234,7 +235,7 @@ fun CopyButton(copied: Boolean, modifier: Modifier = Modifier, onClick: () -> Un
     val source = remember { MutableInteractionSource() }
     Box(
         modifier.height(48.dp).pressScale(source, 0.96f).clip(NkShapes.pill).background(if (copied) NK.green else NK.ink)
-            .clickable(source, null, role = Role.Button, onClickLabel = "Copier le lien", onClick = onClick)
+            .clickable(source, null, role = Role.Button, onClickLabel = tr("Copier le lien", "Copy link"), onClick = onClick)
             .semantics { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.Center,
     ) {
@@ -242,7 +243,7 @@ fun CopyButton(copied: Boolean, modifier: Modifier = Modifier, onClick: () -> Un
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (done) DrawCheck(size = 20.dp, stroke = 2.8.dp, color = NK.white, delayMs = 0)
                 else NkIcon("content_copy", size = 18.dp, tint = NK.onInk)
-                Text(if (done) "Copié" else "Copier", style = NkText.label, color = if (done) NK.white else NK.onInk)
+                Text(if (done) tr("Copié", "Copied") else tr("Copier", "Copy"), style = NkText.label, color = if (done) NK.white else NK.onInk)
             }
         }
     }

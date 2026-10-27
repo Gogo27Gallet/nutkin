@@ -1,5 +1,6 @@
 package app.nutkin.ui.components
 
+import app.nutkin.core.tr
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -400,7 +401,7 @@ fun NkField(
 @Composable
 fun NkTopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
     Row(modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(56.dp)) { if (onBack != null) NkIconButton("arrow_back", "Retour", onBack, style = IconButtonStyle.Plain) }
+        Box(Modifier.width(56.dp)) { if (onBack != null) NkIconButton("arrow_back", tr("Retour", "Back"), onBack, style = IconButtonStyle.Plain) }
         Text(title, Modifier.weight(1f), style = NkText.bodyStrong, color = NK.ink, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(Modifier.width(56.dp), horizontalArrangement = Arrangement.End, content = actions)
     }
@@ -411,7 +412,7 @@ fun NkTopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier
 fun ProgressTop(progress: Float, onBack: () -> Unit, modifier: Modifier = Modifier, showBack: Boolean = true) {
     val p by animateFloatAsState(progress.coerceIn(0f, 1f), spring(0.82f, Spring.StiffnessVeryLow), label = "progress")
     Row(modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp)) { if (showBack) NkIconButton("arrow_back", "Retour", onBack, style = IconButtonStyle.Plain) }
+        Box(Modifier.size(48.dp)) { if (showBack) NkIconButton("arrow_back", tr("Retour", "Back"), onBack, style = IconButtonStyle.Plain) }
         Box(Modifier.weight(1f).height(4.dp).clip(NkShapes.pill).background(NK.surfaceDeep)) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(p).clip(NkShapes.pill).background(NK.ink))
         }
@@ -505,7 +506,7 @@ private fun AddButton(onAdd: () -> Unit, modifier: Modifier) {
                 .clip(NkShapes.pill)
                 .background(NK.accent)
                 .clickable(source, null, role = Role.Button) { haptics.tick(); onAdd() }
-                .semantics { contentDescription = "Ajouter un lien" },
+                .semantics { contentDescription = tr("Ajouter un lien", "Add a link") },
             contentAlignment = Alignment.Center,
         ) { NkIcon("add", size = 28.dp, tint = NK.white) }
     }

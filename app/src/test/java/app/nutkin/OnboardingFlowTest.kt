@@ -38,7 +38,7 @@ import org.robolectric.shadows.ShadowLooper
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi", application = NutkinApp::class)
+@Config(sdk = [34], qualifiers = "fr-rFR-w393dp-h852dp-xxhdpi", application = NutkinApp::class)
 class OnboardingFlowTest {
     @get:Rule val rule = createComposeRule()
 

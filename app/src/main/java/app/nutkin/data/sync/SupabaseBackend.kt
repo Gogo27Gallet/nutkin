@@ -86,7 +86,7 @@ class SupabaseBackend(
             .method(method, rb ?: if (method == "GET") null else "".toRequestBody()).build()
         http.newCall(req).execute().use { r ->
             val text = r.body?.string().orEmpty()
-            if (!r.isSuccessful) throw SyncException("Erreur ${r.code} sur $pathAndQuery", r.code)
+            if (!r.isSuccessful) throw SyncException(app.nutkin.core.tr("Erreur ${r.code} sur $pathAndQuery", "Error ${r.code} on $pathAndQuery"), r.code)
             text
         }
     }

@@ -1,5 +1,6 @@
 package app.nutkin.data.ai
 
+import app.nutkin.core.tr
 import app.nutkin.core.ai.AiClassifier
 import app.nutkin.core.ai.AiQuotaException
 import app.nutkin.core.ai.AiRequest
@@ -32,7 +33,7 @@ class DirectJevClassifier(
         client.newCall(call).execute().use { r ->
             val body = r.body?.string().orEmpty()
             when {
-                r.code == 429 || r.code == 402 -> throw AiQuotaException(if (r.code == 402) "Plus de crédits sur le compte IA" else "Trop de demandes, réessaie plus tard")
+                r.code == 429 || r.code == 402 -> throw AiQuotaException(if (r.code == 402) tr("Plus de crédits sur le compte IA", "The AI account is out of credits") else tr("Trop de demandes, réessaie plus tard", "Too many requests, try again later"))
                 !r.isSuccessful -> null
                 else -> JevDecisions.parse(body, built)
             }

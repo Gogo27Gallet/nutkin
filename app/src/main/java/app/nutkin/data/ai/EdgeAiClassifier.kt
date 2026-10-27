@@ -1,5 +1,6 @@
 package app.nutkin.data.ai
 
+import app.nutkin.core.tr
 import app.nutkin.core.ai.AiClassifier
 import app.nutkin.core.ai.AiCodec
 import app.nutkin.core.ai.AiQuotaException
@@ -33,7 +34,7 @@ class EdgeAiClassifier(
             val body = r.body?.string().orEmpty()
             when {
                 r.code == 429 -> throw AiQuotaException()
-                r.code == 401 || r.code == 403 -> throw SyncException("Reconnecte-toi pour utiliser l'IA", r.code)
+                r.code == 401 || r.code == 403 -> throw SyncException(tr("Reconnecte-toi pour utiliser l'IA", "Sign in again to use AI"), r.code)
                 !r.isSuccessful -> null
                 else -> AiCodec.parse(body)
             }

@@ -84,7 +84,7 @@ class Geocoder(
 ) {
 
     /** Recherche libre (fiche, feuille de partage) : liste simple, vide en cas d'erreur. */
-    suspend fun search(query: String, limit: Int = 5, lang: String = "fr"): List<GeoResult> {
+    suspend fun search(query: String, limit: Int = 5, lang: String = Lang.code): List<GeoResult> {
         if (query.isBlank()) return emptyList()
         val url = searchUrl(query.trim(), limit, lang, null)
         return runCatching { get(url, limited = true)?.let(::parse) }.getOrNull().orEmpty()
@@ -127,17 +127,17 @@ class Geocoder(
             var hits = emptyList<NominatimHit>()
             var queried = false
             if (anchor?.located == true) {
-                hits = get(searchUrl(q, 3, "fr", viewbox(anchor, radius)), limited = true)?.let(::parseDetailed).orEmpty()
+                hits = get(searchUrl(q, 3, Lang.code, viewbox(anchor, radius)), limited = true)?.let(::parseDetailed).orEmpty()
                 queried = true
             }
             var best = pickBest(candidate, anchor, radius, hits)
             if (best == null && near != null && near.name.isNotBlank() && !candidate.located) {
-                hits = get(searchUrl("$q, ${near.name}", 3, "fr", null), limited = true)?.let(::parseDetailed).orEmpty()
+                hits = get(searchUrl("$q, ${near.name}", 3, Lang.code, null), limited = true)?.let(::parseDetailed).orEmpty()
                 queried = true
                 best = pickBest(candidate, near.takeIf { it.located }, radius, hits)
             }
             if (best == null && !queried) {
-                hits = get(searchUrl(q, 3, "fr", null), limited = true)?.let(::parseDetailed).orEmpty()
+                hits = get(searchUrl(q, 3, Lang.code, null), limited = true)?.let(::parseDetailed).orEmpty()
                 best = pickBest(candidate, null, radius, hits, minSimilarity = 0.8)
             }
             if (best == null) {

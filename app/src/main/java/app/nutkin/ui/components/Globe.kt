@@ -1,5 +1,6 @@
 package app.nutkin.ui.components
 
+import app.nutkin.core.tr
 import android.content.Context
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
@@ -206,7 +207,7 @@ fun Globe(
         modifier
             .fillMaxSize()
             .onSizeChanged { sizePx = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }
-            .semantics { contentDescription = "Globe avec tes lieux. Glisse pour le faire tourner." }
+            .semantics { contentDescription = tr("Globe avec tes lieux. Glisse pour le faire tourner.", "Globe with your places. Drag to spin it.") }
             .pointerInput(interactive) {
                 if (!interactive) return@pointerInput
                 awaitEachGesture {

@@ -1,5 +1,6 @@
 package app.nutkin.ui
 
+import app.nutkin.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
@@ -165,7 +166,7 @@ fun LinkPreviewCard(
             Text(listOf(siteName.ifBlank { domain }, domain).distinct().joinToString(" · "), style = NkText.small, color = NK.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (title.isNotBlank()) Text(title, style = NkText.bodyStrong, color = NK.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (description.isNotBlank() && description != title) Text(description, style = NkText.small, color = NK.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (unavailable) Text("Aperçu indisponible : le lien est bien gardé.", style = NkText.small, color = NK.muted)
+            if (unavailable) Text(tr("Aperçu indisponible : le lien est bien gardé.", "No preview available, but the link is saved."), style = NkText.small, color = NK.muted)
         }
     }
 }

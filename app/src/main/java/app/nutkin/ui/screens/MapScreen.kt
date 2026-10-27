@@ -1,5 +1,6 @@
 package app.nutkin.ui.screens
 
+import app.nutkin.core.tr
 import android.Manifest
 import android.content.pm.PackageManager
 import android.location.Location
@@ -210,13 +211,13 @@ fun MapScreenContent(
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SearchPill(
                     { searching = true }, Modifier.weight(1f),
-                    count = if (all.isEmpty()) null else "${frNumber(visible.size)} ${if (visible.size > 1) "lieux" else "lieu"}",
+                    count = if (all.isEmpty()) null else "${frNumber(visible.size)} ${app.nutkin.core.plural(visible.size, "lieu", "lieux", "place", "places")}",
                 )
                 Compass(controller.bearing) { haptics.tick(); controller.resetNorth() }
             }
             if (all.isNotEmpty() && selected == null) FilterRow(all, data.collections, filter, onFilter, onPlaylists = { playlists = true })
             if (controller.liteAuto) Text(
-                "Carte légère", Modifier.padding(start = 16.dp).clip(NkShapes.pill).background(NK.paper.copy(alpha = 0.9f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                tr("Carte légère", "Light map"), Modifier.padding(start = 16.dp).clip(NkShapes.pill).background(NK.paper.copy(alpha = 0.9f)).padding(horizontal = 10.dp, vertical = 4.dp),
                 style = NkText.caption, color = NK.muted,
             )
         }
@@ -226,17 +227,17 @@ fun MapScreenContent(
         ) {
             Row(
                 Modifier.clip(NkShapes.pill).background(NK.paper).border(1.dp, NK.line, NkShapes.pill)
-                    .clickable(role = Role.Button, onClickLabel = "Réessayer") { controller.reload() }.padding(horizontal = 14.dp, vertical = 8.dp),
+                    .clickable(role = Role.Button, onClickLabel = tr("Réessayer", "Try again")) { controller.reload() }.padding(horizontal = 14.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 NkIcon("cloud_off", size = 18.dp, tint = NK.muted)
-                Text("Globe simplifié", style = NkText.label, color = NK.ink)
-                Text("Réessayer", style = NkText.label, color = NK.accent)
+                Text(tr("Globe simplifié", "Simplified globe"), style = NkText.label, color = NK.ink)
+                Text(tr("Réessayer", "Try again"), style = NkText.label, color = NK.accent)
             }
         }
 
         if (!ui.coachMapSeen && all.isNotEmpty() && selected == null) CoachMark(
-            "Ta carte", "Pince pour zoomer jusqu'à la rue. Touche une épingle pour l'itinéraire ou la vidéo ; une bulle regroupe plusieurs lieux.",
+            tr("Ta carte", "Your map"), tr("Pince pour zoomer jusqu'à la rue. Touche une épingle pour l'itinéraire ou la vidéo ; une bulle regroupe plusieurs lieux.", "Pinch to zoom down to the street. Tap a pin for directions or the video; a bubble groups several places."),
             { ui.coachMapSeen = true }, Modifier.align(Alignment.TopCenter).padding(top = topInset() + 128.dp).padding(horizontal = 16.dp), emoji = "🧭",
         )
 
@@ -249,14 +250,14 @@ fun MapScreenContent(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
-                MapRoundButton("info", "Sources de la carte", { credits = true }, small = true)
+                MapRoundButton("info", tr("Sources de la carte", "Map sources"), { credits = true }, small = true)
                 Spacer(Modifier.weight(1f))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (controller.status == MapStatus.Ready && app.nutkin.ui.map.LocalMapMode.current == app.nutkin.ui.map.MapMode.Native) {
-                        MapRoundButton(if (controller.tilted) "map" else "location_city", if (controller.tilted) "Vue du dessus" else "Vue inclinée", { haptics.tick(); controller.toggleTilt() })
+                        MapRoundButton(if (controller.tilted) "map" else "location_city", if (controller.tilted) tr("Vue du dessus", "Top view") else tr("Vue inclinée", "Tilted view"), { haptics.tick(); controller.toggleTilt() })
                     }
-                    if (all.isNotEmpty()) MapRoundButton("zoom_out_map", "Recentrer sur mes lieux", { haptics.tick(); onSelect(null); controller.fit(visible.ifEmpty { all }.map { it.lat!! to it.lon!! }) })
-                    MapRoundButton("my_location", "Ma position", locate)
+                    if (all.isNotEmpty()) MapRoundButton("zoom_out_map", tr("Recentrer sur mes lieux", "Fit my places"), { haptics.tick(); onSelect(null); controller.fit(visible.ifEmpty { all }.map { it.lat!! to it.lon!! }) })
+                    MapRoundButton("my_location", tr("Ma position", "My location"), locate)
                 }
             }
             AnimatedContent(selected != null, transitionSpec = { (slideInVertically { it / 3 } + fadeIn()) togetherWith fadeOut() }, label = "map-bottom") { open ->
@@ -277,19 +278,19 @@ fun MapScreenContent(
         onDismiss = { searching = false },
     )
     if (playlists) NkSheet({ playlists = false }) {
-        Text("Afficher", style = NkText.title2, color = NK.ink)
-        SheetAction("Tous mes lieux · ${all.size}", { onFilter(filter.copy(collectionId = null)); playlists = false }, "🗺️")
+        Text(tr("Afficher", "Show"), style = NkText.title2, color = NK.ink)
+        SheetAction(tr("Tous mes lieux · ${all.size}", "All my places · ${all.size}"), { onFilter(filter.copy(collectionId = null)); playlists = false }, "🗺️")
         data.collections.forEach { c ->
             val n = all.count { it.collectionId == c.id }
             if (n > 0) SheetAction("${c.name} · $n", { onFilter(filter.copy(collectionId = c.id)); playlists = false }, c.emoji)
         }
     }
     if (credits) NkSheet({ credits = false }) {
-        Text("Sources de la carte", style = NkText.title2, color = NK.ink)
+        Text(tr("Sources de la carte", "Map sources"), style = NkText.title2, color = NK.ink)
         Text(MapStyles.attribution(!NK.light, controller.satellite, controller.look == app.nutkin.ui.map.MapLook.Relief && !controller.liteAuto), style = NkText.body, color = NK.ink2)
-        Text("Données cartographiques sous licence ODbL. Moteur MapLibre GL JS (licence BSD). Le globe de départ (fond Natural Earth, domaine public) est embarqué dans l'app et marche sans réseau.", style = NkText.small, color = NK.muted)
+        Text(tr("Données cartographiques sous licence ODbL. Moteur MapLibre GL JS (licence BSD). Le globe de départ (fond Natural Earth, domaine public) est embarqué dans l'app et marche sans réseau.", "Map data under the ODbL license. MapLibre GL JS engine (BSD license). The starting globe (Natural Earth, public domain) is built into the app and works offline."), style = NkText.small, color = NK.muted)
         NkButton("OpenStreetMap", { openLink(context, MapStyles.OSM_COPYRIGHT) }, full = true, variant = ButtonVariant.Secondary, size = ButtonSize.Md, trailingIcon = "north_east")
-        if (controller.satellite) NkButton("Esri (imagerie)", { openLink(context, MapStyles.ESRI_TERMS) }, full = true, variant = ButtonVariant.Secondary, size = ButtonSize.Md, trailingIcon = "north_east")
+        if (controller.satellite) NkButton(tr("Esri (imagerie)", "Esri (imagery)"), { openLink(context, MapStyles.ESRI_TERMS) }, full = true, variant = ButtonVariant.Secondary, size = ButtonSize.Md, trailingIcon = "north_east")
         NkButton("MapLibre", { openLink(context, MapStyles.MAPLIBRE) }, full = true, variant = ButtonVariant.Secondary, size = ButtonSize.Md, trailingIcon = "north_east")
         NkButton(if (NK.light) "OpenFreeMap" else "CARTO", { openLink(context, if (NK.light) MapStyles.OPENFREEMAP else MapStyles.CARTO_ATTRIBUTION) }, full = true, variant = ButtonVariant.Secondary, size = ButtonSize.Md, trailingIcon = "north_east")
     }
@@ -331,7 +332,7 @@ private fun Compass(bearing: Float, onClick: () -> Unit) {
     Box(
         Modifier.size(52.dp).pressScale(source, 0.9f).floatShadow().clip(NkShapes.pill).background(NK.paper)
             .border(1.dp, NK.line, NkShapes.pill)
-            .clickable(source, null, role = Role.Button, onClick = onClick).semantics { contentDescription = "Remettre le nord en haut" },
+            .clickable(source, null, role = Role.Button, onClick = onClick).semantics { contentDescription = tr("Remettre le nord en haut", "Point north up") },
         contentAlignment = Alignment.Center,
     ) {
         // aiguille : rouge vers le nord, encre vers le sud
@@ -363,7 +364,7 @@ private fun FilterRow(all: List<PlaceUi>, collections: List<CollectionWithCount>
     val cats = remember(all) { all.groupingBy { it.category }.eachCount().entries.sortedByDescending { it.value } }
     val col = collections.firstOrNull { it.id == filter.collectionId }
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { MapChip(col?.name ?: "Toutes mes playlists", col?.emoji, col != null, onPlaylists, dropdown = true) }
+        item { MapChip(col?.name ?: tr("Toutes mes playlists", "All my playlists"), col?.emoji, col != null, onPlaylists, dropdown = true) }
         items(cats, key = { it.key.name }) { (c, n) ->
             MapChip(c.label, c.emoji, filter.category == c, { onFilter(filter.copy(category = if (filter.category == c) null else c)) }, count = n)
         }
@@ -397,7 +398,7 @@ private fun SearchPill(onClick: () -> Unit, modifier: Modifier = Modifier, count
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         NkIcon("search", size = 24.dp, tint = NK.muted)
-        Text("Où veux-tu aller ?", Modifier.weight(1f), style = NkText.bodyLg, color = NK.muted, maxLines = 1)
+        Text(tr("Où veux-tu aller ?", "Where to?"), Modifier.weight(1f), style = NkText.bodyLg, color = NK.muted, maxLines = 1)
         if (count != null) Text(count, style = NkText.label, color = NK.accent, maxLines = 1)
     }
 }
@@ -411,11 +412,11 @@ private fun EmptyMapCard(noSaves: Boolean, onExamples: () -> Unit, modifier: Mod
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             StickerTile("🗺️", 48.dp)
             Column(Modifier.weight(1f)) {
-                Text("Aucun lieu pour l'instant", style = NkText.bodyStrong, color = NK.ink)
-                Text("Quand une vidéo cite des lieux, Nutkin les repère et les épingle ici, un par un.", style = NkText.small, color = NK.muted)
+                Text(tr("Aucun lieu pour l'instant", "No places yet"), style = NkText.bodyStrong, color = NK.ink)
+                Text(tr("Quand une vidéo cite des lieux, Nutkin les repère et les épingle ici, un par un.", "When a video mentions places, Nutkin spots them and pins them here, one by one."), style = NkText.small, color = NK.muted)
             }
         }
-        if (noSaves) NkButton("Voir avec des exemples", onExamples, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "explore", full = true)
+        if (noSaves) NkButton(tr("Voir avec des exemples", "Try with examples"), onExamples, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "explore", full = true)
     }
 }
 
@@ -490,7 +491,7 @@ private fun CarouselPages(
         // posé sur la carte : une pastille lisible sur n'importe quel fond
         if (order.size > 1) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Text(
-                "${pager.currentPage + 1} / ${order.size} · glisse pour les lieux voisins",
+                tr("${pager.currentPage + 1} / ${order.size} · glisse pour les lieux voisins", "${pager.currentPage + 1} / ${order.size} · swipe for nearby places"),
                 Modifier.clip(NkShapes.pill).background(NK.paper.copy(alpha = 0.94f)).padding(horizontal = 10.dp, vertical = 4.dp),
                 style = NkText.caption, color = NK.ink2,
             )
@@ -538,7 +539,7 @@ fun PlaceSheetCard(
                     style = NkText.small, color = NK.accent, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            NkIconButton("close", "Fermer la fiche du lieu", onClose, style = IconButtonStyle.Gray, modifier = Modifier.offset(x = 6.dp, y = (-6).dp))
+            NkIconButton("close", tr("Fermer la fiche du lieu", "Close the place card"), onClose, style = IconButtonStyle.Gray, modifier = Modifier.offset(x = 6.dp, y = (-6).dp))
         }
         if (siblings.size > 1) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -556,13 +557,13 @@ fun PlaceSheetCard(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NkButton("Itinéraire", { MapsIntents.route(context, p.lat!!, p.lon!!, p.name) }, size = ButtonSize.Md, icon = "directions", modifier = Modifier.weight(1f))
-            NkButton("Avis et notes", { MapsIntents.reviews(context, p.name, p.city.ifBlank { p.address }) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "rate_review", modifier = Modifier.weight(1f))
+            NkButton(tr("Itinéraire", "Directions"), { MapsIntents.route(context, p.lat!!, p.lon!!, p.name) }, size = ButtonSize.Md, icon = "directions", modifier = Modifier.weight(1f))
+            NkButton(tr("Avis et notes", "Reviews"), { MapsIntents.reviews(context, p.name, p.city.ifBlank { p.address }) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "rate_review", modifier = Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NkButton("Voir la fiche", { onOpen(p.saveId) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f))
-            if (save != null && !save.isExample) NkButton("Vidéo", { openLink(context, save.url) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "play_arrow", modifier = Modifier.weight(1f))
-            NkIconButton("ios_share", "Partager le lieu", { MapsIntents.share(context, p.lat!!, p.lon!!, p.name) }, style = IconButtonStyle.Gray)
+            NkButton(tr("Voir la fiche", "See details"), { onOpen(p.saveId) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f))
+            if (save != null && !save.isExample) NkButton(tr("Vidéo", "Video"), { openLink(context, save.url) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "play_arrow", modifier = Modifier.weight(1f))
+            NkIconButton("ios_share", tr("Partager le lieu", "Share the place"), { MapsIntents.share(context, p.lat!!, p.lon!!, p.name) }, style = IconButtonStyle.Gray)
         }
     }
 }
@@ -585,25 +586,25 @@ private fun MapSearchSheet(
     val k = fold(q.trim())
     val mine = if (k.isEmpty()) all.take(6) else all.filter { p -> listOf(p.name, p.address, p.city, p.category.label).any { fold(it).contains(k) } }
     NkSheet(onDismiss) {
-        Text("Où veux-tu aller ?", style = NkText.title2, color = NK.ink)
-        NkField(q, { q = it; vm?.searchWorld(it) }, "Nom, adresse, ville…", icon = "search", label = "Chercher un lieu", tone = NK.surface)
+        Text(tr("Où veux-tu aller ?", "Where to?"), style = NkText.title2, color = NK.ink)
+        NkField(q, { q = it; vm?.searchWorld(it) }, tr("Nom, adresse, ville…", "Name, address, city…"), icon = "search", label = tr("Chercher un lieu", "Search for a place"), tone = NK.surface)
         if (mine.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Label(if (k.isEmpty()) "Tes lieux récents" else "Dans tes lieux · ${mine.size}", Modifier.weight(1f))
+                Label(if (k.isEmpty()) tr("Tes lieux récents", "Your recent places") else tr("Dans tes lieux · ${mine.size}", "In your places · ${mine.size}"), Modifier.weight(1f))
                 if (k.isNotEmpty() && mine.size > 1) Text(
-                    "Tout montrer sur la carte", Modifier.heightIn(min = 48.dp).clip(NkShapes.pill).clickable(role = Role.Button) { onShowAll(mine) }
+                    tr("Tout montrer sur la carte", "Show all on the map"), Modifier.heightIn(min = 48.dp).clip(NkShapes.pill).clickable(role = Role.Button) { onShowAll(mine) }
                         .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 8.dp),
                     style = NkText.label, color = NK.accent,
                 )
             }
             mine.take(8).forEach { p -> PlaceRow(p, idx[p.collectionId]?.let { "${it.emoji} ${it.name}" }) { onPick(p) } }
-        } else if (k.isNotEmpty()) Text("Aucun de tes lieux ne correspond.", style = NkText.small, color = NK.muted)
+        } else if (k.isNotEmpty()) Text(tr("Aucun de tes lieux ne correspond.", "None of your places match."), style = NkText.small, color = NK.muted)
         if (vm != null && k.length >= 3) {
-            Label("Ailleurs dans le monde")
-            if (busy) Text("Je cherche…", style = NkText.small, color = NK.muted, modifier = Modifier.breathe())
-            else if (world.isEmpty()) Text("Rien trouvé sur OpenStreetMap.", style = NkText.small, color = NK.muted)
+            Label(tr("Ailleurs dans le monde", "Elsewhere in the world"))
+            if (busy) Text(tr("Je cherche…", "Searching…"), style = NkText.small, color = NK.muted, modifier = Modifier.breathe())
+            else if (world.isEmpty()) Text(tr("Rien trouvé sur OpenStreetMap.", "Nothing found on OpenStreetMap."), style = NkText.small, color = NK.muted)
             world.forEach { g -> PlaceRow(g.toPlaceUi(), null) { onWorld(g) } }
-            Text("Recherche © les contributeurs d'OpenStreetMap", style = NkText.caption, color = NK.faint)
+            Text(tr("Recherche © les contributeurs d'OpenStreetMap", "Search © OpenStreetMap contributors"), style = NkText.caption, color = NK.faint)
         }
     }
 }

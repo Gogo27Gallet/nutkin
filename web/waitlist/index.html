@@ -1,16 +1,26 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nutkin</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22%23E8590C%22/%3E%3Cg%20transform%3D%22translate%282%202%29%20scale%28.96%29%22%3E%3Crect%20x%3D%2222%22%20y%3D%2222%22%20width%3D%2244%22%20height%3D%2256%22%20rx%3D%227%22%20fill%3D%22%23E5D3BA%22%20transform%3D%22rotate%28-16%2044%2078%29%22/%3E%3Crect%20x%3D%2228%22%20y%3D%2220%22%20width%3D%2244%22%20height%3D%2256%22%20rx%3D%227%22%20fill%3D%22%23F0E2CC%22%20transform%3D%22rotate%28-5%2050%2076%29%22/%3E%3Cg%20transform%3D%22rotate%288%2058%2076%29%22%3E%3Crect%20x%3D%2234%22%20y%3D%2220%22%20width%3D%2244%22%20height%3D%2258%22%20rx%3D%227%22%20fill%3D%22%23fff%22/%3E%3Crect%20x%3D%2238.5%22%20y%3D%2224.5%22%20width%3D%2235%22%20height%3D%2236%22%20rx%3D%224.5%22%20fill%3D%22%23F26A1B%22/%3E%3Cpath%20d%3D%22M56%2054C56%2054%2048.5%2046%2048.5%2040.5%2048.5%2036.3%2051.8%2033%2056%2033S63.5%2036.3%2063.5%2040.5C63.5%2046%2056%2054%2056%2054Z%22%20fill%3D%22%23FFF6EC%22/%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2240.5%22%20r%3D%223%22%20fill%3D%22%23E8590C%22/%3E%3Crect%20x%3D%2239%22%20y%3D%2266%22%20width%3D%2222%22%20height%3D%224%22%20rx%3D%222%22%20fill%3D%22%23D9CBB6%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Partage une vidéo, Nutkin la range. Tes trouvailles TikTok, Instagram et YouTube, rangées toutes seules, et tes lieux sur un globe.">
-<meta property="og:title" content="Nutkin · Garde tout. Retrouve tout.">
-<meta property="og:description" content="Tes trouvailles TikTok, Instagram et YouTube, rangées toutes seules. Tes lieux sur un globe.">
+<meta name="description" content="Share a video, Nutkin files it. Your TikTok, Instagram and YouTube finds, sorted on their own, and your places on a globe.">
+<meta property="og:title" content="Nutkin · Save it all. Find it all.">
+<meta property="og:description" content="Your TikTok, Instagram and YouTube finds, sorted on their own. Your places on a globe.">
 <meta property="og:image" content="assets/globe.webp">
 <meta name="theme-color" content="#0b0b0c">
+<script>
+(function () {
+  var pick = null;
+  try { pick = localStorage.getItem("nk-lang"); } catch (_) {}
+  var q = /[?&]lang=(fr|en)\b/.exec(location.search);
+  if (q) { pick = q[1]; try { localStorage.setItem("nk-lang", pick); } catch (_) {} }
+  var nav = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
+  document.documentElement.lang = pick === "fr" || pick === "en" ? pick : (/^fr\b/i.test(nav) ? "fr" : "en");
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&family=Fraunces:opsz,wght@9..144,700&display=swap">
@@ -46,6 +56,9 @@ button{font-family:inherit}
 .pill:active{transform:scale(.97)}
 .pill.white{background:#fff;color:#0b0b0d;padding:14px 22px}
 .bar .pill.white{padding:11px 18px;font-size:15px}
+.bar .end{display:flex;align-items:center;gap:10px}
+.lang{background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:var(--pill);font:700 13px/1 var(--display);letter-spacing:.06em;padding:10px 13px;cursor:pointer;min-height:40px}
+.lang:hover{color:var(--ink);border-color:var(--faint)}
 
 /* ---------- hero ---------- */
 .hero{padding-block:clamp(28px,6vw,64px) clamp(40px,6vw,80px);overflow:hidden}
@@ -284,7 +297,7 @@ footer a{text-decoration:none}
       <span class="mark" aria-hidden="true"><svg viewBox="0 0 100 100"><use href="#nkLogo"/></svg></span>
       Nutkin
     </a>
-    <a class="pill white" href="#rejoindre">Rejoindre la liste</a>
+    <div class="end"><button class="lang" type="button" id="langBtn" aria-label="Version française">FR</button><a class="pill white" href="#rejoindre" data-i18n="cta">Join the waitlist</a></div>
   </div>
   <div class="rail" aria-hidden="true"></div>
 </header>
@@ -293,24 +306,24 @@ footer a{text-decoration:none}
   <section class="hero" id="hero">
     <div class="wrap">
       <div>
-        <p class="soon"><i></i>Android et iOS, bientôt. Liste d'attente ouverte.</p>
-        <h1><span>Garde tout.</span><span>Retrouve tout.</span></h1>
-        <p class="lede">Une vidéo TikTok, un reel, une page web : <b>partage-la à Nutkin</b>, elle file toute seule dans la bonne playlist. Les lieux cités se posent sur ton globe.</p>
+        <p class="soon"><i></i><span data-i18n="soon">Android and iOS, coming soon. Waitlist open.</span></p>
+        <h1><span data-i18n="h1a">Save it all.</span><span data-i18n="h1b">Find it all.</span></h1>
+        <p class="lede" data-i18n="lede">A TikTok, a reel, a web page: <b>share it to Nutkin</b> and it lands in the right playlist on its own. Places it mentions pop up on your globe.</p>
         <form class="join" id="join-top" novalidate>
-          <input type="email" id="email-top" name="email" placeholder="ton@email.com" autocomplete="email" required aria-label="Adresse e-mail">
-          <input type="tel" id="phone-top" name="phone" placeholder="06 12 34 56 78 (facultatif)" autocomplete="tel" inputmode="tel" aria-label="Numéro de téléphone, facultatif">
+          <input type="email" id="email-top" name="email" placeholder="you@email.com" autocomplete="email" required aria-label="Email address" data-i18n-ph="mail" data-i18n-aria="mailA">
+          <input type="tel" id="phone-top" name="phone" placeholder="Phone (optional)" autocomplete="tel" inputmode="tel" aria-label="Phone number, optional" data-i18n-ph="tel" data-i18n-aria="telA">
           <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-          <button class="pill white" type="submit">Je veux l'accès</button>
+          <button class="pill white" type="submit" data-i18n="get">Get early access</button>
         </form>
         <div class="done" id="done-top" role="status">
           <span class="ok"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.2 4.2L19 7" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-          <div><b>Rangé. Tu es sur la liste.</b><span>On t'écrit le jour de l'ouverture, pas avant.</span></div>
+          <div><b data-i18n="doneA">Saved. You're on the list.</b><span data-i18n="doneB">We'll email you on launch day, not before.</span></div>
         </div>
         <div class="status" id="status-top" aria-live="polite"></div>
-        <p class="fine">Ton numéro, si tu veux un texto le jour du lancement. Aucun spam, désinscription en un clic.</p>
+        <p class="fine" data-i18n="fineTop">Add your number if you'd like a text on launch day. No spam, unsubscribe in one tap.</p>
       </div>
       <div>
-        <div class="demo" aria-label="Démonstration : partager une vidéo vers Nutkin">
+        <div class="demo" aria-label="Demo: sharing a video to Nutkin" data-i18n-aria="demo">
           <div class="phone"><div class="screen" id="screen">
             <div class="video" id="video">
               <div class="appbar" id="appbar"></div>
@@ -318,42 +331,42 @@ footer a{text-decoration:none}
               <div class="side" aria-hidden="true">
                 <i><svg viewBox="0 0 24 24"><path fill="#fff" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.9 4.5 6.6 4.5c2.2 0 3.7 1.3 5.4 3.2 1.7-1.9 3.2-3.2 5.4-3.2 3.7 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z"/></svg></i><span class="lbl" id="likes">12,4 k</span>
                 <i><svg viewBox="0 0 24 24"><path fill="#fff" d="M12 3C6.5 3 2 6.9 2 11.7c0 2.6 1.3 4.9 3.4 6.5L4.6 22l4.2-2.2c1 .3 2.1.4 3.2.4 5.5 0 10-3.9 10-8.6S17.5 3 12 3z"/></svg></i><span class="lbl">318</span>
-                <i class="sh" id="shareBtn"></i><span class="lbl">Partager</span>
+                <i class="sh" id="shareBtn"></i><span class="lbl" data-i18n="share">Share</span>
               </div>
               <div class="cap" id="cap"></div>
               <div class="progress"><i></i></div>
             </div>
             <div class="toast" id="toast"><i><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.2 4.2L19 7" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span id="toastTxt"></span></div>
             <div class="sys" id="sys">
-              <div class="t">Partager avec</div>
+              <div class="t" data-i18n="shareTo">Share to</div>
               <div class="apps">
                 <div><i>💬</i>Messages</div><div><i>🟢</i>WhatsApp</div>
                 <div class="nk" id="appNk"><i><svg viewBox="0 0 100 100"><use href="#nkLogo"/></svg></i>Nutkin</div>
-                <div><i>📋</i>Copier</div>
+                <div><i>📋</i><span data-i18n="copy">Copy</span></div>
               </div>
             </div>
             <div class="sheet" id="nk">
               <div class="grab"></div>
-              <div class="sh-head"><span class="mark"><svg viewBox="0 0 100 100"><use href="#nkLogo"/></svg></span>Ranger dans Nutkin</div>
-              <div class="scan" id="scan"><div class="st"><i></i><span id="scanSt">Nutkin lit la légende…</span></div><p id="scanText"></p><span class="beam"></span></div>
-              <p class="q">Dans quelle playlist ?</p>
+              <div class="sh-head"><span class="mark"><svg viewBox="0 0 100 100"><use href="#nkLogo"/></svg></span><span data-i18n="saveTo">Save to Nutkin</span></div>
+              <div class="scan" id="scan"><div class="st"><i></i><span id="scanSt">Nutkin is reading the caption…</span></div><p id="scanText"></p><span class="beam"></span></div>
+              <p class="q" data-i18n="which">Which playlist?</p>
               <div class="chips" id="chips"></div>
               <div class="reason" id="reason">✨ <span id="reasonTxt"></span></div>
-              <div class="found" id="found"><b>On a trouvé <em id="nPlaces"></em> !</b><div class="list" id="placeList"></div></div>
-              <button class="go" id="go" tabindex="-1">Ranger</button>
+              <div class="found" id="found"><b><span data-i18n="found">Found</span> <em id="nPlaces"></em><span data-i18n="foundEnd">!</span></b><div class="list" id="placeList"></div></div>
+              <button class="go" id="go" tabindex="-1">Save</button>
             </div>
             <div class="finger" id="finger" aria-hidden="true"></div>
           </div></div>
           <ol class="seq" id="seq">
-            <li>Tu regardes une vidéo</li>
-            <li>Tu appuies sur Partager</li>
-            <li>Tu choisis Nutkin</li>
-            <li>Nutkin lit la légende et trouve les lieux</li>
-            <li>C'est rangé dans la bonne playlist</li>
+            <li data-i18n="s1">You're watching a video</li>
+            <li data-i18n="s2">You tap Share</li>
+            <li data-i18n="s3">You pick Nutkin</li>
+            <li data-i18n="s4">Nutkin reads the caption and finds the places</li>
+            <li data-i18n="s5">It's filed in the right playlist</li>
           </ol>
-          <div class="picker" role="group" aria-label="Choisir un exemple">
-            <button type="button" data-ex="0" aria-pressed="true">🍝 Recette</button>
-            <button type="button" data-ex="1" aria-pressed="false">🧳 Lisbonne</button>
+          <div class="picker" role="group" aria-label="Pick an example" data-i18n-aria="picker">
+            <button type="button" data-ex="0" aria-pressed="true" data-i18n="ex0">🍝 Recipe</button>
+            <button type="button" data-ex="1" aria-pressed="false" data-i18n="ex1">🧳 Lisbon</button>
             <button type="button" data-ex="2" aria-pressed="false">🥐 Brunch</button>
           </div>
         </div>
@@ -363,26 +376,26 @@ footer a{text-decoration:none}
   <!-- GLOBE -->
   <section class="world" id="carte">
     <div class="wrap world-head">
-      <h2>Tous tes lieux, sur un globe.</h2>
-      <p>Les restos, les plages, les cafés cités dans tes vidéos deviennent des épingles. Tourne la Terre, touche un lieu : la vidéo, l'itinéraire et les avis sont là.</p>
+      <h2 data-i18n="worldH">All your places, on a globe.</h2>
+      <p data-i18n="worldP">The restaurants, beaches and cafés in your videos become pins. Spin the Earth, tap a place: the video, directions and reviews are right there.</p>
     </div>
     <div class="globe-stage" id="stage">
       <div class="stars" aria-hidden="true"></div>
-      <div id="globe" aria-label="Globe interactif des lieux enregistrés"></div>
-      <div class="globe-fallback"><img src="assets/globe.webp" alt="Le globe de Nutkin" loading="lazy"></div>
-      <div class="ui ui-count" aria-live="polite"><b id="count">26</b> lieux<span id="countSub">dans 25 villes · exemples</span></div>
+      <div id="globe" aria-label="Interactive globe of saved places" data-i18n-aria="globe"></div>
+      <div class="globe-fallback"><img src="assets/globe.webp" alt="The Nutkin globe" loading="lazy" data-i18n-alt="globeAlt"></div>
+      <div class="ui ui-count" aria-live="polite"><b id="count">26</b> <span id="countWord">places</span><span id="countSub">in 25 cities · examples</span></div>
       <div class="ui ui-btns">
-        <button type="button" id="compass" aria-label="Remettre le nord en haut"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 2l4 10h-8z" fill="#ff5a3c"/><path d="M12 22l-4-10h8z" fill="#fff"/></svg></button>
-        <button type="button" id="recenter" aria-label="Voir tous mes lieux"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="#fff"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
+        <button type="button" id="compass" aria-label="Reset north" data-i18n-aria="north"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 2l4 10h-8z" fill="#ff5a3c"/><path d="M12 22l-4-10h8z" fill="#fff"/></svg></button>
+        <button type="button" id="recenter" aria-label="See all my places" data-i18n-aria="all"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="#fff"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
       </div>
-      <div class="hint" id="hint">Glisse pour tourner · pince pour zoomer</div>
-      <div class="ui ui-chips" id="filters" role="group" aria-label="Filtrer par type de lieu"></div>
-      <label class="ui ui-search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="search" type="search" placeholder="Où veux-tu aller ?" autocomplete="off" aria-label="Rechercher un lieu"></label>
+      <div class="hint" id="hint" data-i18n="hint">Drag to spin · pinch to zoom</div>
+      <div class="ui ui-chips" id="filters" role="group" aria-label="Filter by place type" data-i18n-aria="filters"></div>
+      <label class="ui ui-search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="search" type="search" placeholder="Where to?" autocomplete="off" aria-label="Search for a place" data-i18n-ph="where" data-i18n-aria="searchA"></label>
       <div class="place" id="place" aria-live="polite">
-        <button class="x" id="placeX" aria-label="Fermer">×</button>
+        <button class="x" id="placeX" aria-label="Close" data-i18n-aria="close">×</button>
         <div class="top"><div class="ic" id="pIc"></div><div><b id="pName"></b><span class="meta" id="pMeta"></span></div></div>
         <div class="others" id="pOthers"></div>
-        <div class="row"><a class="primary" id="pRoute" href="#" target="_blank" rel="noopener">Itinéraire</a><a id="pReviews" href="#" target="_blank" rel="noopener">Avis et notes</a></div>
+        <div class="row"><a class="primary" id="pRoute" href="#" target="_blank" rel="noopener" data-i18n="route">Directions</a><a id="pReviews" href="#" target="_blank" rel="noopener" data-i18n="reviews">Reviews &amp; ratings</a></div>
       </div>
     </div>
   </section>
@@ -390,37 +403,37 @@ footer a{text-decoration:none}
   <!-- PARTOUT -->
   <section class="marquee" id="sources">
     <div class="wrap intro">
-      <h2>Si ça se partage, ça se range.</h2>
-      <p>Titre, image, auteur et lieux sont récupérés tout seuls. La légende est comprise en 17 langues.</p>
+      <h2 data-i18n="srcH">If you can share it, you can save it.</h2>
+      <p data-i18n="srcP">Title, image, creator and places are picked up for you. Captions are understood in 17 languages.</p>
     </div>
     <div class="track" aria-hidden="true"><b>TikTok</b><span>Instagram</span><b>YouTube</b><span>Reddit</span><b>Pinterest</b><span>Spotify</span><b>Threads</b></div>
-    <div class="track" aria-hidden="true"><span>Les sites web</span><b>Vimeo</b><span>X</span><b>LinkedIn</b><span>Bluesky</span><b>Dailymotion</b><span>Tumblr</span></div>
+    <div class="track" aria-hidden="true"><span data-i18n="web">Websites</span><b>Vimeo</b><span>X</span><b>LinkedIn</b><span>Bluesky</span><b>Dailymotion</b><span>Tumblr</span></div>
   </section>
 
   <!-- RÈGLES -->
   <section class="rules" id="rules">
     <div class="wrap">
-      <p id="rulesText">Pas de compte obligatoire. Pas de pub. Tes trouvailles restent sur ton téléphone. 30 gratuites, et c'est écrit dès le premier écran.</p>
-      <small>La synchronisation entre appareils sera proposée, jamais imposée.</small>
+      <p id="rulesText" data-i18n="rules">No account needed. No ads. Your finds stay on your phone. 30 free, and we say so on the very first screen.</p>
+      <small data-i18n="sync">Syncing across devices will be offered, never forced.</small>
     </div>
   </section>
 
   <section class="final" id="rejoindre">
     <div class="wrap">
-      <h2>Ta prochaine trouvaille mérite mieux qu'un <span>«&nbsp;enregistré&nbsp;».</span></h2>
+      <h2 data-i18n="finalH">Your next find deserves better than <span>“Saved”.</span></h2>
       <div>
         <form class="join" id="join-bottom" novalidate>
-          <input type="email" id="email-bottom" name="email" placeholder="ton@email.com" autocomplete="email" required aria-label="Adresse e-mail">
-          <input type="tel" id="phone-bottom" name="phone" placeholder="06 12 34 56 78 (facultatif)" autocomplete="tel" inputmode="tel" aria-label="Numéro de téléphone, facultatif">
+          <input type="email" id="email-bottom" name="email" placeholder="you@email.com" autocomplete="email" required aria-label="Email address" data-i18n-ph="mail" data-i18n-aria="mailA">
+          <input type="tel" id="phone-bottom" name="phone" placeholder="Phone (optional)" autocomplete="tel" inputmode="tel" aria-label="Phone number, optional" data-i18n-ph="tel" data-i18n-aria="telA">
           <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-          <button class="pill white" type="submit">Je veux l'accès</button>
+          <button class="pill white" type="submit" data-i18n="get">Get early access</button>
         </form>
         <div class="done" id="done-bottom" role="status">
           <span class="ok"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.2 4.2L19 7" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-          <div><b>Rangé. Tu es sur la liste.</b><span>On t'écrit le jour de l'ouverture, pas avant.</span></div>
+          <div><b data-i18n="doneA">Saved. You're on the list.</b><span data-i18n="doneB">We'll email you on launch day, not before.</span></div>
         </div>
         <div class="status" id="status-bottom" aria-live="polite"></div>
-        <p class="fine">Les premiers inscrits ouvrent l'app avant tout le monde.</p>
+        <p class="fine" data-i18n="fineBottom">Early sign-ups get the app before everyone else.</p>
       </div>
     </div>
   </section>
@@ -428,11 +441,56 @@ footer a{text-decoration:none}
 
 <footer>
   <div class="wrap">
-    <span>© 2026 Nutkin · fond de carte Natural Earth, rendu MapLibre</span>
-    <nav><a href="privacy.html">Confidentialité</a><span>contact@nutkin.app</span></nav>
+    <span data-i18n="foot">© 2026 Nutkin · base map Natural Earth, rendered with MapLibre</span>
+    <nav><a href="privacy.html" data-i18n="privacy">Privacy</a><span>contact@nutkin.app</span></nav>
   </div>
 </footer>
 
+<script>
+// ---------- Langue : anglais dans le HTML, français appliqué ici (avant le premier rendu) ----------
+const LANG = document.documentElement.lang === "fr" ? "fr" : "en";
+const T = (fr, en) => (LANG === "fr" ? fr : en);
+const FR = {
+  cta: "Rejoindre la liste", soon: "Android et iOS, bientôt. Liste d'attente ouverte.", h1a: "Garde tout.", h1b: "Retrouve tout.",
+  lede: "Une vidéo TikTok, un reel, une page web : <b>partage-la à Nutkin</b>, elle file toute seule dans la bonne playlist. Les lieux cités se posent sur ton globe.",
+  doneA: "Rangé. Tu es sur la liste.", doneB: "On t'écrit le jour de l'ouverture, pas avant.",
+  fineTop: "Ton numéro, si tu veux un texto le jour du lancement. Aucun spam, désinscription en un clic.",
+  share: "Partager", shareTo: "Partager avec", copy: "Copier", saveTo: "Ranger dans Nutkin", which: "Dans quelle playlist ?", found: "On a trouvé", foundEnd: " !",
+  s1: "Tu regardes une vidéo", s2: "Tu appuies sur Partager", s3: "Tu choisis Nutkin", s4: "Nutkin lit la légende et trouve les lieux", s5: "C'est rangé dans la bonne playlist",
+  ex0: "🍝 Recette", ex1: "🧳 Lisbonne",
+  worldH: "Tous tes lieux, sur un globe.",
+  worldP: "Les restos, les plages, les cafés cités dans tes vidéos deviennent des épingles. Tourne la Terre, touche un lieu : la vidéo, l'itinéraire et les avis sont là.",
+  hint: "Glisse pour tourner · pince pour zoomer", route: "Itinéraire", reviews: "Avis et notes",
+  srcH: "Si ça se partage, ça se range.", srcP: "Titre, image, auteur et lieux sont récupérés tout seuls. La légende est comprise en 17 langues.", web: "Les sites web",
+  rules: "Pas de compte obligatoire. Pas de pub. Tes trouvailles restent sur ton téléphone. 30 gratuites, et c'est écrit dès le premier écran.",
+  sync: "La synchronisation entre appareils sera proposée, jamais imposée.",
+  finalH: "Ta prochaine trouvaille mérite mieux qu'un <span>«&nbsp;enregistré&nbsp;».</span>",
+  fineBottom: "Les premiers inscrits ouvrent l'app avant tout le monde.",
+  foot: "© 2026 Nutkin · fond de carte Natural Earth, rendu MapLibre", privacy: "Confidentialité", get: "Je veux l'accès",
+  // attributs
+  demo: "Démonstration : partager une vidéo vers Nutkin", picker: "Choisir un exemple", globe: "Globe interactif des lieux enregistrés", globeAlt: "Le globe de Nutkin",
+  north: "Remettre le nord en haut", all: "Voir tous mes lieux", filters: "Filtrer par type de lieu", where: "Où veux-tu aller ?", searchA: "Rechercher un lieu",
+  close: "Fermer", mail: "ton@email.com", mailA: "Adresse e-mail", tel: "06 12 34 56 78 (facultatif)", telA: "Numéro de téléphone, facultatif",
+};
+if (LANG === "fr") {
+  document.querySelectorAll("[data-i18n]").forEach((el) => { const v = FR[el.dataset.i18n]; if (v != null) el.innerHTML = v; });
+  [["i18nAria", "aria-label"], ["i18nPh", "placeholder"], ["i18nAlt", "alt"]].forEach(([k, attr]) =>
+    document.querySelectorAll("[data-" + k.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()) + "]").forEach((el) => { const v = FR[el.dataset[k]]; if (v != null) el.setAttribute(attr, v); }));
+  document.querySelector('meta[name="description"]').content = "Partage une vidéo, Nutkin la range. Tes trouvailles TikTok, Instagram et YouTube, rangées toutes seules, et tes lieux sur un globe.";
+}
+// bouton FR / EN : l'autre langue, retenue pour les prochaines visites
+(() => {
+  const b = document.getElementById("langBtn");
+  b.textContent = LANG === "fr" ? "EN" : "FR";
+  b.setAttribute("aria-label", LANG === "fr" ? "English version" : "Version française");
+  b.lang = LANG === "fr" ? "en" : "fr";
+  b.addEventListener("click", () => {
+    const next = LANG === "fr" ? "en" : "fr";
+    try { localStorage.setItem("nk-lang", next); } catch (_) {}
+    const u = new URL(location.href); u.searchParams.set("lang", next); location.replace(u.toString());
+  });
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.6.0/maplibre-gl.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -452,6 +510,8 @@ function phoneOf(raw) {
   let d = t.replace(/[^\d+]/g, "");
   if (d.startsWith("00")) d = "+" + d.slice(2);
   else if (/^0\d{9}$/.test(d)) d = "+33" + d.slice(1);
+  else if (LANG === "en" && /^[2-9]\d{9}$/.test(d)) d = "+1" + d;   // numéro nord-américain sans indicatif
+  else if (LANG === "en" && /^1[2-9]\d{9}$/.test(d)) d = "+" + d;
   else if (!d.startsWith("+")) d = "+" + d;
   return /^\+\d{8,15}$/.test(d) ? d : null;
 }
@@ -463,37 +523,37 @@ function wire(id) {
     if (fd.get("website")) return;
     const email = String(fd.get("email") || "").trim().toLowerCase();
     status.className = "status";
-    if (!EMAIL.test(email) || email.length > 254) { status.textContent = "Il manque quelque chose : vérifie ton adresse e-mail."; status.classList.add("err"); return; }
+    if (!EMAIL.test(email) || email.length > 254) { status.textContent = T("Il manque quelque chose : vérifie ton adresse e-mail.", "Something's missing: check your email address."); status.classList.add("err"); return; }
     const phone = phoneOf(fd.get("phone"));
-    if (phone === null) { status.textContent = "Ce numéro ne semble pas complet. Vérifie-le, ou laisse la case vide."; status.classList.add("err"); return; }
-    if (!CONFIGURED) { status.textContent = "Aperçu : les inscriptions ouvrent très bientôt. Rien n'a été enregistré."; return; }
+    if (phone === null) { status.textContent = T("Ce numéro ne semble pas complet. Vérifie-le, ou laisse la case vide.", "That number looks incomplete. Check it, or leave it blank."); status.classList.add("err"); return; }
+    if (!CONFIGURED) { status.textContent = T("Aperçu : les inscriptions ouvrent très bientôt. Rien n'a été enregistré.", "Preview: sign-ups open very soon. Nothing was saved."); return; }
     btn.disabled = true; status.textContent = "";
     try {
       const ref = new URLSearchParams(location.search).get("ref") || "site";
       const r = await fetch(SUPABASE_URL + "/rest/v1/waitlist", {
         method: "POST",
         headers: { apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
-        body: JSON.stringify({ email, phone: phone || null, source: ref.slice(0, 60) }),
+        body: JSON.stringify({ email, phone: phone || null, source: (ref.slice(0, 56) + "-" + LANG) }),
       });
       if (!r.ok && r.status !== 409) throw new Error(String(r.status));
       form.style.display = "none"; done.classList.add("on");
     } catch (_) {
-      status.textContent = "L'inscription n'est pas passée. Réessaie dans un instant."; status.classList.add("err");
+      status.textContent = T("L'inscription n'est pas passée. Réessaie dans un instant.", "That didn't go through. Try again in a moment."); status.classList.add("err");
     } finally { btn.disabled = false; }
   });
 }
 wire("top"); wire("bottom");
 
 // ---------- Démo pas à pas : vidéo, Partager, Nutkin, lecture de la légende, rangé ----------
-const PLAYLISTS = [["🍝", "À cuisiner"], ["🧳", "Escapades"], ["🍷", "Bonnes tables"], ["🏃", "En mouvement"]];
+const PLAYLISTS = [["🍝", T("À cuisiner", "To cook")], ["🧳", T("Escapades", "Getaways")], ["🍷", T("Bonnes tables", "Good eats")], ["🏃", T("En mouvement", "On the move")]];
 const EX = [
-  { emoji: "🍝", bg: "radial-gradient(120% 90% at 50% 30%,#4a2a14,#140b06)", handle: "@cuisinefacile", from: "TikTok", likes: "12,4 k",
-    text: "Pâtes crémeuses au citron en 15 min 🍋 #recette #foodtok", to: 0, why: "Choisie d'après #recette", tags: ["#recette"], spots: [], places: [] },
-  { emoji: "🧳", bg: "radial-gradient(120% 90% at 50% 30%,#123a52,#06121b)", handle: "@petitsvoyages", from: "Instagram", likes: "8 302",
-    text: "3 jours à Lisbonne 📍 Time Out Market, Pastéis de Belém et Miradouro da Graça #voyage", to: 1, why: "Choisie d'après #voyage et Lisbonne",
-    tags: ["#voyage"], spots: ["Lisbonne", "Time Out Market", "Pastéis de Belém", "Miradouro da Graça"], places: ["🍽️ Time Out Market", "🥐 Pastéis de Belém", "🌄 Miradouro da Graça"] },
-  { emoji: "🥐", bg: "radial-gradient(120% 90% at 50% 30%,#3e2f16,#120d05)", handle: "@parisgourmand", from: "TikTok", likes: "21,7 k",
-    text: "Le brunch qu'on garde pour nous 📍 Café Lomi, Paris 18e #brunch", to: 2, why: "Choisie d'après #brunch et le café cité",
+  { emoji: "🍝", bg: "radial-gradient(120% 90% at 50% 30%,#4a2a14,#140b06)", handle: T("@cuisinefacile", "@easycooking"), from: "TikTok", likes: T("12,4 k", "12.4K"),
+    text: T("Pâtes crémeuses au citron en 15 min 🍋 #recette #foodtok", "Creamy lemon pasta in 15 min 🍋 #recipe #foodtok"), to: 0, why: T("Choisie d'après #recette", "Picked from #recipe"), tags: [T("#recette", "#recipe")], spots: [], places: [] },
+  { emoji: "🧳", bg: "radial-gradient(120% 90% at 50% 30%,#123a52,#06121b)", handle: T("@petitsvoyages", "@littletrips"), from: "Instagram", likes: T("8 302", "8,302"),
+    text: T("3 jours à Lisbonne 📍 Time Out Market, Pastéis de Belém et Miradouro da Graça #voyage", "3 days in Lisbon 📍 Time Out Market, Pastéis de Belém and Miradouro da Graça #travel"), to: 1, why: T("Choisie d'après #voyage et Lisbonne", "Picked from #travel and Lisbon"),
+    tags: [T("#voyage", "#travel")], spots: [T("Lisbonne", "Lisbon"), "Time Out Market", "Pastéis de Belém", "Miradouro da Graça"], places: ["🍽️ Time Out Market", "🥐 Pastéis de Belém", "🌄 Miradouro da Graça"] },
+  { emoji: "🥐", bg: "radial-gradient(120% 90% at 50% 30%,#3e2f16,#120d05)", handle: T("@parisgourmand", "@parisfoodie"), from: "TikTok", likes: T("21,7 k", "21.7K"),
+    text: T("Le brunch qu'on garde pour nous 📍 Café Lomi, Paris 18e #brunch", "The brunch spot we keep to ourselves 📍 Café Lomi, Paris 18th #brunch"), to: 2, why: T("Choisie d'après #brunch et le café cité", "Picked from #brunch and the café mentioned"),
     tags: ["#brunch"], spots: ["Café Lomi", "Paris"], places: ["☕ Café Lomi"] },
 ];
 const SHARE = {
@@ -501,7 +561,7 @@ const SHARE = {
   Instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M22 3 9.2 13.6M22 3l-6.8 18-3.4-7.6L3 10.2 22 3z"/></svg>',
 };
 const BARS = {
-  TikTok: '<span class="l">📺</span><span>Abonnements</span><b>Pour toi</b><span class="r">🔍</span>',
+  TikTok: '<span class="l">📺</span><span>' + T("Abonnements", "Following") + '</span><b>' + T("Pour toi", "For You") + '</b><span class="r">🔍</span>',
   Instagram: '<span class="ttl">Reels</span><span class="r">📷</span>',
 };
 const screen = $("screen"), finger = $("finger"), seqItems = [...document.querySelectorAll("#seq li")];
@@ -535,14 +595,14 @@ function reset(ex) {
   $("appbar").innerHTML = BARS[ex.from] || "";
   $("shareBtn").innerHTML = SHARE[ex.from] || SHARE.TikTok; $("shareBtn").classList.remove("pulse");
   $("cap").innerHTML = "<b>" + ex.handle + "</b>" + ex.text;
-  $("scan").classList.remove("on"); $("scanSt").textContent = "Nutkin lit la légende…";
+  $("scan").classList.remove("on"); $("scanSt").textContent = T("Nutkin lit la légende…", "Nutkin is reading the caption…");
   $("scanText").innerHTML = captionHtml(ex);
   $("chips").innerHTML = PLAYLISTS.map((p) => `<span class="chip">${p[0]} ${p[1]}</span>`).join("");
   $("reason").classList.remove("on"); $("reasonTxt").textContent = ex.why;
   $("found").classList.remove("on");
-  $("nPlaces").textContent = ex.places.length + (ex.places.length > 1 ? " lieux" : " lieu");
+  $("nPlaces").textContent = ex.places.length + (LANG === "fr" ? (ex.places.length > 1 ? " lieux" : " lieu") : (ex.places.length === 1 ? " place" : " places"));
   $("placeList").innerHTML = ex.places.map((p) => `<span>${p}</span>`).join("");
-  const go = $("go"); go.classList.remove("saved"); go.textContent = "Ranger";
+  const go = $("go"); go.classList.remove("saved"); go.textContent = T("Ranger", "Save");
 }
 let play = async function (i) {
   const my = ++token, ex = EX[i];
@@ -570,7 +630,7 @@ let play = async function (i) {
     if (my !== token) return;
     sp.classList.add(sp.dataset.k); await sleep(420);
   }
-  $("scanSt").textContent = ex.spots.length ? "Hashtags et lieux repérés" : "Hashtag repéré";
+  $("scanSt").textContent = ex.spots.length ? T("Hashtags et lieux repérés", "Hashtags and places spotted") : T("Hashtag repéré", "Hashtag spotted");
   const chips = document.querySelectorAll("#chips .chip");
   chips[ex.to].classList.add("on"); $("reason").classList.add("on");
   await sleep(600); if (my !== token) return;
@@ -579,10 +639,10 @@ let play = async function (i) {
   stepTo(4);
   if (!(await tap($("go"), my))) return;
   finger.classList.remove("on");
-  const go = $("go"); go.classList.add("saved"); go.textContent = "✓ Rangé";
+  const go = $("go"); go.classList.add("saved"); go.textContent = T("✓ Rangé", "✓ Saved");
   await sleep(700); if (my !== token) return;
   $("nk").classList.remove("up");
-  $("toastTxt").textContent = "Rangé dans " + PLAYLISTS[ex.to][1]; $("toast").classList.add("on");
+  $("toastTxt").textContent = T("Rangé dans ", "Saved to ") + PLAYLISTS[ex.to][1]; $("toast").classList.add("on");
   seqItems.forEach((li) => { li.classList.remove("on"); li.classList.add("past"); });
   await sleep(2400); if (my !== token) return;
   if (!reduce && inView) play((i + 1) % EX.length);
@@ -623,34 +683,38 @@ addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimat
 addEventListener("resize", onScroll);
 onScroll();
 // ---------- Globe, comme dans l'app ----------
+// type de lieu : clé (celle des données) → émoji et nom affiché
 const CATS = { Restaurant: "🍽️", Café: "☕", Pâtisserie: "🥐", Plage: "🏖️", Monument: "🏛️", Nature: "🌿" };
+const CAT_EN = { Restaurant: "Restaurant", Café: "Café", Pâtisserie: "Bakery", Plage: "Beach", Monument: "Landmark", Nature: "Nature" };
+const catName = (c) => T(c, CAT_EN[c] || c);
+const GOOD = T("Bonnes tables", "Good eats"), AWAY = T("Escapades", "Getaways");
 const PLACES = [
-  { n: "Tonnarello", c: "Rome", cat: "Restaurant", e: "🍝", ll: [12.4697, 41.8899], v: "Les meilleures adresses pour manger à Rome", pl: "Bonnes tables", g: "rome" },
-  { n: "Two Sizes", c: "Rome", cat: "Pâtisserie", e: "🍰", ll: [12.4723, 41.8994], v: "Les meilleures adresses pour manger à Rome", pl: "Bonnes tables", g: "rome" },
-  { n: "All'Antico Vinaio", c: "Florence", cat: "Restaurant", e: "🥪", ll: [11.2566, 43.7684], v: "Florence en un week-end", pl: "Escapades", g: "flo" },
-  { n: "L'Antica Pizzeria da Michele", c: "Naples", cat: "Restaurant", e: "🍕", ll: [14.2633, 40.8497], v: "La pizza de Naples, la vraie", pl: "Bonnes tables", g: "nap" },
-  { n: "Rialto", c: "Venise", cat: "Monument", e: "🌉", ll: [12.3359, 45.438], v: "Venise sans la foule", pl: "Escapades", g: "ven" },
-  { n: "Pastéis de Belém", c: "Lisbonne", cat: "Pâtisserie", e: "🥐", ll: [-9.2032, 38.6975], v: "Lisbonne en 3 jours : mon itinéraire", pl: "Escapades", g: "lis" },
-  { n: "Time Out Market", c: "Lisbonne", cat: "Restaurant", e: "🍽️", ll: [-9.1459, 38.7071], v: "Lisbonne en 3 jours : mon itinéraire", pl: "Escapades", g: "lis" },
-  { n: "Café Lomi", c: "Paris", cat: "Café", e: "☕", ll: [2.357, 48.8913], v: "Le meilleur brunch du 18e", pl: "Bonnes tables", g: "par" },
-  { n: "Bunkers del Carmel", c: "Barcelone", cat: "Monument", e: "🌄", ll: [2.1578, 41.4184], v: "Barcelone : le plus beau coucher de soleil", pl: "Escapades", g: "bcn" },
-  { n: "Borough Market", c: "Londres", cat: "Restaurant", e: "🥧", ll: [-0.0906, 51.5055], v: "Londres : 10 adresses pour manger", pl: "Bonnes tables", g: "lon" },
-  { n: "Nyhavn", c: "Copenhague", cat: "Monument", e: "⛵", ll: [12.5906, 55.6798], v: "Copenhague en 48 h", pl: "Escapades", g: "cph" },
-  { n: "Oia", c: "Santorin", cat: "Monument", e: "🌅", ll: [25.3753, 36.4618], v: "Santorin hors saison", pl: "Escapades", g: "san" },
-  { n: "Karaköy Güllüoğlu", c: "Istanbul", cat: "Pâtisserie", e: "🍯", ll: [28.9772, 41.0236], v: "Istanbul côté gourmand", pl: "Bonnes tables", g: "ist" },
-  { n: "Jardin Majorelle", c: "Marrakech", cat: "Nature", e: "🌿", ll: [-8.0033, 31.6417], v: "Marrakech : les adresses d'un week-end", pl: "Escapades", g: "rak" },
-  { n: "Blue Lagoon", c: "Islande", cat: "Nature", e: "♨️", ll: [-22.4495, 63.8804], v: "Road trip en Islande, jour 1", pl: "Escapades", g: "isl" },
-  { n: "Ichiran Shibuya", c: "Tokyo", cat: "Restaurant", e: "🍜", ll: [139.701, 35.6614], v: "Ramen à Tokyo, la meilleure adresse", pl: "Bonnes tables", g: "tok" },
-  { n: "Fushimi Inari", c: "Kyoto", cat: "Monument", e: "⛩️", ll: [135.7727, 34.9671], v: "Kyoto sans la foule : 5 conseils", pl: "Escapades", g: "kyo" },
-  { n: "Gwangjang Market", c: "Séoul", cat: "Restaurant", e: "🥟", ll: [126.9997, 37.57], v: "Séoul : le marché qu'il ne faut pas rater", pl: "Bonnes tables", g: "sel" },
-  { n: "Jay Fai", c: "Bangkok", cat: "Restaurant", e: "🍳", ll: [100.5049, 13.7525], v: "Bangkok street food", pl: "Bonnes tables", g: "bkk" },
-  { n: "Rizières de Tegallalang", c: "Bali", cat: "Nature", e: "🌴", ll: [115.2795, -8.4312], v: "Bali en 4 jours, itinéraire complet", pl: "Escapades", g: "bal" },
-  { n: "Bondi Beach", c: "Sydney", cat: "Plage", e: "🏖️", ll: [151.2767, -33.8915], v: "La balade Bondi–Coogee au lever du soleil", pl: "Escapades", g: "syd" },
-  { n: "Joe's Pizza", c: "New York", cat: "Restaurant", e: "🍕", ll: [-73.9893, 40.7306], v: "La part de pizza à 4 $ qui vaut le détour", pl: "Bonnes tables", g: "nyc" },
-  { n: "Griffith Observatory", c: "Los Angeles", cat: "Monument", e: "🔭", ll: [-118.3004, 34.1184], v: "Los Angeles en 3 jours", pl: "Escapades", g: "lax" },
-  { n: "Tacos El Califa", c: "Mexico", cat: "Restaurant", e: "🌮", ll: [-99.1678, 19.4147], v: "Mexico : les meilleurs tacos", pl: "Bonnes tables", g: "mex" },
-  { n: "Escadaria Selarón", c: "Rio de Janeiro", cat: "Monument", e: "🎨", ll: [-43.1791, -22.9152], v: "Rio en 48 h", pl: "Escapades", g: "rio" },
-  { n: "Table Mountain", c: "Le Cap", cat: "Nature", e: "⛰️", ll: [18.4098, -33.9628], v: "Le Cap : la randonnée à faire", pl: "Escapades", g: "cpt" },
+  { n: "Tonnarello", c: "Rome", cat: "Restaurant", e: "🍝", ll: [12.4697, 41.8899], v: T("Les meilleures adresses pour manger à Rome", "The best places to eat in Rome"), pl: GOOD, g: "rome" },
+  { n: "Two Sizes", c: "Rome", cat: "Pâtisserie", e: "🍰", ll: [12.4723, 41.8994], v: T("Les meilleures adresses pour manger à Rome", "The best places to eat in Rome"), pl: GOOD, g: "rome" },
+  { n: "All'Antico Vinaio", c: "Florence", cat: "Restaurant", e: "🥪", ll: [11.2566, 43.7684], v: T("Florence en un week-end", "Florence in a weekend"), pl: AWAY, g: "flo" },
+  { n: "L'Antica Pizzeria da Michele", c: "Naples", cat: "Restaurant", e: "🍕", ll: [14.2633, 40.8497], v: T("La pizza de Naples, la vraie", "Real Neapolitan pizza"), pl: GOOD, g: "nap" },
+  { n: "Rialto", c: T("Venise", "Venice"), cat: "Monument", e: "🌉", ll: [12.3359, 45.438], v: T("Venise sans la foule", "Venice without the crowds"), pl: AWAY, g: "ven" },
+  { n: "Pastéis de Belém", c: T("Lisbonne", "Lisbon"), cat: "Pâtisserie", e: "🥐", ll: [-9.2032, 38.6975], v: T("Lisbonne en 3 jours : mon itinéraire", "Lisbon in 3 days: my itinerary"), pl: AWAY, g: "lis" },
+  { n: "Time Out Market", c: T("Lisbonne", "Lisbon"), cat: "Restaurant", e: "🍽️", ll: [-9.1459, 38.7071], v: T("Lisbonne en 3 jours : mon itinéraire", "Lisbon in 3 days: my itinerary"), pl: AWAY, g: "lis" },
+  { n: "Café Lomi", c: "Paris", cat: "Café", e: "☕", ll: [2.357, 48.8913], v: T("Le meilleur brunch du 18e", "The best brunch in the 18th"), pl: GOOD, g: "par" },
+  { n: "Bunkers del Carmel", c: T("Barcelone", "Barcelona"), cat: "Monument", e: "🌄", ll: [2.1578, 41.4184], v: T("Barcelone : le plus beau coucher de soleil", "Barcelona's best sunset"), pl: AWAY, g: "bcn" },
+  { n: "Borough Market", c: T("Londres", "London"), cat: "Restaurant", e: "🥧", ll: [-0.0906, 51.5055], v: T("Londres : 10 adresses pour manger", "London: 10 places to eat"), pl: GOOD, g: "lon" },
+  { n: "Nyhavn", c: T("Copenhague", "Copenhagen"), cat: "Monument", e: "⛵", ll: [12.5906, 55.6798], v: T("Copenhague en 48 h", "Copenhagen in 48 hours"), pl: AWAY, g: "cph" },
+  { n: "Oia", c: T("Santorin", "Santorini"), cat: "Monument", e: "🌅", ll: [25.3753, 36.4618], v: T("Santorin hors saison", "Santorini off-season"), pl: AWAY, g: "san" },
+  { n: "Karaköy Güllüoğlu", c: "Istanbul", cat: "Pâtisserie", e: "🍯", ll: [28.9772, 41.0236], v: T("Istanbul côté gourmand", "Istanbul for foodies"), pl: GOOD, g: "ist" },
+  { n: "Jardin Majorelle", c: "Marrakech", cat: "Nature", e: "🌿", ll: [-8.0033, 31.6417], v: T("Marrakech : les adresses d'un week-end", "Marrakech: a weekend's worth of spots"), pl: AWAY, g: "rak" },
+  { n: "Blue Lagoon", c: T("Islande", "Iceland"), cat: "Nature", e: "♨️", ll: [-22.4495, 63.8804], v: T("Road trip en Islande, jour 1", "Iceland road trip, day 1"), pl: AWAY, g: "isl" },
+  { n: "Ichiran Shibuya", c: "Tokyo", cat: "Restaurant", e: "🍜", ll: [139.701, 35.6614], v: T("Ramen à Tokyo, la meilleure adresse", "The best ramen in Tokyo"), pl: GOOD, g: "tok" },
+  { n: "Fushimi Inari", c: "Kyoto", cat: "Monument", e: "⛩️", ll: [135.7727, 34.9671], v: T("Kyoto sans la foule : 5 conseils", "Kyoto without the crowds: 5 tips"), pl: AWAY, g: "kyo" },
+  { n: "Gwangjang Market", c: T("Séoul", "Seoul"), cat: "Restaurant", e: "🥟", ll: [126.9997, 37.57], v: T("Séoul : le marché qu'il ne faut pas rater", "Seoul: the market you can't miss"), pl: GOOD, g: "sel" },
+  { n: "Jay Fai", c: "Bangkok", cat: "Restaurant", e: "🍳", ll: [100.5049, 13.7525], v: "Bangkok street food", pl: GOOD, g: "bkk" },
+  { n: T("Rizières de Tegallalang", "Tegallalang Rice Terraces"), c: "Bali", cat: "Nature", e: "🌴", ll: [115.2795, -8.4312], v: T("Bali en 4 jours, itinéraire complet", "Bali in 4 days, full itinerary"), pl: AWAY, g: "bal" },
+  { n: "Bondi Beach", c: "Sydney", cat: "Plage", e: "🏖️", ll: [151.2767, -33.8915], v: T("La balade Bondi–Coogee au lever du soleil", "The Bondi to Coogee walk at sunrise"), pl: AWAY, g: "syd" },
+  { n: "Joe's Pizza", c: "New York", cat: "Restaurant", e: "🍕", ll: [-73.9893, 40.7306], v: T("La part de pizza à 4 $ qui vaut le détour", "The $4 slice worth the trip"), pl: GOOD, g: "nyc" },
+  { n: "Griffith Observatory", c: "Los Angeles", cat: "Monument", e: "🔭", ll: [-118.3004, 34.1184], v: T("Los Angeles en 3 jours", "Los Angeles in 3 days"), pl: AWAY, g: "lax" },
+  { n: "Tacos El Califa", c: T("Mexico", "Mexico City"), cat: "Restaurant", e: "🌮", ll: [-99.1678, 19.4147], v: T("Mexico : les meilleurs tacos", "Mexico City's best tacos"), pl: GOOD, g: "mex" },
+  { n: "Escadaria Selarón", c: "Rio de Janeiro", cat: "Monument", e: "🎨", ll: [-43.1791, -22.9152], v: T("Rio en 48 h", "Rio in 48 hours"), pl: AWAY, g: "rio" },
+  { n: "Table Mountain", c: T("Le Cap", "Cape Town"), cat: "Nature", e: "⛰️", ll: [18.4098, -33.9628], v: T("Le Cap : la randonnée à faire", "Cape Town: the hike to do"), pl: AWAY, g: "cpt" },
 ];
 let map = null, spinning = !reduce, sel = -1, filter = null;
 
@@ -680,7 +744,7 @@ function sticker(emoji) {
 
 function features() {
   return { type: "FeatureCollection", features: PLACES.map((p, i) => ({ type: "Feature", id: i, geometry: { type: "Point", coordinates: p.ll },
-    properties: { i, name: p.n, cat: p.cat, icon: "e" + i, sel: i === sel, on: !filter || p.cat === filter } })).filter((f) => f.properties.on) };
+    properties: { i, name: p.n, cat: catName(p.cat), icon: "e" + i, sel: i === sel, on: !filter || p.cat === filter } })).filter((f) => f.properties.on) };
 }
 function refresh() { const src = map && map.getSource("places"); if (src) src.setData(features()); }
 
@@ -695,7 +759,7 @@ async function startGlobe() {
     throw new Error("introuvable");
   });
   const font = ["NotoSans-Regular"], bold = ["NotoSans-Bold"];
-  const CONT = [["AFRIQUE", 18, 4], ["EUROPE", 15, 52], ["ASIE", 90, 45], ["AMÉRIQUE DU NORD", -100, 45], ["AMÉRIQUE DU SUD", -60, -18], ["OCÉANIE", 135, -25]];
+  const CONT = [[T("AFRIQUE", "AFRICA"), 18, 4], ["EUROPE", 15, 52], [T("ASIE", "ASIA"), 90, 45], [T("AMÉRIQUE DU NORD", "NORTH AMERICA"), -100, 45], [T("AMÉRIQUE DU SUD", "SOUTH AMERICA"), -60, -18], [T("OCÉANIE", "OCEANIA"), 135, -25]];
   map = new maplibregl.Map({
     container: "globe", attributionControl: false, renderWorldCopies: false, maxZoom: 8.5, minZoom: 0.6, maxPitch: 55,
     center: [20, 34], zoom: innerWidth < 700 ? 1.05 : 1.95, pitch: 18, fadeDuration: 0,
@@ -714,8 +778,8 @@ async function startGlobe() {
         { id: "base", type: "raster", source: "base", paint: { "raster-brightness-max": 0.86, "raster-saturation": 0.06, "raster-contrast": 0.06, "raster-fade-duration": 0, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 3.6, 1, 5.2, 0.35] } },
         { id: "borders", type: "line", source: "borders", paint: { "line-color": "rgba(205,218,240,.38)", "line-width": ["interpolate", ["linear"], ["zoom"], 1, 0.45, 4, 1.1] } },
         { id: "cont", type: "symbol", source: "cont", maxzoom: 2.4, layout: { "text-field": ["get", "n"], "text-font": font, "text-size": 14, "text-letter-spacing": 0.28 }, paint: { "text-color": "rgba(214,224,242,.55)" } },
-        { id: "countries", type: "symbol", source: "labels", minzoom: 1.4, filter: ["==", ["get", "k"], "c"], layout: { "text-field": ["get", "n"], "text-font": font, "text-size": ["interpolate", ["linear"], ["zoom"], 1.4, 11, 4, 15], "text-max-width": 7, "text-padding": 8 }, paint: { "text-color": "#e3e8f2", "text-halo-color": "rgba(8,16,36,.85)", "text-halo-width": 1.3 } },
-        { id: "cities", type: "symbol", source: "labels", minzoom: 3.1, filter: ["==", ["get", "k"], "p"], layout: { "text-field": ["get", "n"], "text-font": font, "text-size": 12 }, paint: { "text-color": "#cfd8ea", "text-halo-color": "rgba(8,16,36,.9)", "text-halo-width": 1.3 } },
+        { id: "countries", type: "symbol", source: "labels", minzoom: 1.4, filter: ["==", ["get", "k"], "c"], layout: { "text-field": LANG === "en" ? ["coalesce", ["get", "e"], ["get", "n"]] : ["get", "n"], "text-font": font, "text-size": ["interpolate", ["linear"], ["zoom"], 1.4, 11, 4, 15], "text-max-width": 7, "text-padding": 8 }, paint: { "text-color": "#e3e8f2", "text-halo-color": "rgba(8,16,36,.85)", "text-halo-width": 1.3 } },
+        { id: "cities", type: "symbol", source: "labels", minzoom: 3.1, filter: ["==", ["get", "k"], "p"], layout: { "text-field": LANG === "en" ? ["coalesce", ["get", "e"], ["get", "n"]] : ["get", "n"], "text-font": font, "text-size": 12 }, paint: { "text-color": "#cfd8ea", "text-halo-color": "rgba(8,16,36,.9)", "text-halo-width": 1.3 } },
         { id: "clusters", type: "circle", source: "places", filter: ["has", "point_count"], paint: { "circle-color": "#fff", "circle-radius": ["step", ["get", "point_count"], 18, 4, 22], "circle-stroke-color": "rgba(255,255,255,.25)", "circle-stroke-width": 7 } },
         { id: "cluster-n", type: "symbol", source: "places", filter: ["has", "point_count"], layout: { "text-field": ["to-string", ["get", "point_count"]], "text-font": bold, "text-size": 16, "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": "#0b0b0c" } },
         ...[false, true].map((s) => ({
@@ -783,7 +847,7 @@ function select(i) {
   const p = PLACES[i];
   map.flyTo({ center: p.ll, zoom: 7.2, pitch: 45, bearing: 0, duration: reduce ? 0 : 2200, essential: true, padding: { bottom: 260, top: 40, left: 0, right: 0 } });
   $("pIc").textContent = p.e; $("pName").textContent = p.n;
-  $("pMeta").innerHTML = `${CATS[p.cat] || "📍"} ${p.cat} · ${p.c}<br><em>${p.pl}</em> · ${p.v}`;
+  $("pMeta").innerHTML = `${CATS[p.cat] || "📍"} ${catName(p.cat)} · ${p.c}<br><em>${p.pl}</em> · ${p.v}`;
   const same = PLACES.map((q, k) => [q, k]).filter(([q]) => q.g === p.g);
   $("pOthers").innerHTML = same.length > 1 ? same.map(([q, k]) => `<button type="button" data-i="${k}" aria-pressed="${k === i}">${q.e} ${q.n}</button>`).join("") : "";
   $("pOthers").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => select(+b.dataset.i)));
@@ -808,13 +872,15 @@ $("recenter").addEventListener("click", overview);
 
 // filtres par type de lieu, avec compteurs (comme les puces de l'app)
 const counts = PLACES.reduce((m, p) => ((m[p.cat] = (m[p.cat] || 0) + 1), m), {});
-$("filters").innerHTML = `<button type="button" data-c="" aria-pressed="true">Tout afficher <span class="c">${PLACES.length}</span></button>` +
-  Object.keys(counts).map((c) => `<button type="button" data-c="${c}" aria-pressed="false">${CATS[c]} ${c} <span class="c">${counts[c]}</span></button>`).join("");
+$("filters").innerHTML = `<button type="button" data-c="" aria-pressed="true">${T("Tout afficher", "Show all")} <span class="c">${PLACES.length}</span></button>` +
+  Object.keys(counts).map((c) => `<button type="button" data-c="${c}" aria-pressed="false">${CATS[c]} ${catName(c)} <span class="c">${counts[c]}</span></button>`).join("");
+const countSub = (n) => T("dans " + n + " villes · exemples", "in " + n + " cities · examples");
+$("countWord").textContent = T("lieux", "places"); $("countSub").textContent = countSub(new Set(PLACES.map((p) => p.c)).size);
 $("filters").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
   filter = b.dataset.c || null;
   $("filters").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   const n = PLACES.filter((p) => !filter || p.cat === filter);
-  $("count").textContent = n.length; $("countSub").textContent = "dans " + new Set(n.map((p) => p.c)).size + " villes · exemples";
+  $("count").textContent = n.length; $("countWord").textContent = LANG === "fr" ? (n.length > 1 ? "lieux" : "lieu") : (n.length === 1 ? "place" : "places"); $("countSub").textContent = countSub(new Set(n.map((p) => p.c)).size);
   if (sel >= 0 && filter && PLACES[sel].cat !== filter) deselect();
   refresh();
 }));
@@ -824,8 +890,8 @@ $("search").addEventListener("keydown", (e) => {
   if (e.key !== "Enter") return;
   const q = e.target.value.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
   if (!q) return;
-  const i = PLACES.findIndex((p) => (p.n + " " + p.c + " " + p.cat).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").includes(q));
-  if (i >= 0) { e.target.blur(); select(i); } else { e.target.value = ""; e.target.placeholder = "Aucun lieu pour « " + q + " »"; }
+  const i = PLACES.findIndex((p) => (p.n + " " + p.c + " " + p.cat + " " + catName(p.cat)).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").includes(q));
+  if (i >= 0) { e.target.blur(); select(i); } else { e.target.value = ""; e.target.placeholder = T("Aucun lieu pour « " + q + " »", "No place for “" + q + "”"); }
 });
 
 const gio = "IntersectionObserver" in window ? new IntersectionObserver((es) => { if (es[0].isIntersecting) { gio.disconnect(); startGlobe(); } }, { rootMargin: "400px" }) : null;

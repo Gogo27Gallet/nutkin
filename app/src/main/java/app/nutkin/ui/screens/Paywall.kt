@@ -1,5 +1,6 @@
 package app.nutkin.ui.screens
 
+import app.nutkin.core.tr
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -71,7 +72,7 @@ class PaywallViewModel(private val billing: BillingManager) : ViewModel() {
 
     fun buy(activity: Activity) {
         if (!billing.isConfigured) {
-            _state.update { it.copy(message = "Les achats ne sont pas encore branchés dans cette version.") }
+            _state.update { it.copy(message = tr("Les achats ne sont pas encore branchés dans cette version.", "Purchases aren't connected in this version yet.")) }
             return
         }
         viewModelScope.launch {
@@ -93,7 +94,7 @@ class PaywallViewModel(private val billing: BillingManager) : ViewModel() {
             val found = billing.restore()
             _state.update {
                 if (found) it.copy(busy = false, unlocked = true)
-                else it.copy(busy = false, message = "Aucun achat à restaurer pour ce compte Google Play.")
+                else it.copy(busy = false, message = tr("Aucun achat à restaurer pour ce compte Google Play.", "No purchase to restore for this Google Play account."))
             }
         }
     }
@@ -114,10 +115,13 @@ fun parsePrice(p: String): Double? = Regex("(\\d+(?:[.,]\\d{1,2})?)").find(p.rep
 /** Prix mensuel équivalent et remise réelle de l'annuel, calculés depuis les vrais prix (jamais inventés). */
 fun annualMath(annual: String, monthly: String): Pair<String?, String?> {
     val a = parsePrice(annual) ?: return null to null
-    val perMonth = String.format(Locale.FRANCE, "%.2f", a / 12).replace('.', ',') + " €"
+    // même écriture que le vrai prix (« 39,99 € » → « 3,33 € », « $39.99 » → « $3.33 ») : on remplace juste le nombre
+    val num = Regex("\\d+(?:[.,]\\d{1,2})?").find(annual)?.value ?: return null to null
+    val value = String.format(Locale.US, "%.2f", a / 12).let { if (',' in num) it.replace('.', ',') else it }
+    val perMonth = annual.replaceFirst(num, value)
     val m = parsePrice(monthly)
     val pct = if (m != null && m > 0) (100 - a / (m * 12) * 100).toInt() else null
-    return "soit $perMonth par mois" to pct?.takeIf { it >= 5 }?.let { "−$it %" }
+    return tr("soit $perMonth par mois", "just $perMonth/month") to pct?.takeIf { it >= 5 }?.let { tr("−$it %", "−$it%") }
 }
 
 /**
@@ -149,7 +153,7 @@ fun PaywallScreen(vm: PaywallViewModel, onClose: () -> Unit, onUnlocked: () -> U
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Nutkin Pro", Modifier.weight(1f).padding(start = 4.dp), style = NkText.label, color = NK.accent)
-                NkIconButton("close", "Fermer l'offre", onClose, style = IconButtonStyle.Gray)
+                NkIconButton("close", tr("Fermer l'offre", "Close the offer"), onClose, style = IconButtonStyle.Gray)
             }
 
             // rien rangé encore (fin d'onboarding) : un anneau vide ne dit rien, on montre plutôt des trouvailles
@@ -157,14 +161,14 @@ fun PaywallScreen(vm: PaywallViewModel, onClose: () -> Unit, onUnlocked: () -> U
             else UsageRing(count, Modifier.enter(60))
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 RevealText(
-                    if (name.isBlank()) "Garde tout. Sans limite." else "$name, garde tout. Sans limite.",
+                    if (name.isBlank()) tr("Garde tout. Sans limite.", "Keep everything. No limits.") else tr("$name, garde tout. Sans limite.", "$name, keep everything. No limits."),
                     NkText.title1, NK.ink, center = true, delayMs = 120, stepMs = 70,
                 )
                 Text(
                     when {
-                        left == 0 -> "Tu as rempli tes $FREE_LIMIT trouvailles gratuites. Rien ne disparaît : Pro ouvre juste la suite."
-                        count == 0 -> "Les $FREE_LIMIT premières trouvailles sont offertes. Pro enlève la limite, pour toujours."
-                        else -> "Encore $left ${if (left > 1) "trouvailles gratuites" else "trouvaille gratuite"}. Avec Pro, plus jamais de compteur."
+                        left == 0 -> tr("Tu as rempli tes $FREE_LIMIT trouvailles gratuites. Rien ne disparaît : Pro ouvre juste la suite.", "You've filled your $FREE_LIMIT free finds. Nothing disappears: Pro just opens up what's next.")
+                        count == 0 -> tr("Les $FREE_LIMIT premières trouvailles sont offertes. Pro enlève la limite, pour toujours.", "Your first $FREE_LIMIT finds are free. Pro removes the limit, for good.")
+                        else -> tr("Encore $left ${if (left > 1) "trouvailles gratuites" else "trouvaille gratuite"}. Avec Pro, plus jamais de compteur.", "$left free ${if (left == 1) "find" else "finds"} left. With Pro, no more counting.")
                     },
                     style = NkText.body, color = NK.muted, textAlign = TextAlign.Center, modifier = Modifier.enter(380),
                 )
@@ -174,15 +178,15 @@ fun PaywallScreen(vm: PaywallViewModel, onClose: () -> Unit, onUnlocked: () -> U
 
             Column(Modifier.fillMaxWidth().enter(600), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 PlanRow(
-                    "Annuel", annual, "par an", perMonth, badge = discount?.let { "$it · Le plus choisi" } ?: "Le plus choisi",
-                    note = "3 jours gratuits", selected = isAnnual,
+                    tr("Annuel", "Yearly"), annual, tr("par an", "per year"), perMonth, badge = discount?.let { tr("$it · Le plus choisi", "$it · Most popular") } ?: tr("Le plus choisi", "Most popular"),
+                    note = tr("3 jours gratuits", "3 days free"), selected = isAnnual,
                 ) { haptics.tick(); vm.select(Plan.Annual) }
-                PlanRow("Mensuel", monthly, "par mois", "Sans engagement", badge = null, note = null, selected = !isAnnual) { haptics.tick(); vm.select(Plan.Monthly) }
+                PlanRow(tr("Mensuel", "Monthly"), monthly, tr("par mois", "per month"), tr("Sans engagement", "No commitment"), badge = null, note = null, selected = !isAnnual) { haptics.tick(); vm.select(Plan.Monthly) }
             }
 
             if (isAnnual) TrialSteps(annual, Modifier.enter(700))
             Text(
-                "Sans Pro, tout reste à toi : tes trouvailles, la carte et le tri automatique, gratuitement.",
+                tr("Sans Pro, tout reste à toi : tes trouvailles, la carte et le tri automatique, gratuitement.", "Without Pro, it's all still yours: your finds, the map and auto-sorting, for free."),
                 style = NkText.small, color = NK.muted, textAlign = TextAlign.Center, modifier = Modifier.enter(760),
             )
         }
@@ -196,16 +200,16 @@ fun PaywallScreen(vm: PaywallViewModel, onClose: () -> Unit, onUnlocked: () -> U
         ) {
             if (state.message != null) Text(state.message!!, style = NkText.small, color = NK.red, textAlign = TextAlign.Center)
             NkButton(
-                if (isAnnual) "Essayer 3 jours gratuits" else "Passer à Pro", { haptics.tick(); context.findActivity()?.let(vm::buy) },
+                if (isAnnual) tr("Essayer 3 jours gratuits", "Try 3 days free") else tr("Passer à Pro", "Go Pro"), { haptics.tick(); context.findActivity()?.let(vm::buy) },
                 full = true, enabled = !state.busy, trailingIcon = "arrow_forward",
             )
             Text(
-                if (isAnnual) "Rien à payer aujourd'hui. Puis $annual par an, annulable à tout moment dans Google Play."
-                else "$monthly par mois, sans engagement. Annulable à tout moment dans Google Play.",
+                if (isAnnual) tr("Rien à payer aujourd'hui. Puis $annual par an, annulable à tout moment dans Google Play.", "Nothing to pay today. Then $annual per year, cancel anytime in Google Play.")
+                else tr("$monthly par mois, sans engagement. Annulable à tout moment dans Google Play.", "$monthly per month, no commitment. Cancel anytime in Google Play."),
                 style = NkText.caption, color = NK.muted, textAlign = TextAlign.Center,
             )
             Text(
-                "Restaurer mes achats",
+                tr("Restaurer mes achats", "Restore purchases"),
                 Modifier.heightIn(min = 44.dp).clip(NkShapes.pill).clickable(role = Role.Button, enabled = !state.busy, onClick = vm::restore)
                     .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 12.dp),
                 style = NkText.label, color = NK.ink2,
@@ -222,7 +226,7 @@ private fun UsageRing(count: Int, modifier: Modifier = Modifier) {
     LaunchedEffect(target) { p.animateTo(target, tween(1_100)) }
     val track = NK.surfaceDeep; val accent = NK.accent
     Box(
-        modifier.size(132.dp).semantics(mergeDescendants = true) { contentDescription = "$count trouvailles sur $FREE_LIMIT gratuites" },
+        modifier.size(132.dp).semantics(mergeDescendants = true) { contentDescription = tr("$count trouvailles sur $FREE_LIMIT gratuites", "$count of $FREE_LIMIT free finds") },
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
@@ -236,7 +240,7 @@ private fun UsageRing(count: Int, modifier: Modifier = Modifier) {
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             CountUp(count, NkText.title1, NK.ink, durationMs = 1_000)
-            Text("sur $FREE_LIMIT", style = NkText.small, color = NK.muted)
+            Text(tr("sur $FREE_LIMIT", "of $FREE_LIMIT"), style = NkText.small, color = NK.muted)
         }
     }
 }
@@ -281,15 +285,15 @@ private fun PlanRow(title: String, price: String, period: String, detail: String
 @Composable
 private fun TrialSteps(annualPrice: String, modifier: Modifier = Modifier, today: java.time.LocalDate = java.time.LocalDate.now()) {
     val context = LocalContext.current
-    val fmt = remember { java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.FRANCE) }
+    val fmt = remember { java.time.format.DateTimeFormatter.ofPattern(if (app.nutkin.core.Lang.fr) "d MMM" else "MMM d", app.nutkin.core.Lang.locale) }
     val end = today.plusDays(3)
     val steps = listOf(
-        Triple("🔓", "Aujourd'hui", "Tout est débloqué"),
-        Triple("🔔", end.minusDays(1).format(fmt), "Dernier jour pour annuler sans payer"),
-        Triple("⭐", end.format(fmt), "$annualPrice pour l'année"),
+        Triple("🔓", tr("Aujourd'hui", "Today"), tr("Tout est débloqué", "Everything unlocked")),
+        Triple("🔔", end.minusDays(1).format(fmt), tr("Dernier jour pour annuler sans payer", "Last day to cancel for free")),
+        Triple("⭐", end.format(fmt), tr("$annualPrice pour l'année", "$annualPrice for the year")),
     )
     Column(modifier.fillMaxWidth().clip(NkShapes.card).background(NK.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Comment marche l'essai", style = NkText.bodyStrong, color = NK.ink)
+        Text(tr("Comment marche l'essai", "How the trial works"), style = NkText.bodyStrong, color = NK.ink)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             steps.forEachIndexed { i, (emoji, title, body) ->
                 Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -310,7 +314,7 @@ private fun TrialSteps(annualPrice: String, modifier: Modifier = Modifier, today
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             NkIcon("add", size = 18.dp, tint = NK.accent)
-            Text("Me le rappeler dans mon agenda", style = NkText.label, color = NK.accent)
+            Text(tr("Me le rappeler dans mon agenda", "Remind me in my calendar"), style = NkText.label, color = NK.accent)
         }
     }
 }
@@ -320,8 +324,8 @@ private fun addTrialReminder(context: Context, day: java.time.LocalDate) {
     val start = day.atTime(10, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
     val intent = android.content.Intent(android.content.Intent.ACTION_INSERT)
         .setData(android.provider.CalendarContract.Events.CONTENT_URI)
-        .putExtra(android.provider.CalendarContract.Events.TITLE, "Nutkin : l'essai gratuit se termine demain")
-        .putExtra(android.provider.CalendarContract.Events.DESCRIPTION, "Pour arrêter sans payer : Google Play > Paiements et abonnements > Abonnements.")
+        .putExtra(android.provider.CalendarContract.Events.TITLE, tr("Nutkin : l'essai gratuit se termine demain", "Nutkin: your free trial ends tomorrow"))
+        .putExtra(android.provider.CalendarContract.Events.DESCRIPTION, tr("Pour arrêter sans payer : Google Play > Paiements et abonnements > Abonnements.", "To stop without paying: Google Play > Payments & subscriptions > Subscriptions."))
         .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
         .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, start + 15 * 60_000)
     runCatching { context.startActivity(intent) }
@@ -334,10 +338,10 @@ private fun addTrialReminder(context: Context, day: java.time.LocalDate) {
 @Composable
 internal fun WhatYouGet(syncAvailable: Boolean, modifier: Modifier = Modifier) {
     val rows = buildList {
-        add(Triple("♾️", "Trouvailles sans limite", "Garde tout ce que tu veux, plus de compteur"))
-        add(Triple("🌍", "Tous tes lieux sur le globe", "Chaque adresse épinglée, jusqu'à la rue"))
-        add(Triple("✨", "Rangé tout seul", "La bonne playlist choisie à chaque partage"))
-        if (syncAvailable) add(Triple("🔄", "Sur tous tes appareils", "Synchronisé avec un simple code par e-mail"))
+        add(Triple("♾️", tr("Trouvailles sans limite", "Unlimited finds"), tr("Garde tout ce que tu veux, plus de compteur", "Keep everything you want, no more counting")))
+        add(Triple("🌍", tr("Tous tes lieux sur le globe", "All your places on the globe"), tr("Chaque adresse épinglée, jusqu'à la rue", "Every address pinned, down to the street")))
+        add(Triple("✨", tr("Rangé tout seul", "Sorted for you"), tr("La bonne playlist choisie à chaque partage", "The right playlist picked every time you share")))
+        if (syncAvailable) add(Triple("🔄", tr("Sur tous tes appareils", "On all your devices"), tr("Synchronisé avec un simple code par e-mail", "Synced with a simple code by email")))
     }
     Column(modifier.fillMaxWidth().clip(NkShapes.card).background(NK.surface).padding(vertical = 6.dp)) {
         rows.forEach { (emoji, title, body) ->

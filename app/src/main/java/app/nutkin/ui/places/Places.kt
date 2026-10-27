@@ -70,7 +70,7 @@ data class PlaceUi(
     /** « Restaurant · 4,7 · €€ » (comme une fiche de lieu). */
     val details: String get() = listOfNotNull(
         category.label,
-        rating?.let { String.format(Locale.FRANCE, "%.1f", it) + " ★" },
+        rating?.let { String.format(app.nutkin.core.Lang.locale, "%.1f", it) + " ★" },
         price,
         city.takeIf { it.isNotBlank() && !it.equals(name, true) },
     ).joinToString(" · ")

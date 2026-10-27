@@ -1,5 +1,7 @@
 package app.nutkin.ui
 
+import app.nutkin.core.Lang
+import app.nutkin.core.tr
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -119,6 +121,16 @@ class UiPrefs private constructor(val app: Context) {
         ThemeMode.entries.firstOrNull { it.name == sp.getString("theme_mode", null) } ?: ThemeMode.Light, // clair par défaut : crème et noisette, c'est l'identité de Nutkin
     )
 
+    /** Langue choisie dans Profil : "fr", "en", ou null pour suivre le téléphone. Appliquée tout de suite. */
+    var language: String?
+        get() = languageState.value
+        set(v) {
+            languageState.value = v
+            sp.edit().putString("language", v).apply()
+            Lang.apply(v)
+        }
+    private val languageState = mutableStateOf(sp.getString("language", null)?.takeIf { it == "fr" || it == "en" })
+
     fun addRecentSearch(q: String) {
         val t = q.trim()
         if (t.length < 2) return
@@ -129,9 +141,9 @@ class UiPrefs private constructor(val app: Context) {
     fun replayTips() { coachMapSeen = false; coachAutoSortSeen = false; coachSwipeSeen = false; checklistDismissed = false }
 
     fun clear() {
-        // l'apparence n'est pas une donnée personnelle : elle survit à « Supprimer mes données »
+        // l'apparence et la langue ne sont pas des données personnelles : elles survivent à « Supprimer mes données »
         val theme = themeState.value
-        sp.edit().clear().putString("theme_mode", theme.name).apply()
+        sp.edit().clear().putString("theme_mode", theme.name).putString("language", languageState.value).apply()
         instance = null
     }
 
@@ -163,14 +175,14 @@ object Examples {
 
     private data class Ex(val photo: String, val slug: String, val platform: Platform, val title: String, val caption: String, val author: String, val place: Place)
 
-    private val set = listOf(
-        Ex("pasta", "cuisine", Platform.TikTok, "Pâtes crémeuses au citron en 15 min", "Le plat du soir quand on n'a rien prévu #recette #pates", "@cuisinefacile", Place("Rome", "Italie", 41.9028, 12.4964)),
-        Ex("lisbon", "escapades", Platform.Instagram, "Lisbonne en 3 jours : mon itinéraire", "Miradouros, pastéis et tram 28 #voyage", "@petitsvoyages", Place("Lisbonne", "Portugal", 38.7223, -9.1393)),
-        Ex("table", "tables", Platform.TikTok, "Le bistrot qu'on garde pour nous", "Réservez, c'est petit #restaurant", "@parisgourmand", Place("Paris 11e", "Paris, France", 48.8589, 2.3796)),
-        Ex("run", "mouvement", Platform.YouTube, "Ton premier 5 km en 4 semaines", "Trois sorties par semaine, pas plus #running", "@courirlibre", Place("Bordeaux", "France", 44.8378, -0.5792)),
-        Ex("coffee", "inspirations", Platform.TikTok, "Latte art maison en 2 minutes", "Sans machine pro #diy #cafe", "@cafedumatin", Place("Lyon", "France", 45.7640, 4.8357)),
-        Ex("style", "style", Platform.Instagram, "Une garde-robe en 12 pièces", "Le minimalisme sans s'ennuyer #mode", "@dressingminimal", Place("Marseille", "France", 43.2965, 5.3698)),
-        Ex("roadtrip", "escapades", Platform.YouTube, "Road trip sur la côte basque", "Cinq étapes entre Biarritz et Saint-Jean-de-Luz #roadtrip", "@petitsvoyages", Place("Biarritz", "France", 43.4832, -1.5586)),
+    private val set get() = listOf(
+        Ex("pasta", "cuisine", Platform.TikTok, tr("Pâtes crémeuses au citron en 15 min", "Creamy lemon pasta in 15 min"), tr("Le plat du soir quand on n'a rien prévu #recette #pates", "The weeknight dinner when you've planned nothing #recipe #pasta"), tr("@cuisinefacile", "@easycooking"), Place("Rome", tr("Italie", "Italy"), 41.9028, 12.4964)),
+        Ex("lisbon", "escapades", Platform.Instagram, tr("Lisbonne en 3 jours : mon itinéraire", "Lisbon in 3 days: my itinerary"), tr("Miradouros, pastéis et tram 28 #voyage", "Miradouros, pastéis and tram 28 #travel"), tr("@petitsvoyages", "@littletrips"), Place(tr("Lisbonne", "Lisbon"), "Portugal", 38.7223, -9.1393)),
+        Ex("table", "tables", Platform.TikTok, tr("Le bistrot qu'on garde pour nous", "The bistro we keep to ourselves"), tr("Réservez, c'est petit #restaurant", "Book ahead, it's tiny #restaurant"), tr("@parisgourmand", "@parisfoodie"), Place(tr("Paris 11e", "Paris 11th"), "Paris, France", 48.8589, 2.3796)),
+        Ex("run", "mouvement", Platform.YouTube, tr("Ton premier 5 km en 4 semaines", "Your first 5K in 4 weeks"), tr("Trois sorties par semaine, pas plus #running", "Three runs a week, no more #running"), tr("@courirlibre", "@runfree"), Place("Bordeaux", "France", 44.8378, -0.5792)),
+        Ex("coffee", "inspirations", Platform.TikTok, tr("Latte art maison en 2 minutes", "Homemade latte art in 2 minutes"), tr("Sans machine pro #diy #cafe", "No fancy machine #diy #coffee"), tr("@cafedumatin", "@morningcoffee"), Place("Lyon", "France", 45.7640, 4.8357)),
+        Ex("style", "style", Platform.Instagram, tr("Une garde-robe en 12 pièces", "A 12-piece wardrobe"), tr("Le minimalisme sans s'ennuyer #mode", "Minimalism without the boring #fashion"), tr("@dressingminimal", "@minimalcloset"), Place("Marseille", "France", 43.2965, 5.3698)),
+        Ex("roadtrip", "escapades", Platform.YouTube, tr("Road trip sur la côte basque", "Road trip along the Basque coast"), tr("Cinq étapes entre Biarritz et Saint-Jean-de-Luz #roadtrip", "Five stops between Biarritz and Saint-Jean-de-Luz #roadtrip"), tr("@petitsvoyages", "@littletrips"), Place("Biarritz", "France", 43.4832, -1.5586)),
     )
 
     fun photoRes(save: SaveEntity): Int? = if (!save.isExample) null else when (save.url.removePrefix(PREFIX)) {
@@ -220,7 +232,7 @@ object UndoDeletes {
     class Pending(val ids: List<Long>, val title: String, internal val repo: SaveRepository, internal var job: Job? = null) {
         val id: Long get() = ids.first()
         /** « Trouvaille supprimée » ou « 3 trouvailles supprimées ». */
-        val message: String get() = if (ids.size > 1) "${ids.size} trouvailles supprimées" else "Trouvaille supprimée"
+        val message: String get() = if (ids.size > 1) tr("${ids.size} trouvailles supprimées", "${ids.size} finds deleted") else tr("Trouvaille supprimée", "Find deleted")
     }
 
     var current by mutableStateOf<Pending?>(null)

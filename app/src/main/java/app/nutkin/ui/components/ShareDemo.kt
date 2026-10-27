@@ -1,5 +1,6 @@
 package app.nutkin.ui.components
 
+import app.nutkin.core.tr
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -98,7 +99,7 @@ fun ShareDemo(
     modifier: Modifier = Modifier,
     height: Dp = 400.dp,
     emoji: String = "🍝",
-    collection: String = "À cuisiner",
+    collection: String = tr("À cuisiner", "To cook"),
     goalKey: String? = null,
     frozenAtMs: Int? = null,
     controls: Boolean = true,
@@ -127,7 +128,7 @@ fun ShareDemo(
 
     val w = height * 0.49f
     Column(
-        modifier.semantics(mergeDescendants = true) { contentDescription = "Démonstration : Partager, Nutkin, ta playlist, Rangé." },
+        modifier.semantics(mergeDescendants = true) { contentDescription = tr("Démonstration : Partager, Nutkin, ta playlist, Rangé.", "Demo: Share, Nutkin, your playlist, Saved.") },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -205,7 +206,7 @@ private fun PhoneScreen(t: Float, video: DemoVideo, emoji: String, collection: S
                 Box(Modifier.size(16.dp).clip(NkShapes.pill).background(NK.green), contentAlignment = Alignment.Center) {
                     CheckMark(1f, Modifier.size(11.dp), Mock.white, 1.8.dp)
                 }
-                Text("Rangé dans $emoji $collection", style = mini.copy(fontSize = 9.5.sp), color = Mock.ink, maxLines = 1)
+                Text(tr("Rangé dans $emoji $collection", "Saved in $emoji $collection"), style = mini.copy(fontSize = 9.5.sp), color = Mock.ink, maxLines = 1)
             }
         }
 
@@ -222,9 +223,9 @@ private fun BoxScope.FeedChrome(t: Float, video: DemoVideo, target: (String) -> 
         Box(Modifier.size(width = 14.dp, height = 7.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.9f)))
     }
     Row(Modifier.align(Alignment.TopCenter).padding(top = 28.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-        Text("Abonnements", style = mini.copy(fontSize = 10.sp), color = Color.White.copy(alpha = 0.6f))
+        Text(tr("Abonnements", "Following"), style = mini.copy(fontSize = 10.sp), color = Color.White.copy(alpha = 0.6f))
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("Pour toi", style = mini.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = Color.White)
+            Text(tr("Pour toi", "For You"), style = mini.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = Color.White)
             Box(Modifier.width(16.dp).height(2.dp).clip(NkShapes.pill).background(Color.White))
         }
     }
@@ -240,7 +241,7 @@ private fun BoxScope.FeedChrome(t: Float, video: DemoVideo, target: (String) -> 
         RailAction(RailGlyph.Heart, video.likes, tint = if (liked) Color(0xFFFF4D6D) else Color.White, pop = bump(t, 650, 160))
         RailAction(RailGlyph.Bubble, "318")
         RailAction(RailGlyph.Bookmark, "2 041")
-        RailAction(RailGlyph.Share, "Partager", Modifier.then(target("share")), pop = -bump(t, Tl.SHARE_TAP, 140))
+        RailAction(RailGlyph.Share, tr("Partager", "Share"), Modifier.then(target("share")), pop = -bump(t, Tl.SHARE_TAP, 140))
     }
     // légende
     Column(
@@ -249,7 +250,7 @@ private fun BoxScope.FeedChrome(t: Float, video: DemoVideo, target: (String) -> 
     ) {
         Text(video.author, style = miniBold, color = Color.White)
         Text("${video.title} ${video.tag}", style = mini.copy(fontWeight = FontWeight.Medium, fontSize = 9.5.sp, lineHeight = 12.sp), color = Color.White.copy(alpha = 0.92f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text("♪ son original · ${video.author.drop(1)}", style = mini.copy(fontWeight = FontWeight.Medium), color = Color.White.copy(alpha = 0.75f), maxLines = 1)
+        Text(tr("♪ son original · ${video.author.drop(1)}", "♪ original sound · ${video.author.drop(1)}"), style = mini.copy(fontWeight = FontWeight.Medium), color = Color.White.copy(alpha = 0.75f), maxLines = 1)
     }
     // lecture
     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp).height(2.dp).clip(NkShapes.pill).background(Color.White.copy(alpha = 0.25f))) {
@@ -321,10 +322,10 @@ private fun SystemSheet(t: Float, video: DemoVideo, target: (String) -> Modifier
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Mock.line))
-        Text("Partager avec", style = mini.copy(fontSize = 8.5.sp), color = Mock.muted)
+        Text(tr("Partager avec", "Share with"), style = mini.copy(fontSize = 8.5.sp), color = Mock.muted)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
             ShareApp("Messages") { Box(Modifier.fillMaxSize().background(Color(0xFF2F6BFF)), contentAlignment = Alignment.Center) { Canvas(Modifier.size(16.dp)) { drawRailGlyph(RailGlyph.Bubble, Color.White) } } }
-            ShareApp("E-mail") { Box(Modifier.fillMaxSize().background(Color(0xFFE5483D)), contentAlignment = Alignment.Center) { Envelope() } }
+            ShareApp(tr("E-mail", "Email")) { Box(Modifier.fillMaxSize().background(Color(0xFFE5483D)), contentAlignment = Alignment.Center) { Envelope() } }
             // Nutkin apparaît dans la liste, avec un ressort, puis attire l'œil jusqu'au tap
             val pop = springOut(phase(t, Tl.NUT_POP, 650), damp = 4.5f, freq = 10f)
             val press = 1f - 0.12f * bump(t, Tl.NUT_TAP, 140)
@@ -341,7 +342,7 @@ private fun SystemSheet(t: Float, video: DemoVideo, target: (String) -> Modifier
                 }
                 Text("Nutkin", style = mini.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold), color = Mock.ink.copy(alpha = clamp01(pop)), maxLines = 1)
             }
-            ShareApp("Copier") { Box(Modifier.fillMaxSize().background(Mock.surface), contentAlignment = Alignment.Center) { NkIcon("link", size = 18.dp, tint = Mock.ink) } }
+            ShareApp(tr("Copier", "Copy")) { Box(Modifier.fillMaxSize().background(Mock.surface), contentAlignment = Alignment.Center) { NkIcon("link", size = 18.dp, tint = Mock.ink) } }
         }
         Spacer(Modifier.height(2.dp))
     }
@@ -374,7 +375,7 @@ private fun NutkinSheet(t: Float, video: DemoVideo, emoji: String, collection: S
             Column(Modifier.graphicsLayer { alpha = pickerA; translationY = -12.dp.toPx() * (1f - pickerA) }, verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     LogoMark(16.dp)
-                    Text("Ranger dans Nutkin", style = miniBold, color = Mock.ink)
+                    Text(tr("Ranger dans Nutkin", "Save to Nutkin"), style = miniBold, color = Mock.ink)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
                     DemoPhoto(video.photo, Modifier.size(width = 40.dp, height = 52.dp).clip(RoundedCornerShape(9.dp)))
@@ -403,7 +404,7 @@ private fun NutkinSheet(t: Float, video: DemoVideo, emoji: String, collection: S
                     Modifier.fillMaxWidth().height(32.dp).then(target("save")).graphicsLayer { scaleX = press; scaleY = press }
                         .clip(NkShapes.pill).background(if (t >= Tl.CHIP_TAP) Mock.ink else Color(0xFFA6A6AB)),
                     contentAlignment = Alignment.Center,
-                ) { Text("Ranger", style = miniBold.copy(fontSize = 10.5.sp), color = Mock.white) }
+                ) { Text(tr("Ranger", "Save"), style = miniBold.copy(fontSize = 10.5.sp), color = Mock.white) }
             }
             // la confirmation, à la même place
             if (doneA > 0f) Column(
@@ -414,7 +415,7 @@ private fun NutkinSheet(t: Float, video: DemoVideo, emoji: String, collection: S
                 Box(Modifier.size(40.dp).graphicsLayer { scaleX = pop; scaleY = pop }.clip(NkShapes.pill).background(Mock.ink), contentAlignment = Alignment.Center) {
                     CheckMark(easeOut(phase(t, Tl.DONE + 180, 380)), Modifier.size(22.dp), Mock.white, 2.6.dp)
                 }
-                Text("Rangé", style = miniBold.copy(fontSize = 14.sp, lineHeight = 17.sp), color = Mock.ink)
+                Text(tr("Rangé", "Saved"), style = miniBold.copy(fontSize = 14.sp, lineHeight = 17.sp), color = Mock.ink)
                 PlaylistCounter(t, video, emoji, collection)
             }
         }
@@ -446,8 +447,8 @@ private fun PlaylistCounter(t: Float, video: DemoVideo, emoji: String, collectio
             Text("$emoji $collection", style = miniBold.copy(fontSize = 9.5.sp, lineHeight = 12.sp), color = Mock.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Box(Modifier.height(11.dp)) {
                 val style = mini.copy(fontSize = 8.5.sp, lineHeight = 11.sp)
-                Text("${video.count} trouvailles", Modifier.graphicsLayer { translationY = -roll * 11.dp.toPx(); alpha = 1f - roll }, style = style, color = Mock.muted, maxLines = 1)
-                Text("${video.count + 1} trouvailles", Modifier.graphicsLayer { translationY = (1f - roll) * 11.dp.toPx(); alpha = roll }, style = style, color = NK.green, maxLines = 1)
+                Text(tr("${video.count} trouvailles", "${video.count} finds"), Modifier.graphicsLayer { translationY = -roll * 11.dp.toPx(); alpha = 1f - roll }, style = style, color = Mock.muted, maxLines = 1)
+                Text(tr("${video.count + 1} trouvailles", "${video.count + 1} finds"), Modifier.graphicsLayer { translationY = (1f - roll) * 11.dp.toPx(); alpha = roll }, style = style, color = NK.green, maxLines = 1)
             }
         }
         Text(
@@ -513,10 +514,10 @@ private fun DemoControls(t: Float, modifier: Modifier = Modifier, onReplay: () -
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             val caption = when (step) {
-                0 -> "Touche Partager"
-                1 -> "Choisis Nutkin"
-                2 -> "Choisis ta playlist, puis Ranger"
-                else -> if (t < Tl.DISMISS) "C'est rangé" else "Et tu restes dans ton app"
+                0 -> tr("Touche Partager", "Tap Share")
+                1 -> tr("Choisis Nutkin", "Pick Nutkin")
+                2 -> tr("Choisis ta playlist, puis Ranger", "Pick your playlist, then Save")
+                else -> if (t < Tl.DISMISS) tr("C'est rangé", "It's saved") else tr("Et tu restes dans ton app", "And you stay in your app")
             }
             AnimatedContent(
                 step to caption, Modifier.weight(1f),
@@ -537,7 +538,7 @@ private fun DemoControls(t: Float, modifier: Modifier = Modifier, onReplay: () -
                 horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 NkIcon("restart_alt", size = 18.dp, tint = NK.ink)
-                Text("Revoir", style = NkText.label, color = NK.ink)
+                Text(tr("Revoir", "Replay"), style = NkText.label, color = NK.ink)
             }
         }
     }

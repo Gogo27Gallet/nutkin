@@ -4,38 +4,40 @@ package app.nutkin.core
  * Genre d'un lieu, déduit des balises OpenStreetMap (Nominatim) ou, à défaut, des mots de la légende.
  * [label] et [emoji] s'affichent tels quels (« 🍽️ Restaurant »). Le nom de l'enum est stocké en base : ne pas renommer.
  */
-enum class PlaceCategory(val label: String, val emoji: String, val family: Family) {
-    RESTAURANT("Restaurant", "🍽️", Family.FOOD),
-    CAFE("Café", "☕", Family.FOOD),
-    BAR("Bar", "🍸", Family.FOOD),
-    BAKERY("Boulangerie-pâtisserie", "🥐", Family.FOOD),
-    ICE_CREAM("Glacier", "🍦", Family.FOOD),
-    FAST_FOOD("Fast-food", "🍔", Family.FOOD),
-    NIGHTCLUB("Boîte de nuit", "🪩", Family.OUTING),
-    HOTEL("Hôtel", "🏨", Family.TRAVEL),
-    MUSEUM("Musée", "🏛️", Family.TRAVEL),
-    MONUMENT("Monument", "🗼", Family.TRAVEL),
-    WORSHIP("Lieu de culte", "⛪", Family.TRAVEL),
-    VIEWPOINT("Point de vue", "🌄", Family.TRAVEL),
-    ATTRACTION("À visiter", "🎡", Family.TRAVEL),
-    BEACH("Plage", "🏖️", Family.TRAVEL),
-    PARK("Parc", "🌳", Family.TRAVEL),
-    NATURE("Nature et rando", "🥾", Family.TRAVEL),
-    SHOP("Boutique", "🛍️", Family.SHOPPING),
-    MARKET("Marché", "🧺", Family.FOOD),
-    SUPERMARKET("Supermarché", "🛒", Family.SHOPPING),
-    GYM("Salle de sport", "🏋️", Family.SPORT),
-    SPA("Spa", "💆", Family.SPORT),
-    CINEMA("Cinéma", "🎬", Family.OUTING),
-    THEATRE("Théâtre", "🎭", Family.OUTING),
-    STATION("Gare", "🚉", Family.TRAVEL),
-    AIRPORT("Aéroport", "✈️", Family.TRAVEL),
-    CITY("Ville", "🏙️", Family.TRAVEL),
-    REGION("Région", "🗺️", Family.TRAVEL),
-    COUNTRY("Pays", "🌍", Family.TRAVEL),
-    OTHER("Lieu", "📍", Family.OTHER);
+enum class PlaceCategory(private val fr: String, private val en: String, val emoji: String, val family: Family) {
+    RESTAURANT("Restaurant", "Restaurant", "🍽️", Family.FOOD),
+    CAFE("Café", "Café", "☕", Family.FOOD),
+    BAR("Bar", "Bar", "🍸", Family.FOOD),
+    BAKERY("Boulangerie-pâtisserie", "Bakery", "🥐", Family.FOOD),
+    ICE_CREAM("Glacier", "Ice cream", "🍦", Family.FOOD),
+    FAST_FOOD("Fast-food", "Fast food", "🍔", Family.FOOD),
+    NIGHTCLUB("Boîte de nuit", "Nightclub", "🪩", Family.OUTING),
+    HOTEL("Hôtel", "Hotel", "🏨", Family.TRAVEL),
+    MUSEUM("Musée", "Museum", "🏛️", Family.TRAVEL),
+    MONUMENT("Monument", "Landmark", "🗼", Family.TRAVEL),
+    WORSHIP("Lieu de culte", "Place of worship", "⛪", Family.TRAVEL),
+    VIEWPOINT("Point de vue", "Viewpoint", "🌄", Family.TRAVEL),
+    ATTRACTION("À visiter", "Attraction", "🎡", Family.TRAVEL),
+    BEACH("Plage", "Beach", "🏖️", Family.TRAVEL),
+    PARK("Parc", "Park", "🌳", Family.TRAVEL),
+    NATURE("Nature et rando", "Nature & hiking", "🥾", Family.TRAVEL),
+    SHOP("Boutique", "Shop", "🛍️", Family.SHOPPING),
+    MARKET("Marché", "Market", "🧺", Family.FOOD),
+    SUPERMARKET("Supermarché", "Supermarket", "🛒", Family.SHOPPING),
+    GYM("Salle de sport", "Gym", "🏋️", Family.SPORT),
+    SPA("Spa", "Spa", "💆", Family.SPORT),
+    CINEMA("Cinéma", "Cinema", "🎬", Family.OUTING),
+    THEATRE("Théâtre", "Theater", "🎭", Family.OUTING),
+    STATION("Gare", "Train station", "🚉", Family.TRAVEL),
+    AIRPORT("Aéroport", "Airport", "✈️", Family.TRAVEL),
+    CITY("Ville", "City", "🏙️", Family.TRAVEL),
+    REGION("Région", "Region", "🗺️", Family.TRAVEL),
+    COUNTRY("Pays", "Country", "🌍", Family.TRAVEL),
+    OTHER("Lieu", "Place", "📍", Family.OTHER);
 
     enum class Family { FOOD, TRAVEL, OUTING, SHOPPING, SPORT, OTHER }
+
+    val label: String get() = tr(fr, en)
 
     val isArea: Boolean get() = this == CITY || this == REGION || this == COUNTRY
 

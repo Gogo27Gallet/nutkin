@@ -1,5 +1,6 @@
 package app.nutkin.ui.components
 
+import app.nutkin.core.tr
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -114,9 +115,9 @@ fun WelcomeStack(modifier: Modifier = Modifier) {
     // les cartes des côtés gardent leur étiquette en haut, côté extérieur : la carte du milieu ne la cache jamais
     class Card(val photo: Int, val title: String, val tag: String, val angle: Float, val dx: Float, val dy: Float, val width: Float, val tagAt: Alignment)
     val cards = listOf(
-        Card(app.nutkin.R.drawable.nk_photo_pasta, "Pâtes au citron", "🍝 À cuisiner", -11f, -0.29f, 0.14f, 0.40f, Alignment.TopStart),
-        Card(app.nutkin.R.drawable.nk_photo_coffee, "Le café caché", "☕ Café", 10f, 0.29f, 0.16f, 0.40f, Alignment.TopEnd),
-        Card(app.nutkin.R.drawable.nk_photo_lisbon, "Lisbonne en 3 jours", "📍 Lisbonne", -1.5f, 0f, -0.05f, 0.46f, Alignment.BottomStart),
+        Card(app.nutkin.R.drawable.nk_photo_pasta, tr("Pâtes au citron", "Lemon pasta"), tr("🍝 À cuisiner", "🍝 To cook"), -11f, -0.29f, 0.14f, 0.40f, Alignment.TopStart),
+        Card(app.nutkin.R.drawable.nk_photo_coffee, tr("Le café caché", "The hidden café"), "☕ Café", 10f, 0.29f, 0.16f, 0.40f, Alignment.TopEnd),
+        Card(app.nutkin.R.drawable.nk_photo_lisbon, tr("Lisbonne en 3 jours", "Lisbon in 3 days"), tr("📍 Lisbonne", "📍 Lisbon"), -1.5f, 0f, -0.05f, 0.46f, Alignment.BottomStart),
     )
     val reduced = LocalReducedMotion.current
     val drops = remember { cards.map { Animatable(if (reduced) 1f else 0f) } }
@@ -170,7 +171,7 @@ private operator fun Dp.times(f: Float): Dp = Dp(value * f)
 
 /** Une vidéo passe sous un faisceau, l'app en tire un titre, un lieu, une collection. */
 @Composable
-fun ScanDemo(modifier: Modifier = Modifier, emoji: String = "🍝", playlist: String = "À cuisiner", onDone: () -> Unit = {}) {
+fun ScanDemo(modifier: Modifier = Modifier, emoji: String = "🍝", playlist: String = tr("À cuisiner", "To cook"), onDone: () -> Unit = {}) {
     val progress = remember { Animatable(0f) }
     val beam = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
@@ -182,7 +183,7 @@ fun ScanDemo(modifier: Modifier = Modifier, emoji: String = "🍝", playlist: St
         if (!reducedBeam) while (true) { beam.animateTo(1f, tween(1_100, easing = FastOutSlowInEasing)); beam.animateTo(0f, tween(1_100, easing = FastOutSlowInEasing)) }
     }
     val pct = (progress.value * 100).toInt()
-    val phase = when { pct < 30 -> "Lecture du lien"; pct < 60 -> "Récupération de la vidéo"; pct < 90 -> "Choix de la playlist"; else -> "Rangé" }
+    val phase = when { pct < 30 -> tr("Lecture du lien", "Reading the link"); pct < 60 -> tr("Récupération de la vidéo", "Fetching the video"); pct < 90 -> tr("Choix de la playlist", "Picking the playlist"); else -> tr("Rangé", "Saved") }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Box(Modifier.size(width = 230.dp, height = 250.dp), contentAlignment = Alignment.Center) {
             // la carte de la vidéo
@@ -216,13 +217,13 @@ fun ScanDemo(modifier: Modifier = Modifier, emoji: String = "🍝", playlist: St
                 drawLine(NK.accent, Offset(l, y), Offset(r, y), 3.dp.toPx(), StrokeCap.Round)
             }
         }
-        Text("Analyse de ta vidéo", style = NkText.title2, color = Mock.ink)
+        Text(tr("Analyse de ta vidéo", "Analyzing your video"), style = NkText.title2, color = Mock.ink)
         AnimatedContent(phase, transitionSpec = { (fadeIn() + slideInVertically { it / 2 }) togetherWith (fadeOut() + slideOutVertically { -it / 2 }) }, label = "phase") {
             Text(it, style = NkText.body, color = Mock.muted)
         }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth()) {
-                Text("Rangement", style = NkText.small, color = Mock.muted, modifier = Modifier.weight(1f))
+                Text(tr("Rangement", "Sorting"), style = NkText.small, color = Mock.muted, modifier = Modifier.weight(1f))
                 Text("$pct %", style = NkText.small, color = NK.accent)
             }
             Box(Modifier.fillMaxWidth().height(10.dp).clip(NkShapes.pill).background(Mock.deep)) {
@@ -403,11 +404,11 @@ fun AutoSortDemo(emoji: String, playlist: String, modifier: Modifier = Modifier,
                 }
             }
         }
-        Result(step >= 1, video.photo, emoji, playlist, "Rangé d'après ${video.tag}", count = video.count)
-        Result(step >= 2, null, "📍", video.place, "Épinglé sur ta carte")
+        Result(step >= 1, video.photo, emoji, playlist, tr("Rangé d'après ${video.tag}", "Sorted from ${video.tag}"), count = video.count)
+        Result(step >= 2, null, "📍", video.place, tr("Épinglé sur ta carte", "Pinned on your map"))
         Row(verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.animation.AnimatedVisibility(step >= 3, Modifier.weight(1f), enter = fadeIn() + slideInVertically { it / 2 }) {
-                Text("Tu peux tout changer d'un tap, avant ou après.", style = NkText.small, color = NK.muted)
+                Text(tr("Tu peux tout changer d'un tap, avant ou après.", "You can change anything in one tap, before or after."), style = NkText.small, color = NK.muted)
             }
             if (step < 3) Spacer(Modifier.weight(1f))
             androidx.compose.animation.AnimatedVisibility(step >= 3, enter = fadeIn() + androidx.compose.animation.scaleIn(spring(0.5f, Spring.StiffnessMedium))) {
@@ -417,7 +418,7 @@ fun AutoSortDemo(emoji: String, playlist: String, modifier: Modifier = Modifier,
                     horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     NkIcon("restart_alt", size = 18.dp, tint = NK.ink)
-                    Text("Revoir", style = NkText.label, color = NK.ink)
+                    Text(tr("Revoir", "Replay"), style = NkText.label, color = NK.ink)
                 }
             }
         }
@@ -454,7 +455,7 @@ private fun Result(visible: Boolean, photo: Int?, emoji: String, title: String, 
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = NkText.bodyStrong, color = NK.ink, maxLines = 1)
-                Text(if (count != null) "$sub · ${count + 1} trouvailles" else sub, style = NkText.small, color = NK.muted, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(if (count != null) tr("$sub · ${count + 1} trouvailles", "$sub · ${count + 1} finds") else sub, style = NkText.small, color = NK.muted, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             if (count != null) Text(
                 "+1", Modifier.graphicsLayer { scaleX = n.value; scaleY = n.value; alpha = n.value.coerceIn(0f, 1f) }.clip(NkShapes.pill).background(NK.greenSoft).padding(horizontal = 8.dp, vertical = 3.dp),

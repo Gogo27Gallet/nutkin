@@ -293,7 +293,7 @@ class MetadataFetcher(private val client: OkHttpClient = defaultClient()) {
         val req = Request.Builder().url(url)
             .header("User-Agent", ua)
             .header("Accept", accept)
-            .header("Accept-Language", "fr-FR,fr;q=0.9,en;q=0.6")
+            .header("Accept-Language", if (Lang.fr) "fr-FR,fr;q=0.9,en;q=0.6" else "en-US,en;q=0.9,fr;q=0.5")
             .build()
         client.newCall(req).execute().use { res ->
             if (!res.isSuccessful) return null

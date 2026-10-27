@@ -1,5 +1,6 @@
 package app.nutkin.core.ai
 
+import app.nutkin.core.tr
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -41,7 +42,7 @@ data class AiResult(
 }
 
 /** Quota atteint (HTTP 429) : on le dit à la personne au lieu d'échouer en silence. */
-class AiQuotaException(message: String = "Quota d'analyses atteint pour aujourd'hui") : Exception(message)
+class AiQuotaException(message: String = tr("Quota d'analyses atteint pour aujourd'hui", "Daily analysis limit reached")) : Exception(message)
 
 interface AiClassifier {
     suspend fun analyze(req: AiRequest): AiResult?
@@ -118,5 +119,5 @@ object AiChooser {
     /** Sous ce seuil, un lieu repéré par les règles est décoché d'office (la personne peut le recocher). */
     const val PLACE_MIN_P = 0.35f
 
-    fun reason(p: Float) = "l'IA · ${(p * 100).toInt()} %"
+    fun reason(p: Float) = app.nutkin.core.tr("l'IA · ${(p * 100).toInt()} %", "AI · ${(p * 100).toInt()}%")
 }

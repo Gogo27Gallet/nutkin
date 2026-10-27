@@ -1,5 +1,6 @@
 package app.nutkin.share
 
+import app.nutkin.core.tr
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -77,8 +78,8 @@ fun ShareSheet(vm: ShareViewModel, onClose: () -> Unit, onPaywall: () -> Unit) {
                 AnimatedContent(state.phase, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "share-phase") { phase ->
                     when (phase) {
                         Phase.Ready -> ReadyContent(state, vm, onClose)
-                        Phase.Saved -> Confirm("Rangé", state.collection?.let { "dans ${it.emoji} ${it.name}" } ?: "dans ta bibliothèque", state)
-                        Phase.Duplicate -> Confirm("Déjà rangé", state.collection?.let { "Il est déjà dans ${it.emoji} ${it.name}" } ?: "Tu l'avais déjà gardé", state)
+                        Phase.Saved -> Confirm(tr("Rangé", "Saved"), state.collection?.let { tr("dans ${it.emoji} ${it.name}", "in ${it.emoji} ${it.name}") } ?: tr("dans ta bibliothèque", "in your library"), state)
+                        Phase.Duplicate -> Confirm(tr("Déjà rangé", "Already saved"), state.collection?.let { tr("Il est déjà dans ${it.emoji} ${it.name}", "It's already in ${it.emoji} ${it.name}") } ?: tr("Tu l'avais déjà gardé", "You'd already kept it"), state)
                         Phase.Limit -> LimitContent(onPaywall, onClose)
                         Phase.NoLink -> NoLinkContent(onClose)
                     }
@@ -97,8 +98,8 @@ private fun ReadyContent(state: ShareState, vm: ShareViewModel, onClose: () -> U
         Row(Modifier.padding(start = 20.dp, end = 8.dp).enter(0, 10.dp), verticalAlignment = Alignment.CenterVertically) {
             LogoMark(28.dp)
             Spacer(Modifier.width(10.dp))
-            Text("Ranger dans Nutkin", Modifier.weight(1f), style = NkText.bodyStrong, color = NK.ink)
-            NkIconButton("close", "Fermer", onClose, style = IconButtonStyle.Gray)
+            Text(tr("Ranger dans Nutkin", "Save to Nutkin"), Modifier.weight(1f), style = NkText.bodyStrong, color = NK.ink)
+            NkIconButton("close", tr("Fermer", "Close"), onClose, style = IconButtonStyle.Gray)
         }
         Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 12.dp),
@@ -108,7 +109,7 @@ private fun ReadyContent(state: ShareState, vm: ShareViewModel, onClose: () -> U
             else PreviewCard(state, Modifier.padding(horizontal = 20.dp).enter(60, 14.dp))
 
             if (state.fetch != Fetch.Loading && state.title.isBlank()) {
-                NkField(state.title, vm::onTitleChange, "Ajoute un titre", icon = "edit", modifier = Modifier.padding(horizontal = 20.dp))
+                NkField(state.title, vm::onTitleChange, tr("Ajoute un titre", "Add a title"), icon = "edit", modifier = Modifier.padding(horizontal = 20.dp))
             }
 
             AiNotices(Modifier.padding(horizontal = 20.dp))
@@ -116,7 +117,7 @@ private fun ReadyContent(state: ShareState, vm: ShareViewModel, onClose: () -> U
             if (app.nutkin.core.Features.PLACES) PlacesSection(state, vm, onAdd = { adding = true })
 
             Column(Modifier.enter(120, 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Label("Dans quelle playlist ?", Modifier.padding(horizontal = 20.dp))
+                Label(tr("Dans quelle playlist ?", "Which playlist?"), Modifier.padding(horizontal = 20.dp))
                 val listState = androidx.compose.foundation.lazy.rememberLazyListState()
                 // La collection proposée (la dernière utilisée) doit être visible sans défiler.
                 LaunchedEffect(state.collectionId, state.collections.size) {
@@ -127,7 +128,7 @@ private fun ReadyContent(state: ShareState, vm: ShareViewModel, onClose: () -> U
                     items(state.collections, key = { it.id }) { c ->
                         NkChip(c.name, c.id == state.collectionId, { vm.onCollection(c.id) }, emoji = c.emoji)
                     }
-                    item { NkChip("Nouvelle", creating, { creating = !creating }, emoji = "＋") }
+                    item { NkChip(tr("Nouvelle", "New"), creating, { creating = !creating }, emoji = "＋") }
                 }
                 AnimatedVisibility(state.autoReason != null, enter = fadeIn() + slideInVertically { -it / 2 }) {
                     AutoReason(state.autoReason.orEmpty(), Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
@@ -137,13 +138,13 @@ private fun ReadyContent(state: ShareState, vm: ShareViewModel, onClose: () -> U
                     var emoji by remember { mutableStateOf("") }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NkField(
-                            name, { name = it }, "Nom de la playlist", label = "Nom de la nouvelle playlist",
+                            name, { name = it }, tr("Nom de la playlist", "Playlist name"), label = tr("Nom de la nouvelle playlist", "New playlist name"),
                             modifier = Modifier.padding(horizontal = 20.dp).padding(top = 6.dp),
                             trailing = {
-                                NkButton("Créer", { vm.createPlaylist(name, emoji.ifBlank { null }); creating = false }, size = ButtonSize.Md, enabled = name.isNotBlank())
+                                NkButton(tr("Créer", "Create"), { vm.createPlaylist(name, emoji.ifBlank { null }); creating = false }, size = ButtonSize.Md, enabled = name.isNotBlank())
                             },
                         )
-                        Label(if (emoji.isBlank()) "Un emoji ? (sinon je t'en propose un)" else "Emoji : $emoji", Modifier.padding(horizontal = 20.dp))
+                        Label(if (emoji.isBlank()) tr("Un emoji ? (sinon je t'en propose un)", "An emoji? (otherwise I'll suggest one)") else tr("Emoji : $emoji", "Emoji: $emoji"), Modifier.padding(horizontal = 20.dp))
                         app.nutkin.ui.EmojiChooser(emoji, { emoji = it }, Modifier.padding(start = 20.dp))
                     }
                 }
@@ -152,7 +153,7 @@ private fun ReadyContent(state: ShareState, vm: ShareViewModel, onClose: () -> U
         val n = state.selectedPlaces.size
         Box(Modifier.fillMaxWidth().height(1.dp).background(NK.line))
         NkButton(
-            if (n > 1) "Ranger avec $n lieux" else "Ranger", vm::onRanger, full = true, enabled = !state.saving,
+            if (n > 1) tr("Ranger avec $n lieux", "Save with $n places") else tr("Ranger", "Save"), vm::onRanger, full = true, enabled = !state.saving,
             modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp).enter(180, 12.dp),
         )
     }
@@ -162,12 +163,12 @@ private fun ReadyContent(state: ShareState, vm: ShareViewModel, onClose: () -> U
 /** « Choisie d'après l'IA · 87 % » avec une étincelle ; sinon « Choisie d'après #recette ». */
 @Composable
 fun AutoReason(reason: String, modifier: Modifier = Modifier) {
-    val ai = reason.startsWith("l'IA") || reason.startsWith("l’IA")
+    val ai = reason.startsWith("l'IA") || reason.startsWith("l’IA") || reason.startsWith("AI ·")
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (ai) Box(Modifier.size(22.dp).clip(NkShapes.pill).background(NK.accentSoft), contentAlignment = Alignment.Center) {
             NkIcon("auto_awesome", size = 14.dp, tint = NK.accent)
         }
-        Text("Choisie d'après $reason", style = NkText.small, color = NK.accent)
+        Text(if (ai) tr("Choisie d'après $reason", "Picked by $reason") else tr("Choisie d'après $reason", "Picked from $reason"), style = NkText.small, color = NK.accent)
     }
 }
 
@@ -185,8 +186,8 @@ private fun AiNotices(modifier: Modifier = Modifier) {
         repeat(10) { if (c.repository.aiQuotaHit && ui.aiQuotaShownDay != today) { quota = true; ui.aiQuotaShownDay = today; return@LaunchedEffect }; delay(600) }
     }
     when {
-        quota -> AiNotice("⏳", "Quota d'analyses atteint pour aujourd'hui", "Le tri se fait sans l'IA jusqu'à demain.", modifier) { quota = false }
-        !c.prefs.aiEnabled && !ui.aiHintSeen -> AiNotice("✨", "Active l'IA dans Profil pour un tri plus juste", null, modifier) { ui.aiHintSeen = true }
+        quota -> AiNotice("⏳", tr("Quota d'analyses atteint pour aujourd'hui", "Daily analysis limit reached"), tr("Le tri se fait sans l'IA jusqu'à demain.", "Sorting works without AI until tomorrow."), modifier) { quota = false }
+        !c.prefs.aiEnabled && !ui.aiHintSeen -> AiNotice("✨", tr("Active l'IA dans Profil pour un tri plus juste", "Turn on AI in Me for sharper sorting"), null, modifier) { ui.aiHintSeen = true }
     }
 }
 
@@ -201,7 +202,7 @@ fun AiNotice(emoji: String, title: String, body: String?, modifier: Modifier = M
             Text(title, style = NkText.label, color = NK.ink)
             if (body != null) Text(body, style = NkText.small, color = NK.muted)
         }
-        NkIconButton("close", "Fermer", onDismiss, style = IconButtonStyle.Plain, tint = NK.muted)
+        NkIconButton("close", tr("Fermer", "Close"), onDismiss, style = IconButtonStyle.Plain, tint = NK.muted)
     }
 }
 
@@ -220,7 +221,7 @@ private fun PreviewCard(state: ShareState, modifier: Modifier = Modifier) {
                 else -> Text(statusLine(state.fetch), style = NkText.small, color = NK.muted)
             }
             Text(
-                "Depuis " + state.platform.label + if (state.author.isNotBlank()) " · ${state.author}" else "",
+                tr("Depuis ", "From ") + state.platform.label + if (state.author.isNotBlank()) " · ${state.author}" else "",
                 style = NkText.small, color = NK.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -253,7 +254,7 @@ private fun PlacesSection(state: ShareState, vm: ShareViewModel, onAdd: () -> Un
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(Modifier.size(32.dp).clip(NkShapes.pill).background(NK.surface), contentAlignment = Alignment.Center) { NkIcon("add_location_alt", size = 18.dp, tint = NK.ink) }
-            Text(if (places.isEmpty()) "Ajouter un lieu" else "Ajouter un autre lieu", style = NkText.label, color = NK.ink)
+            Text(if (places.isEmpty()) tr("Ajouter un lieu", "Add a place") else tr("Ajouter un autre lieu", "Add another place"), style = NkText.label, color = NK.ink)
         }
     }
 }
@@ -267,16 +268,16 @@ fun FoundCard(n: Int, loading: Boolean, modifier: Modifier = Modifier) {
     ) {
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
-                append("On a trouvé ")
+                append(tr("On a trouvé ", "We found "))
                 pushStyle(androidx.compose.ui.text.SpanStyle(color = NK.accent))
-                append(if (n > 1) "$n lieux" else "1 lieu")
+                append(if (n > 1) tr("$n lieux", "$n places") else tr("1 lieu", "1 place"))
                 pop()
                 append(" !")
             },
             style = NkText.title3, color = NK.ink,
         )
         Text(
-            if (loading) "Je les place sur la carte…" else "Voici tout ce qu'on a repéré. Décoche ce que tu ne veux pas garder.",
+            if (loading) tr("Je les place sur la carte…", "Putting them on the map…") else tr("Voici tout ce qu'on a repéré. Décoche ce que tu ne veux pas garder.", "Here's everything we spotted. Uncheck what you don't want to keep."),
             style = NkText.small, color = NK.muted, modifier = if (loading) Modifier.breathe() else Modifier,
         )
     }
@@ -295,7 +296,7 @@ fun PlaceChoiceCard(
             .graphicsLayer { alpha = if (c.selected) 1f else 0.6f },
     ) {
         Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = if (expanded) "Replier" else "Détails", onClick = onExpand).padding(10.dp),
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = if (expanded) tr("Replier", "Collapse") else tr("Détails", "Details"), onClick = onExpand).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(Modifier.size(60.dp).clip(NkShapes.tile).background(NK.paper), contentAlignment = Alignment.Center) {
@@ -310,7 +311,7 @@ fun PlaceChoiceCard(
                     Text(c.emoji, style = NkText.small)
                     Box(Modifier.width(110.dp).height(12.dp).clip(NkShapes.pill).background(NK.surfaceDeep).shimmer())
                 } else Text(
-                    c.emoji + " " + c.subtitle + if (c.status == PlaceStatus.FAILED && !c.located) " · pas encore sur la carte" else "",
+                    c.emoji + " " + c.subtitle + if (c.status == PlaceStatus.FAILED && !c.located) tr(" · pas encore sur la carte", " · not on the map yet") else "",
                     style = NkText.small, color = NK.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -325,14 +326,14 @@ fun PlaceChoiceCard(
                 d?.cuisine?.ifBlank { null }?.let { DetailLine("restaurant", it.replace(';', ',').replace('_', ' ')) }
                 d?.phone?.ifBlank { null }?.let { DetailLine("call", it) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NkButton("Avis et notes", { app.nutkin.ui.MapsIntents.reviews(context, c.name, address ?: c.candidate.context?.name.orEmpty()) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "rate_review")
+                    NkButton(tr("Avis et notes", "Reviews"), { app.nutkin.ui.MapsIntents.reviews(context, c.name, address ?: c.candidate.context?.name.orEmpty()) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "rate_review")
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    d?.website?.ifBlank { null }?.let { w -> NkButton("Site", { app.nutkin.ui.openLink(context, w) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "language") }
-                    if (c.located) NkButton("Voir", { app.nutkin.ui.MapsIntents.open(context, c.candidate.lat!!, c.candidate.lon!!, c.name) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "map")
-                    NkButton("Retirer", onRemove, size = ButtonSize.Md, variant = ButtonVariant.Ghost, icon = "delete")
+                    d?.website?.ifBlank { null }?.let { w -> NkButton(tr("Site", "Website"), { app.nutkin.ui.openLink(context, w) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "language") }
+                    if (c.located) NkButton(tr("Voir", "View"), { app.nutkin.ui.MapsIntents.open(context, c.candidate.lat!!, c.candidate.lon!!, c.name) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "map")
+                    NkButton(tr("Retirer", "Remove"), onRemove, size = ButtonSize.Md, variant = ButtonVariant.Ghost, icon = "delete")
                 }
-                if (address == null && d == null) Text("Pas plus de détails pour l'instant : Nutkin complétera plus tard.", style = NkText.small, color = NK.muted)
+                if (address == null && d == null) Text(tr("Pas plus de détails pour l'instant : Nutkin complétera plus tard.", "No more details for now: Nutkin will fill them in later."), style = NkText.small, color = NK.muted)
             }
         }
     }
@@ -351,7 +352,7 @@ private fun DetailLine(icon: String, text: String) {
 private fun Checkbox(on: Boolean, onToggle: () -> Unit, name: String) {
     Box(
         Modifier.size(48.dp).clickable(role = Role.Checkbox, onClick = onToggle).semantics {
-            selected = on; contentDescription = if (on) "Garder $name" else "$name écarté"
+            selected = on; contentDescription = if (on) tr("Garder $name", "Keep $name") else tr("$name écarté", "$name skipped")
         },
         contentAlignment = Alignment.Center,
     ) {
@@ -378,14 +379,14 @@ private fun AddPlaceSheet(onPick: (app.nutkin.core.Place) -> Unit, onDismiss: ()
         busy = false
     }
     app.nutkin.ui.NkSheet(onDismiss) {
-        Text("Ajouter un lieu", style = NkText.title2, color = NK.ink)
-        NkField(q, { q = it }, "Nom d'un lieu, d'une adresse, d'une ville", icon = "search", label = "Lieu", tone = NK.surface)
-        if (busy) Text("Je cherche…", style = NkText.small, color = NK.muted, modifier = Modifier.breathe())
-        else if (q.trim().length >= 3 && results.isEmpty()) Text("Aucun résultat. Essaie avec la ville.", style = NkText.small, color = NK.muted)
+        Text(tr("Ajouter un lieu", "Add a place"), style = NkText.title2, color = NK.ink)
+        NkField(q, { q = it }, tr("Nom d'un lieu, d'une adresse, d'une ville", "Name of a place, an address, a city"), icon = "search", label = tr("Lieu", "Place"), tone = NK.surface)
+        if (busy) Text(tr("Je cherche…", "Searching…"), style = NkText.small, color = NK.muted, modifier = Modifier.breathe())
+        else if (q.trim().length >= 3 && results.isEmpty()) Text(tr("Aucun résultat. Essaie avec la ville.", "No results. Try with the city."), style = NkText.small, color = NK.muted)
         results.forEach { r ->
             app.nutkin.ui.screens.PlaceRow(r.toPlaceUi(), null) { onPick(app.nutkin.core.Place(r.name, r.address, r.lat, r.lon)) }
         }
-        Text("Recherche © les contributeurs d'OpenStreetMap", style = NkText.caption, color = NK.faint)
+        Text(tr("Recherche © les contributeurs d'OpenStreetMap", "Search © OpenStreetMap contributors"), style = NkText.caption, color = NK.faint)
     }
 }
 
@@ -401,8 +402,8 @@ private fun LinkPreview(state: ShareState, vm: ShareViewModel, modifier: Modifie
             image = state.thumbnailUrl, loading = loading, imageHeight = 132.dp,
         )
         if (nothing) Text(
-            if (state.fetch == Fetch.Offline) "Pas de réseau : l'aperçu se complétera tout seul. Le lien sera bien rangé."
-            else "Aperçu indisponible : le lien sera quand même bien rangé.",
+            if (state.fetch == Fetch.Offline) tr("Pas de réseau : l'aperçu se complétera tout seul. Le lien sera bien rangé.", "No network: the preview will fill in by itself. The link is saved.")
+            else tr("Aperçu indisponible : le lien sera quand même bien rangé.", "Preview unavailable: the link is saved anyway."),
             style = NkText.small, color = NK.muted,
         )
         AnimatedVisibility(app.nutkin.core.Features.PLACES && state.place != null, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
@@ -412,8 +413,8 @@ private fun LinkPreview(state: ShareState, vm: ShareViewModel, modifier: Modifie
 }
 
 private fun statusLine(f: Fetch) = when (f) {
-    Fetch.Offline -> "Pas de réseau. L'aperçu se complétera tout seul."
-    Fetch.Failed -> "Pas d'aperçu pour ce lien. Ajoute un titre si tu veux."
+    Fetch.Offline -> tr("Pas de réseau. L'aperçu se complétera tout seul.", "No network. The preview will fill in by itself.")
+    Fetch.Failed -> tr("Pas d'aperçu pour ce lien. Ajoute un titre si tu veux.", "No preview for this link. Add a title if you like.")
     else -> ""
 }
 
@@ -472,7 +473,7 @@ private fun Confirm(title: String, sub: String, state: ShareState) {
         Text(title, Modifier.enter(250, 12.dp), style = NkText.title1, color = NK.ink)
         Text(sub, Modifier.enter(330, 10.dp), style = NkText.body, color = NK.muted, textAlign = TextAlign.Center)
         val kept = state.selectedPlaces
-        if (app.nutkin.core.Features.PLACES && kept.size > 1) Box(Modifier.enter(420, 10.dp)) { PlaceTag("${kept.size} lieux sur ta carte", true) }
+        if (app.nutkin.core.Features.PLACES && kept.size > 1) Box(Modifier.enter(420, 10.dp)) { PlaceTag(tr("${kept.size} lieux sur ta carte", "${kept.size} places on your map"), true) }
         else if (app.nutkin.core.Features.PLACES && state.place != null) Box(Modifier.enter(420, 10.dp)) { PlaceTag(state.place.name, state.place.located) }
     }
 }
@@ -483,21 +484,21 @@ private fun Modifier.graphicsLayerScale(s: Float) = this.then(Modifier.graphicsL
 private fun LimitContent(onPaywall: () -> Unit, onClose: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         LogoMark(44.dp)
-        Text("Tes 30 places gratuites sont prises", style = NkText.title2, color = NK.ink)
+        Text(tr("Tes 30 places gratuites sont prises", "Your 30 free spots are taken"), style = NkText.title2, color = NK.ink)
         Text(
-            "Passe à Nutkin Pro pour tout garder, sans limite. Ton lien reste prêt : la feuille revient juste après l'achat.",
+            tr("Passe à Nutkin Pro pour tout garder, sans limite. Ton lien reste prêt : la feuille revient juste après l'achat.", "Go Nutkin Pro to keep everything, no limits. Your link stays ready: the sheet comes back right after you buy."),
             style = NkText.body, color = NK.muted,
         )
-        NkButton("Voir l'offre", onPaywall, full = true)
-        NkButton("Fermer", onClose, full = true, variant = ButtonVariant.Ghost, size = ButtonSize.Md)
+        NkButton(tr("Voir l'offre", "See the offer"), onPaywall, full = true)
+        NkButton(tr("Fermer", "Close"), onClose, full = true, variant = ButtonVariant.Ghost, size = ButtonSize.Md)
     }
 }
 
 @Composable
 private fun NoLinkContent(onClose: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Je ne vois pas de lien", style = NkText.title2, color = NK.ink)
-        Text("Partage une vidéo ou une page, pas du texte seul.", style = NkText.body, color = NK.muted)
-        NkButton("Fermer", onClose, full = true, variant = ButtonVariant.Secondary)
+        Text(tr("Je ne vois pas de lien", "I don't see a link"), style = NkText.title2, color = NK.ink)
+        Text(tr("Partage une vidéo ou une page, pas du texte seul.", "Share a video or a page, not just text."), style = NkText.body, color = NK.muted)
+        NkButton(tr("Fermer", "Close"), onClose, full = true, variant = ButtonVariant.Secondary)
     }
 }

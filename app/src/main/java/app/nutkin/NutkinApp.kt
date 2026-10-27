@@ -48,9 +48,16 @@ class NutkinApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        app.nutkin.core.Lang.apply(app.nutkin.ui.UiPrefs.get(this).language)
         app.nutkin.core.Gazetteer.loader = { assets.open("places.tsv").bufferedReader().use { it.readText() } }
         container = AppContainer(this)
         container.billing.start()
         container.sync.start()
+    }
+
+    /** Langue du téléphone changée pendant que l'app tourne : on suit, sauf si Profil l'impose. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        app.nutkin.core.Lang.apply(app.nutkin.ui.UiPrefs.get(this).language)
     }
 }

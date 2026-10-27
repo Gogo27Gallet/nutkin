@@ -1,5 +1,6 @@
 package app.nutkin.ui.screens
 
+import app.nutkin.core.tr
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -137,28 +138,28 @@ fun DetailScreen(id: Long, onBack: () -> Unit, onMap: (Long) -> Unit, onOpenSave
                     )
                     BasicTextField(
                         title, { title = it }, textStyle = NkText.title1.copy(color = NK.ink), cursorBrush = SolidColor(NK.accent),
-                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Titre" },
-                        decorationBox = { inner -> Box { if (title.isEmpty()) Text("Ajoute un titre", style = NkText.title1, color = NK.faint); inner() } },
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Titre", "Title") },
+                        decorationBox = { inner -> Box { if (title.isEmpty()) Text(tr("Ajoute un titre", "Add a title"), style = NkText.title1, color = NK.faint); inner() } },
                     )
                     if (linkLike && s.caption.isNotBlank() && s.caption != s.title) {
                         var expanded by remember(s.id) { mutableStateOf(false) }
                         Text(
                             s.caption, style = NkText.body, color = NK.ink2, maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable(onClickLabel = if (expanded) "Réduire" else "Lire la suite") { expanded = !expanded }.animateContentSize(),
+                            modifier = Modifier.clickable(onClickLabel = if (expanded) tr("Réduire", "Show less") else tr("Lire la suite", "Read more")) { expanded = !expanded }.animateContentSize(),
                         )
                     }
                     if (s.isExample) ExampleNote()
-                    else if (s.metaStatus == MetaStatus.PENDING) Text("Aperçu en attente de réseau : il se complétera tout seul.", style = NkText.small, color = NK.muted)
+                    else if (s.metaStatus == MetaStatus.PENDING) Text(tr("Aperçu en attente de réseau : il se complétera tout seul.", "Preview waiting for network: it will fill in by itself."), style = NkText.small, color = NK.muted)
                     else if (s.metaStatus == MetaStatus.FAILED && s.thumbnailUrl == null) Text(
-                        if (platform == Platform.Web) "Aperçu indisponible, le lien est bien rangé." else "${platform.label} ne donne pas d'aperçu pour ce lien. Le lien est bien gardé.",
+                        if (platform == Platform.Web) tr("Aperçu indisponible, le lien est bien rangé.", "Preview unavailable, the link is saved.") else tr("${platform.label} ne donne pas d'aperçu pour ce lien. Le lien est bien gardé.", "${platform.label} gives no preview for this link. The link is kept."),
                         style = NkText.small, color = NK.muted,
                     )
                 }
 
                 // favori et « fait »
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ToggleChip(if (favorite) "Favori" else "Ajouter aux favoris", if (favorite) "★" else "☆", favorite, Modifier.weight(1f)) { haptics.tick(); flags.toggleFavorite(s) }
-                    ToggleChip(if (done) "Fait" else "À faire", if (done) "✅" else "⏳", done, Modifier.weight(1f), green = true) { haptics.success(); flags.toggleDone(s) }
+                    ToggleChip(if (favorite) tr("Favori", "Favorite") else tr("Ajouter aux favoris", "Add to favorites"), if (favorite) "★" else "☆", favorite, Modifier.weight(1f)) { haptics.tick(); flags.toggleFavorite(s) }
+                    ToggleChip(if (done) tr("Fait", "Done") else tr("À faire", "To do"), if (done) "✅" else "⏳", done, Modifier.weight(1f), green = true) { haptics.success(); flags.toggleDone(s) }
                 }
 
                 // playlist
@@ -167,18 +168,18 @@ fun DetailScreen(id: Long, onBack: () -> Unit, onMap: (Long) -> Unit, onOpenSave
                         StickerTile(col?.emoji ?: "📥", 52.dp, tone = NK.paper)
                         Column(Modifier.weight(1f)) {
                             Label("Playlist")
-                            Text(col?.name ?: "En vrac", style = NkText.bodyStrong, color = NK.ink)
+                            Text(col?.name ?: tr("En vrac", "Unsorted"), style = NkText.bodyStrong, color = NK.ink)
                         }
-                        Text("Changer", style = NkText.label, color = NK.accent)
+                        Text(tr("Changer", "Change"), style = NkText.label, color = NK.accent)
                     }
                 }
 
                 // lieux
                 if (app.nutkin.core.Features.PLACES) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (places.size > 1) "Lieux · ${places.size}" else "Lieu", style = NkText.title3, color = NK.ink, modifier = Modifier.weight(1f).semantics { heading() })
+                        Text(if (places.size > 1) tr("Lieux · ${places.size}", "Places · ${places.size}") else tr("Lieu", "Place"), style = NkText.title3, color = NK.ink, modifier = Modifier.weight(1f).semantics { heading() })
                         if (places.any { it.located }) Text(
-                            "Voir sur la carte", Modifier.heightIn(min = 48.dp).clip(NkShapes.pill).clickable(role = Role.Button) { onMap(s.id) }
+                            tr("Voir sur la carte", "See on the map"), Modifier.heightIn(min = 48.dp).clip(NkShapes.pill).clickable(role = Role.Button) { onMap(s.id) }
                                 .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 8.dp),
                             style = NkText.label, color = NK.accent,
                         )
@@ -188,24 +189,24 @@ fun DetailScreen(id: Long, onBack: () -> Unit, onMap: (Long) -> Unit, onOpenSave
                     }
                     val located = places.filter { it.located }
                     if (located.size > 1) NkButton(
-                        "Itinéraire avec les ${located.size} lieux", { MapsIntents.routeMany(context, located.map { it.lat!! to it.lon!! }) },
+                        tr("Itinéraire avec les ${located.size} lieux", "Directions through all ${located.size} places"), { MapsIntents.routeMany(context, located.map { it.lat!! to it.lon!! }) },
                         full = true, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "route",
                     )
-                    AddPlaceRow(if (places.isEmpty()) "Ajouter un lieu" else "Ajouter un autre lieu", if (places.isEmpty()) "Pour la retrouver sur la carte" else "Un resto, une adresse, une ville") { pickPlace = true }
+                    AddPlaceRow(if (places.isEmpty()) tr("Ajouter un lieu", "Add a place") else tr("Ajouter un autre lieu", "Add another place"), if (places.isEmpty()) tr("Pour la retrouver sur la carte", "To find it on the map") else tr("Un resto, une adresse, une ville", "A restaurant, an address, a city")) { pickPlace = true }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Label("Note")
-                    NkField(note, { note = it }, "Ce que tu veux retenir : ingrédients, adresse, idée…", singleLine = false, minLines = 3, label = "Note")
+                    NkField(note, { note = it }, tr("Ce que tu veux retenir : ingrédients, adresse, idée…", "What you want to remember: ingredients, address, idea…"), singleLine = false, minLines = 3, label = "Note")
                 }
                 if (!linkLike && s.caption.isNotBlank() && s.caption != s.title) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Label("Légende")
+                        Label(tr("Légende", "Caption"))
                         Text(s.caption, style = NkText.body, color = NK.ink2)
                     }
                 }
                 if (nearby.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Dans le coin · ${nearby.first().second.city}", style = NkText.title3, color = NK.ink, modifier = Modifier.semantics { heading() })
+                    Text(tr("Dans le coin · ${nearby.first().second.city}", "Nearby · ${nearby.first().second.city}"), style = NkText.title3, color = NK.ink, modifier = Modifier.semantics { heading() })
                     Box(Modifier.bleed(20.dp)) {
                         androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             rowItems(nearby, key = { it.first.id }) { (o, p) ->
@@ -222,23 +223,23 @@ fun DetailScreen(id: Long, onBack: () -> Unit, onMap: (Long) -> Unit, onOpenSave
                 }
                 if (!s.isExample) KeptCopyCard(s) { openLink(context, s.url) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!s.isExample) NkButton("Partager", { shareLink(context, s.url, s.displayTitle()) }, variant = ButtonVariant.Secondary, size = ButtonSize.Md, modifier = Modifier.weight(1f))
-                    NkButton("Supprimer", { deleteSave(s); onBack() }, variant = ButtonVariant.Danger, size = ButtonSize.Md, modifier = Modifier.weight(1f))
+                    if (!s.isExample) NkButton(tr("Partager", "Share"), { shareLink(context, s.url, s.displayTitle()) }, variant = ButtonVariant.Secondary, size = ButtonSize.Md, modifier = Modifier.weight(1f))
+                    NkButton(tr("Supprimer", "Delete"), { deleteSave(s); onBack() }, variant = ButtonVariant.Danger, size = ButtonSize.Md, modifier = Modifier.weight(1f))
                 }
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = topBarInset()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            NkIconButton("arrow_back", "Retour", onBack, style = IconButtonStyle.Glass)
+            NkIconButton("arrow_back", tr("Retour", "Back"), onBack, style = IconButtonStyle.Glass)
             Spacer(Modifier.weight(1f))
             StarButton(favorite, { haptics.tick(); flags.toggleFavorite(s) })
-            NkIconButton("more_horiz", "Plus d'actions", { actions.open(s) }, style = IconButtonStyle.Glass)
+            NkIconButton("more_horiz", tr("Plus d'actions", "More actions"), { actions.open(s) }, style = IconButtonStyle.Glass)
         }
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(NK.canvas.copy(alpha = 0.96f))
                 .padding(horizontal = 20.dp).padding(top = 12.dp, bottom = bottomInset()),
         ) {
-            if (s.isExample) NkButton("Retirer les exemples", { vm.removeExamples(); onBack() }, full = true, variant = ButtonVariant.Secondary)
-            else NkButton(if (platform == Platform.Web) "Ouvrir le site" else platform.openLabel, { openLink(context, s.url) }, full = true, trailingIcon = "north_east")
+            if (s.isExample) NkButton(tr("Retirer les exemples", "Remove the examples"), { vm.removeExamples(); onBack() }, full = true, variant = ButtonVariant.Secondary)
+            else NkButton(if (platform == Platform.Web) tr("Ouvrir le site", "Open the website") else platform.openLabel, { openLink(context, s.url) }, full = true, trailingIcon = "north_east")
         }
     }
     SaveActionsHost(actions, onDeleted = onBack, undoBottom = bottomInset() + 84.dp)
@@ -256,7 +257,7 @@ private fun ToggleChip(label: String, glyph: String, on: Boolean, modifier: Modi
     val fg = if (!on) NK.ink else if (green) NK.ink else NK.onInk
     Row(
         modifier.heightIn(min = 52.dp).clip(NkShapes.pill).background(bg).clickable(role = Role.Switch, onClick = onClick)
-            .semantics { stateDescription = if (on) "Activé" else "Désactivé" }.padding(horizontal = 14.dp),
+            .semantics { stateDescription = if (on) tr("Activé", "On") else tr("Désactivé", "Off") }.padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(glyph, style = NkText.bodyStrong, color = if (glyph == "★") androidx.compose.ui.graphics.Color(0xFFFFC53D) else fg)
@@ -285,17 +286,17 @@ fun PlaceDetailCard(p: PlaceUi, modifier: Modifier = Modifier, onRemove: (() -> 
                     NkIcon("schedule", size = 14.dp, tint = NK.muted)
                     Text(p.openingHours, style = NkText.small, color = NK.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                if (!p.located) Text("Pas encore placé sur la carte", style = NkText.small, color = NK.muted)
+                if (!p.located) Text(tr("Pas encore placé sur la carte", "Not on the map yet"), style = NkText.small, color = NK.muted)
             }
-            if (onRemove != null) NkIconButton("close", "Retirer ${p.name}", onRemove, style = IconButtonStyle.Plain, tint = NK.muted, modifier = Modifier.offset(x = 8.dp, y = (-8).dp))
+            if (onRemove != null) NkIconButton("close", tr("Retirer ${p.name}", "Remove ${p.name}"), onRemove, style = IconButtonStyle.Plain, tint = NK.muted, modifier = Modifier.offset(x = 8.dp, y = (-8).dp))
         }
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (p.located) NkButton("Itinéraire", { MapsIntents.route(context, p.lat!!, p.lon!!, p.name) }, size = ButtonSize.Md, icon = "directions")
-            NkButton("Avis et notes", { MapsIntents.reviews(context, p.name, p.city.ifBlank { p.address }) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "rate_review")
-            if (!p.website.isNullOrBlank()) NkButton("Site", { openLink(context, p.website) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "language")
-            if (!p.phone.isNullOrBlank()) NkButton("Appeler", { MapsIntents.dial(context, p.phone) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "call")
-            if (p.located) NkButton("Partager", { MapsIntents.share(context, p.lat!!, p.lon!!, p.name) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "ios_share")
+            if (p.located) NkButton(tr("Itinéraire", "Directions"), { MapsIntents.route(context, p.lat!!, p.lon!!, p.name) }, size = ButtonSize.Md, icon = "directions")
+            NkButton(tr("Avis et notes", "Reviews"), { MapsIntents.reviews(context, p.name, p.city.ifBlank { p.address }) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "rate_review")
+            if (!p.website.isNullOrBlank()) NkButton(tr("Site", "Website"), { openLink(context, p.website) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "language")
+            if (!p.phone.isNullOrBlank()) NkButton(tr("Appeler", "Call"), { MapsIntents.dial(context, p.phone) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "call")
+            if (p.located) NkButton(tr("Partager", "Share"), { MapsIntents.share(context, p.lat!!, p.lon!!, p.name) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "ios_share")
         }
     }
 }
@@ -327,15 +328,15 @@ private fun KeptCopyCard(s: SaveEntity, onOpen: () -> Unit) {
     ) {
         EmojiTile("💾", 40.dp, NK.paper)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Gardé dans Nutkin", style = NkText.bodyStrong, color = NK.ink)
+            Text(tr("Gardé dans Nutkin", "Kept in Nutkin"), style = NkText.bodyStrong, color = NK.ink)
             Text(
-                if (local) "La vignette, le texte et ta note restent ici, même si l'original disparaît ou sans réseau."
-                else "Le titre, le texte et ta note restent ici, même si l'original disparaît.",
+                if (local) tr("La vignette, le texte et ta note restent ici, même si l'original disparaît ou sans réseau.", "The thumbnail, the text and your note stay here, even if the original disappears or you're offline.")
+                else tr("Le titre, le texte et ta note restent ici, même si l'original disparaît.", "The title, the text and your note stay here, even if the original disappears."),
                 style = NkText.small, color = NK.muted,
             )
         }
         Text(
-            "Ouvrir l'original", Modifier.heightIn(min = 48.dp).clip(NkShapes.pill).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
+            tr("Ouvrir l'original", "Open the original"), Modifier.heightIn(min = 48.dp).clip(NkShapes.pill).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
                 .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 8.dp),
             style = NkText.label, color = NK.accent,
         )
@@ -349,7 +350,7 @@ private fun ExampleNote() {
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         NkIcon("info", size = 20.dp, tint = NK.accent)
-        Text("C'est un exemple : cette vidéo n'existe pas. Il disparaît dès ta première vraie trouvaille.", style = NkText.small, color = NK.ink)
+        Text(tr("C'est un exemple : cette vidéo n'existe pas. Il disparaît dès ta première vraie trouvaille.", "This is an example: this video doesn't exist. It goes away with your first real find."), style = NkText.small, color = NK.ink)
     }
 }
 
@@ -368,10 +369,10 @@ private fun PlaceSearchSheet(vm: DetailViewModel, onDismiss: () -> Unit) {
     val searching by vm.searching.collectAsStateWithLifecycle()
     var q by remember { mutableStateOf("") }
     NkSheet(onDismiss) {
-        Text("Où c'était ?", style = NkText.title2, color = NK.ink)
-        NkField(q, { q = it; vm.searchPlace(it) }, "Nom d'un lieu, d'une adresse, d'une ville", icon = "search", label = "Lieu", tone = NK.surface)
-        if (searching) Text("Je cherche…", style = NkText.small, color = NK.muted, modifier = Modifier.breathe())
-        else if (q.length >= 3 && results.isEmpty()) Text("Aucun résultat. Essaie avec la ville.", style = NkText.small, color = NK.muted)
+        Text(tr("Où c'était ?", "Where was it?"), style = NkText.title2, color = NK.ink)
+        NkField(q, { q = it; vm.searchPlace(it) }, tr("Nom d'un lieu, d'une adresse, d'une ville", "Name of a place, an address, a city"), icon = "search", label = tr("Lieu", "Place"), tone = NK.surface)
+        if (searching) Text(tr("Je cherche…", "Searching…"), style = NkText.small, color = NK.muted, modifier = Modifier.breathe())
+        else if (q.length >= 3 && results.isEmpty()) Text(tr("Aucun résultat. Essaie avec la ville.", "No results. Try with the city."), style = NkText.small, color = NK.muted)
         results.forEach { r ->
             Row(
                 Modifier.fillMaxWidth().clip(NkShapes.card).clickable { vm.addPlace(r); onDismiss() }.padding(vertical = 8.dp),
@@ -384,7 +385,7 @@ private fun PlaceSearchSheet(vm: DetailViewModel, onDismiss: () -> Unit) {
                 }
             }
         }
-        Text("Cartes © les contributeurs d'OpenStreetMap", style = NkText.caption, color = NK.faint)
+        Text(tr("Cartes © les contributeurs d'OpenStreetMap", "Maps © OpenStreetMap contributors"), style = NkText.caption, color = NK.faint)
     }
 }
 

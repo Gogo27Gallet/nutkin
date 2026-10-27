@@ -1,5 +1,6 @@
 package app.nutkin.ui.screens
 
+import app.nutkin.core.tr
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -62,7 +63,11 @@ class CollectionDetailViewModel(private val repo: SaveRepository, private val id
     fun delete(done: () -> Unit) { viewModelScope.launch { repo.deleteCollection(id); done() } }
 }
 
-enum class PlaylistTab(val label: String) { All("Tout"), Favorites("Favoris"), Todo("À faire"), Done("Fait") }
+enum class PlaylistTab(private val fr: String, private val en: String) {
+    All("Tout", "All"), Favorites("Favoris", "Favorites"), Todo("À faire", "To do"), Done("Fait", "Done");
+
+    val label: String get() = tr(fr, en)
+}
 
 /** Filtres de la playlist (puces à menu). */
 data class PlaylistFilter(
@@ -137,7 +142,7 @@ fun CollectionDetailScreen(
     val ui = LocalContext.current.uiPrefs
     val slug = collection?.slug.orEmpty()
     val words = app.nutkin.core.Playlists.keywords[slug].orEmpty()
-    val name = if (id == 0L) "Toutes mes trouvailles" else collection?.name.orEmpty()
+    val name = if (id == 0L) tr("Toutes mes trouvailles", "All my finds") else collection?.name.orEmpty()
     val emoji = if (id == 0L) "🔖" else collection?.emoji ?: "📁"
     val doneCount = full.count { flags.done(it) }
 
@@ -153,15 +158,15 @@ fun CollectionDetailScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (selection.active) SelectionTopBar(selection, list.map { it.id }, Modifier.offset(x = (-8).dp))
                     else Row(Modifier.fillMaxWidth().offset(x = (-8).dp), verticalAlignment = Alignment.CenterVertically) {
-                        NkIconButton("arrow_back", "Retour", onBack, style = IconButtonStyle.Plain)
+                        NkIconButton("arrow_back", tr("Retour", "Back"), onBack, style = IconButtonStyle.Plain)
                         Spacer(Modifier.weight(1f))
                         Text(
-                            "Sélectionner", Modifier.heightIn(min = 48.dp).clip(NkShapes.pill)
+                            tr("Sélectionner", "Select"), Modifier.heightIn(min = 48.dp).clip(NkShapes.pill)
                                 .clickable(role = Role.Button) { list.firstOrNull()?.let { selection.start(it.id) } }
                                 .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 12.dp),
                             style = NkText.bodyStrong, color = NK.ink,
                         )
-                        Box(Modifier.offset(x = 16.dp)) { NkIconButton("more_horiz", "Options de la playlist", { menu = true }, style = IconButtonStyle.Plain) }
+                        Box(Modifier.offset(x = 16.dp)) { NkIconButton("more_horiz", tr("Options de la playlist", "Playlist options"), { menu = true }, style = IconButtonStyle.Plain) }
                     }
                     // titre serif, sous-titre chiffré, autocollant
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -170,8 +175,8 @@ fun CollectionDetailScreen(
                             Text(
                                 listOfNotNull(
                                     countsLine(full.size, placeList.size),
-                                    cities.size.takeIf { it > 1 }?.let { "$it villes" },
-                                    doneCount.takeIf { it > 0 }?.let { if (it > 1) "$it faites" else "1 faite" },
+                                    cities.size.takeIf { it > 1 }?.let { tr("$it villes", "$it cities") },
+                                    doneCount.takeIf { it > 0 }?.let { if (it > 1) tr("$it faites", "$it done") else tr("1 faite", "1 done") },
                                 ).joinToString(" · "),
                                 style = NkText.body, color = NK.muted, modifier = Modifier.enter(150, 8.dp),
                             )
@@ -180,9 +185,9 @@ fun CollectionDetailScreen(
                                 val r = remember(collection?.rules) { app.nutkin.core.PlaylistRules.decode(collection?.rules) }
                                 val n = r.include.size + r.exclude.size
                                 Text(
-                                    if (!r.autoAdd) "Ajout automatique coupé" else "⚡ Ajout automatique" + if (n > 0) " · $n condition${if (n > 1) "s" else ""}" else "",
+                                    if (!r.autoAdd) tr("Ajout automatique coupé", "Auto-add off") else tr("⚡ Ajout automatique", "⚡ Auto-add") + if (n > 0) tr(" · $n condition${if (n > 1) "s" else ""}", " · $n condition${if (n > 1) "s" else ""}") else "",
                                     Modifier.padding(top = 4.dp).clip(NkShapes.pill).background(if (r.autoAdd) NK.accentSoft else NK.surface)
-                                        .clickable(role = Role.Button, onClickLabel = "Régler l'ajout automatique") { editing = true }
+                                        .clickable(role = Role.Button, onClickLabel = tr("Régler l'ajout automatique", "Set up auto-add")) { editing = true }
                                         .padding(horizontal = 10.dp, vertical = 5.dp).enter(200, 8.dp),
                                     style = NkText.caption, color = if (r.autoAdd) NK.accent else NK.muted,
                                 )
@@ -193,34 +198,34 @@ fun CollectionDetailScreen(
                     // actions
                     Box(Modifier.bleed(20.dp)) {
                         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            item { OutlineChip("Ajouter", false, onAdd, icon = "add") }
-                            item { OutlineChip("Décider", false, { onTool(HomeTool.Decide, id) }, icon = "casino") }
-                            item { OutlineChip("Nettoyer", false, { onTool(HomeTool.Clean, id) }, icon = "cleaning_services") }
-                            item { OutlineChip("Sélectionner", selection.active, { if (selection.active) selection.clear() else list.firstOrNull()?.let { selection.start(it.id) } }, icon = "check_circle") }
-                            item { OutlineChip("Partager", false, { sharing = true }, icon = "ios_share") }
-                            if (placeList.any { it.located }) item { OutlineChip("Voyage", false, { onTool(HomeTool.Trips, id) }, icon = "luggage") }
+                            item { OutlineChip(tr("Ajouter", "Add"), false, onAdd, icon = "add") }
+                            item { OutlineChip(tr("Décider", "Decide"), false, { onTool(HomeTool.Decide, id) }, icon = "casino") }
+                            item { OutlineChip(tr("Nettoyer", "Tidy up"), false, { onTool(HomeTool.Clean, id) }, icon = "cleaning_services") }
+                            item { OutlineChip(tr("Sélectionner", "Select"), selection.active, { if (selection.active) selection.clear() else list.firstOrNull()?.let { selection.start(it.id) } }, icon = "check_circle") }
+                            item { OutlineChip(tr("Partager", "Share"), false, { sharing = true }, icon = "ios_share") }
+                            if (placeList.any { it.located }) item { OutlineChip(tr("Voyage", "Trip"), false, { onTool(HomeTool.Trips, id) }, icon = "luggage") }
                         }
                     }
                     PlaylistTabs(tab, { haptics.tick(); tab = it }, counts = PlaylistTab.entries.associateWith { t -> full.applyPlaylist(t, PlaylistFilter(), flags, places).size })
                     NkField(
                         filter.query, { filter = filter.copy(query = it) },
-                        if (id == 0L) "Rechercher partout…" else "Rechercher dans ${name.lowercase()}…", icon = "search", label = "Rechercher dans la playlist",
-                        trailing = if (filter.query.isNotEmpty()) ({ NkIconButton("close", "Effacer", { filter = filter.copy(query = "") }, style = IconButtonStyle.Plain) }) else null,
+                        if (id == 0L) tr("Rechercher partout…", "Search everything…") else tr("Rechercher dans ${name.lowercase()}…", "Search in ${name}…"), icon = "search", label = tr("Rechercher dans la playlist", "Search the playlist"),
+                        trailing = if (filter.query.isNotEmpty()) ({ NkIconButton("close", tr("Effacer", "Clear"), { filter = filter.copy(query = "") }, style = IconButtonStyle.Plain) }) else null,
                     )
                     Box(Modifier.bleed(20.dp)) {
                         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             item { OutlineChip("", filter.active, { picker = Picker.More }, icon = "tune") }
-                            item { OutlineChip(filter.platform?.label ?: "Plateforme", filter.platform != null, { picker = Picker.Platform }, dropdown = true) }
-                            if (cities.isNotEmpty()) item { OutlineChip(filter.city ?: "Lieu", filter.city != null, { picker = Picker.City }, dropdown = true) }
+                            item { OutlineChip(filter.platform?.label ?: tr("Plateforme", "Platform"), filter.platform != null, { picker = Picker.Platform }, dropdown = true) }
+                            if (cities.isNotEmpty()) item { OutlineChip(filter.city ?: tr("Lieu", "Place"), filter.city != null, { picker = Picker.City }, dropdown = true) }
                             item { OutlineChip(filter.date?.label ?: "Date", filter.date != null, { picker = Picker.Date }, dropdown = true) }
-                            item { OutlineChip("Favoris", filter.favorites, { filter = filter.copy(favorites = !filter.favorites) }, icon = "star") }
+                            item { OutlineChip(tr("Favoris", "Favorites"), filter.favorites, { filter = filter.copy(favorites = !filter.favorites) }, icon = "star") }
                             item { OutlineChip("", false, { grid = !grid }, icon = if (grid) "view_agenda" else "grid_view") }
                         }
                     }
                     if (filter.active) Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (list.isEmpty()) "Aucun résultat" else videos(list.size), Modifier.weight(1f), style = NkText.small, color = NK.muted)
+                        Text(if (list.isEmpty()) tr("Aucun résultat", "No results") else videos(list.size), Modifier.weight(1f), style = NkText.small, color = NK.muted)
                         Text(
-                            "Tout effacer", Modifier.heightIn(min = 48.dp).clip(NkShapes.pill).clickable(role = Role.Button) { filter = PlaylistFilter() }
+                            tr("Tout effacer", "Clear all"), Modifier.heightIn(min = 48.dp).clip(NkShapes.pill).clickable(role = Role.Button) { filter = PlaylistFilter() }
                                 .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 10.dp),
                             style = NkText.label, color = NK.accent,
                         )
@@ -231,8 +236,8 @@ fun CollectionDetailScreen(
                 item(span = { GridItemSpan(maxLineSpan) }, key = "coach") {
                     val tag = Demo.forGoal(slug).tag
                     CoachMark(
-                        "Rangé d'après $tag",
-                        "Quand la légende d'une vidéo contient $tag ou « ${words.first()} », Nutkin te propose « ${collection!!.name} » au moment du partage. Tu as toujours le dernier mot.",
+                        tr("Rangé d'après $tag", "Sorted by $tag"),
+                        tr("Quand la légende d'une vidéo contient $tag ou « ${words.first()} », Nutkin te propose « ${collection!!.name} » au moment du partage. Tu as toujours le dernier mot.", "When a video's caption contains $tag or “${words.first()}”, Nutkin suggests “${collection!!.name}” when you share. You always have the last word."),
                         { ui.coachAutoSortSeen = true }, Modifier.animateItem(), emoji = "✨",
                         visual = { AutoSortChips(tag, collection!!.emoji, collection!!.name) },
                     )
@@ -243,9 +248,9 @@ fun CollectionDetailScreen(
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         EmptyState(
-                            emoji, "Rien ici pour l'instant",
-                            if (id == 0L) "Partage une vidéo vers Nutkin : elle arrive ici."
-                            else "Depuis TikTok, Insta ou YouTube : Partager, Nutkin, puis « ${collection?.name.orEmpty()} ».",
+                            emoji, tr("Rien ici pour l'instant", "Nothing here yet"),
+                            if (id == 0L) tr("Partage une vidéo vers Nutkin : elle arrive ici.", "Share a video to Nutkin: it lands here.")
+                            else tr("Depuis TikTok, Insta ou YouTube : Partager, Nutkin, puis « ${collection?.name.orEmpty()} ».", "From TikTok, Insta or YouTube: Share, Nutkin, then “${collection?.name.orEmpty()}”."),
                         )
                         Box(Modifier.padding(top = 4.dp).enter(240)) {
                             if (collection != null) ShareDemo(height = 340.dp, emoji = collection!!.emoji, collection = collection!!.name, goalKey = slug.ifBlank { null })
@@ -255,10 +260,10 @@ fun CollectionDetailScreen(
                 }
             } else if (saves != null && list.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                 when {
-                    filter.active -> EmptyState("🔎", "Rien avec ces filtres", "Essaie un mot plus court ou enlève un filtre.", action = "Enlever les filtres") { filter = PlaylistFilter() }
-                    tab == PlaylistTab.Favorites -> EmptyState("⭐", "Pas encore de favoris", "Touche l'étoile d'une carte pour la retrouver ici.")
-                    tab == PlaylistTab.Done -> EmptyState("🏁", "Rien de fait pour l'instant", "Quand tu as testé une recette ou visité un lieu, marque-le « Fait ».")
-                    else -> EmptyState("🎉", "Tout est fait", "Bravo : il ne reste rien à faire dans cette playlist.")
+                    filter.active -> EmptyState("🔎", tr("Rien avec ces filtres", "Nothing with these filters"), tr("Essaie un mot plus court ou enlève un filtre.", "Try a shorter word or remove a filter."), action = tr("Enlever les filtres", "Remove filters")) { filter = PlaylistFilter() }
+                    tab == PlaylistTab.Favorites -> EmptyState("⭐", tr("Pas encore de favoris", "No favorites yet"), tr("Touche l'étoile d'une carte pour la retrouver ici.", "Tap the star on a card to find it here."))
+                    tab == PlaylistTab.Done -> EmptyState("🏁", tr("Rien de fait pour l'instant", "Nothing done yet"), tr("Quand tu as testé une recette ou visité un lieu, marque-le « Fait ».", "Once you've tried a recipe or visited a place, mark it “Done”."))
+                    else -> EmptyState("🎉", tr("Tout est fait", "All done"), tr("Bravo : il ne reste rien à faire dans cette playlist.", "Nice: nothing left to do in this playlist."))
                 }
             }
             items(list, key = { it.id }) { s ->
@@ -275,51 +280,51 @@ fun CollectionDetailScreen(
                 )
             }
         }
-        if (!selection.active) Fab("add", "Ajouter un lien", onAdd, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = bottomInset() + 12.dp))
+        if (!selection.active) Fab("add", tr("Ajouter un lien", "Add a link"), onAdd, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = bottomInset() + 12.dp))
         SelectionActions(selection, full, bottom = bottomInset() + 8.dp)
     }
     SaveActionsHost(actions, undoBottom = bottomInset() + 12.dp)
     when (picker) {
         Picker.Platform -> NkSheet({ picker = null }) {
-            Text("Plateforme", style = NkText.title2, color = NK.ink)
-            SheetAction("Toutes", { filter = filter.copy(platform = null); picker = null }, "🌐")
+            Text(tr("Plateforme", "Platform"), style = NkText.title2, color = NK.ink)
+            SheetAction(tr("Toutes", "All"), { filter = filter.copy(platform = null); picker = null }, "🌐")
             full.groupingBy { it.platformEnum() }.eachCount().entries.sortedByDescending { it.value }.forEach { (p, n) ->
                 SheetAction("${p.label} · $n", { filter = filter.copy(platform = p); picker = null }, platformEmoji(p))
             }
         }
         Picker.City -> NkSheet({ picker = null }) {
-            Text("Lieu", style = NkText.title2, color = NK.ink)
-            SheetAction("Partout", { filter = filter.copy(city = null); picker = null }, "🌍")
+            Text(tr("Lieu", "Place"), style = NkText.title2, color = NK.ink)
+            SheetAction(tr("Partout", "Everywhere"), { filter = filter.copy(city = null); picker = null }, "🌍")
             cities.forEach { c -> SheetAction(c, { filter = filter.copy(city = c); picker = null }, "📍") }
         }
         Picker.Date -> NkSheet({ picker = null }) {
-            Text("Rangé quand ?", style = NkText.title2, color = NK.ink)
-            SheetAction("N'importe quand", { filter = filter.copy(date = null); picker = null }, "🗓️")
+            Text(tr("Rangé quand ?", "Saved when?"), style = NkText.title2, color = NK.ink)
+            SheetAction(tr("N'importe quand", "Anytime"), { filter = filter.copy(date = null); picker = null }, "🗓️")
             DateRange.entries.forEach { d -> SheetAction(d.label, { filter = filter.copy(date = d); picker = null }, "🕘") }
         }
         Picker.More -> NkSheet({ picker = null }) {
-            Text("Filtres", style = NkText.title2, color = NK.ink)
-            SheetAction(if (grid) "Afficher en liste" else "Afficher en grille", { grid = !grid; picker = null }, if (grid) "📃" else "🔲")
-            SheetAction("Seulement les favoris", { filter = filter.copy(favorites = true); picker = null }, "⭐")
-            if (filter.active) SheetAction("Enlever tous les filtres", { filter = PlaylistFilter(); picker = null }, "🧽")
+            Text(tr("Filtres", "Filters"), style = NkText.title2, color = NK.ink)
+            SheetAction(if (grid) tr("Afficher en liste", "Show as list") else tr("Afficher en grille", "Show as grid"), { grid = !grid; picker = null }, if (grid) "📃" else "🔲")
+            SheetAction(tr("Seulement les favoris", "Favorites only"), { filter = filter.copy(favorites = true); picker = null }, "⭐")
+            if (filter.active) SheetAction(tr("Enlever tous les filtres", "Remove all filters"), { filter = PlaylistFilter(); picker = null }, "🧽")
         }
         null -> Unit
     }
     if (menu) NkSheet({ menu = false }) {
-        SheetAction("Partager la playlist", { menu = false; sharing = true }, "📤")
-        SheetAction("Sélectionner des trouvailles", { menu = false; full.firstOrNull()?.let { selection.start(it.id) } }, "☑️")
+        SheetAction(tr("Partager la playlist", "Share the playlist"), { menu = false; sharing = true }, "📤")
+        SheetAction(tr("Sélectionner des trouvailles", "Select finds"), { menu = false; full.firstOrNull()?.let { selection.start(it.id) } }, "☑️")
         if (id != 0L) {
-            SheetAction("Renommer ou changer l'emoji", { menu = false; editing = true }, "✏️")
-            SheetAction("Supprimer la playlist", { menu = false; deleting = true }, "🗑️", danger = true)
+            SheetAction(tr("Renommer ou changer l'emoji", "Rename or change emoji"), { menu = false; editing = true }, "✏️")
+            SheetAction(tr("Supprimer la playlist", "Delete the playlist"), { menu = false; deleting = true }, "🗑️", danger = true)
         }
     }
     if (sharing) PlaylistShareSheet(id, onDismiss = { sharing = false })
     if (editing) CollectionEditorSheet(
-        "Modifier", collection?.name.orEmpty(), collection?.emoji ?: "📁", "Enregistrer", { n, e, r -> vm.edit(n, e, r); editing = false }, { editing = false },
+        tr("Modifier", "Edit"), collection?.name.orEmpty(), collection?.emoji ?: "📁", tr("Enregistrer", "Save"), { n, e, r -> vm.edit(n, e, r); editing = false }, { editing = false },
         rules = app.nutkin.core.PlaylistRules.decode(collection?.rules),
     )
     if (deleting) ConfirmSheet(
-        "Supprimer cette playlist ?", "Tes trouvailles ne sont pas supprimées : elles passent dans « En vrac ».", "Supprimer",
+        tr("Supprimer cette playlist ?", "Delete this playlist?"), tr("Tes trouvailles ne sont pas supprimées : elles passent dans « En vrac ».", "Your finds aren't deleted: they move to “Unsorted”."), tr("Supprimer", "Delete"),
         onConfirm = { deleting = false; vm.delete(onBack) }, onDismiss = { deleting = false },
     )
 }
@@ -386,13 +391,13 @@ fun RichSaveCard(
     val col = collections[s.collectionId]
     Column(
         modifier.enter(delayMs, 24.dp).pressScale(source, 0.97f)
-            .combinedClickable(source, null, role = Role.Button, onClick = onClick, onLongClick = { haptics.success(); onLongClick() }, onLongClickLabel = "Sélectionner"),
+            .combinedClickable(source, null, role = Role.Button, onClick = onClick, onLongClick = { haptics.success(); onLongClick() }, onLongClickLabel = tr("Sélectionner", "Select")),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.8f).clip(NkShapes.card).then(if (selected == true) Modifier.border(3.dp, NK.accent, NkShapes.card) else Modifier)) {
             Thumbnail(s, Modifier.fillMaxSize().graphicsLayer { alpha = if (done) 0.55f else 1f }, col?.emoji, 40.dp)
             Text(
-                if (s.isExample) "Exemple" else s.platformEnum().label,
+                if (s.isExample) tr("Exemple", "Example") else s.platformEnum().label,
                 Modifier.align(Alignment.TopStart).padding(10.dp).clip(NkShapes.pill)
                     .background(if (s.isExample) NK.accent else NK.black.copy(alpha = 0.6f)).padding(horizontal = 9.dp, vertical = 4.dp),
                 style = NkText.caption, color = NK.white,
@@ -401,7 +406,7 @@ fun RichSaveCard(
             if (done) Row(
                 Modifier.align(Alignment.Center).clip(NkShapes.pill).background(NK.green).padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) { NkIcon("check", size = 16.dp, tint = NK.white); Text("Fait", style = NkText.label, color = NK.white) }
+            ) { NkIcon("check", size = 16.dp, tint = NK.white); Text(tr("Fait", "Done"), style = NkText.label, color = NK.white) }
             if (places.isNotEmpty()) PlaceChip(places, Modifier.align(Alignment.BottomStart).padding(8.dp).widthIn(max = 160.dp), onDark = true)
             if (selected != null) SelectionDot(selected, Modifier.align(Alignment.BottomEnd).padding(10.dp))
         }
@@ -424,7 +429,7 @@ fun RichSaveRow(
     val col = collections[s.collectionId]
     Row(
         modifier.fillMaxWidth().pressScale(source, 0.98f).clip(NkShapes.card).background(if (selected == true) NK.accentSoft else NK.surface)
-            .combinedClickable(source, null, role = Role.Button, onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Sélectionner")
+            .combinedClickable(source, null, role = Role.Button, onClick = onClick, onLongClick = onLongClick, onLongClickLabel = tr("Sélectionner", "Select"))
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -440,7 +445,7 @@ fun RichSaveRow(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             StarButton(favorite, onFavorite, plain = true)
             Box(
-                Modifier.size(48.dp).clickable(role = Role.Checkbox, onClick = onDone).semantics { contentDescription = if (done) "Marquer à faire" else "Marquer comme fait" },
+                Modifier.size(48.dp).clickable(role = Role.Checkbox, onClick = onDone).semantics { contentDescription = if (done) tr("Marquer à faire", "Mark as to do") else tr("Marquer comme fait", "Mark as done") },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -459,7 +464,7 @@ fun StarButton(on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, 
     val pop = remember { androidx.compose.animation.core.Animatable(1f) }
     LaunchedEffect(on) { if (on) { pop.snapTo(0.6f); pop.animateTo(1f, androidx.compose.animation.core.spring(0.4f, 400f)) } }
     Box(
-        modifier.size(48.dp).clickable(role = Role.Checkbox, onClick = onClick).semantics { contentDescription = if (on) "Retirer des favoris" else "Ajouter aux favoris"; selected = on },
+        modifier.size(48.dp).clickable(role = Role.Checkbox, onClick = onClick).semantics { contentDescription = if (on) tr("Retirer des favoris", "Remove from favorites") else tr("Ajouter aux favoris", "Add to favorites"); selected = on },
         contentAlignment = Alignment.Center,
     ) {
         Box(

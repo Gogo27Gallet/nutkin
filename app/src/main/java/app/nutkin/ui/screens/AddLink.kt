@@ -1,5 +1,6 @@
 package app.nutkin.ui.screens
 
+import app.nutkin.core.tr
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -55,13 +56,13 @@ class AddLinkViewModel(private val saver: LinkSaver, private val repo: SaveRepos
         viewModelScope.launch {
             busy.value = true; message.value = null
             when (val r = saver.save(text)) {
-                LinkSaver.Result.NoLink -> message.value = "Je ne trouve pas de lien. Essaie une adresse comme nike.com."
+                LinkSaver.Result.NoLink -> message.value = tr("Je ne trouve pas de lien. Essaie une adresse comme nike.com.", "I can't find a link. Try an address like nike.com.")
                 is LinkSaver.Result.Done -> when (val o = r.outcome) {
                     is SaveOutcome.Saved -> onSaved(o.id)
                     is SaveOutcome.Duplicate -> {
                         // déjà rangé : on dit où avant d'ouvrir la fiche
                         val where = repo.get(o.id)?.collectionId?.let { id -> repo.collectionList().firstOrNull { it.id == id } }
-                        message.value = where?.let { "Déjà rangé dans ${it.emoji} ${it.name}." } ?: "Déjà rangé."
+                        message.value = where?.let { tr("Déjà rangé dans ${it.emoji} ${it.name}.", "Already saved in ${it.emoji} ${it.name}.") } ?: tr("Déjà rangé.", "Already saved.")
                         kotlinx.coroutines.delay(900)
                         onSaved(o.id)
                     }
@@ -111,10 +112,10 @@ fun AddLinkSheet(onDismiss: () -> Unit, onSaved: (Long) -> Unit, onLimit: () -> 
     val many = links.size > 1
 
     app.nutkin.ui.NkSheet(onDismiss) {
-        Text(if (many) "Ranger ${links.size} liens" else "Ajouter un lien", style = NkText.title2, color = NK.ink)
+        Text(if (many) tr("Ranger ${links.size} liens", "Save ${links.size} links") else tr("Ajouter un lien", "Add a link"), style = NkText.title2, color = NK.ink)
         Text(
-            if (many) "Je les range un par un, chacun dans la playlist qui lui va. Tu pourras les déplacer ensuite."
-            else "Astuce : colle une liste de liens (une note, un message) pour tout ranger d'un coup.",
+            if (many) tr("Je les range un par un, chacun dans la playlist qui lui va. Tu pourras les déplacer ensuite.", "I'll save them one by one, each in the playlist that fits. You can move them afterwards.")
+            else tr("Astuce : colle une liste de liens (une note, un message) pour tout ranger d'un coup.", "Tip: paste a list of links (a note, a message) to save them all at once."),
             style = NkText.small, color = NK.muted,
         )
         val r = result
@@ -123,14 +124,14 @@ fun AddLinkSheet(onDismiss: () -> Unit, onSaved: (Long) -> Unit, onLimit: () -> 
             return@NkSheet
         }
         NkField(
-            link, { link = it }, "nike.com ou https://…", icon = "link", label = "Lien", singleLine = !many && !link.contains('\n'), minLines = 1,
-            trailing = { NkIconButton("content_paste", "Coller", { clipboardText(context)?.let { link = it } }, style = IconButtonStyle.White) },
+            link, { link = it }, tr("nike.com ou https://…", "nike.com or https://…"), icon = "link", label = tr("Lien", "Link"), singleLine = !many && !link.contains('\n'), minLines = 1,
+            trailing = { NkIconButton("content_paste", tr("Coller", "Paste"), { clipboardText(context)?.let { link = it } }, style = IconButtonStyle.White) },
         )
-        if (message != null) Text(message!!, style = NkText.small, color = if (message!!.startsWith("Déjà")) NK.accent else NK.red, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        if (message != null) Text(message!!, style = NkText.small, color = if (message!!.startsWith(tr("Déjà", "Already"))) NK.accent else NK.red, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         val p = progress
         if (busy && many && p != null) BatchProgressBar(p)
         NkButton(
-            when { busy && many -> "Je range… ${p?.done ?: 0} sur ${links.size}"; busy -> "Je range…"; many -> "Ranger les ${links.size} liens"; else -> "Ranger" },
+            when { busy && many -> tr("Je range… ${p?.done ?: 0} sur ${links.size}", "Saving… ${p?.done ?: 0} of ${links.size}"); busy -> tr("Je range…", "Saving…"); many -> tr("Ranger les ${links.size} liens", "Save all ${links.size} links"); else -> tr("Ranger", "Save") },
             { if (many) vm.saveAll(links) else vm.save(link, onSaved, onLimit) },
             full = true, enabled = link.isNotBlank() && !busy,
         )
@@ -154,20 +155,20 @@ fun BatchSummary(r: BatchResult, onLimit: () -> Unit, onDone: () -> Unit) {
                 if (r.saved > 0) DrawCheck(size = 26.dp, color = NK.white) else Text("🤔", style = NkText.title3)
             }
             AnimatedContent(r.saved, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "batch-title") { n ->
-                Text(if (n == 0) "Rien de nouveau" else if (n > 1) "$n liens rangés" else "1 lien rangé", style = NkText.title3, color = NK.ink)
+                Text(if (n == 0) tr("Rien de nouveau", "Nothing new") else if (n > 1) tr("$n liens rangés", "$n links saved") else tr("1 lien rangé", "1 link saved"), style = NkText.title3, color = NK.ink)
             }
         }
         listOfNotNull(
-            r.duplicateCount.takeIf { it > 0 }?.let { "♻️" to (if (it > 1) "$it étaient déjà rangés" else "1 était déjà rangé") },
-            r.limited.takeIf { it > 0 }?.let { "🔒" to (if (it > 1) "$it attendent : tes 30 places gratuites sont prises" else "1 attend : tes 30 places gratuites sont prises") },
-            r.failed.takeIf { it > 0 }?.let { "⚠️" to (if (it > 1) "$it n'ont pas pu être lus" else "1 n'a pas pu être lu") },
+            r.duplicateCount.takeIf { it > 0 }?.let { "♻️" to (if (it > 1) tr("$it étaient déjà rangés", "$it were already saved") else tr("1 était déjà rangé", "1 was already saved")) },
+            r.limited.takeIf { it > 0 }?.let { "🔒" to (if (it > 1) tr("$it attendent : tes 30 places gratuites sont prises", "$it waiting: your 30 free spots are taken") else tr("1 attend : tes 30 places gratuites sont prises", "1 waiting: your 30 free spots are taken")) },
+            r.failed.takeIf { it > 0 }?.let { "⚠️" to (if (it > 1) tr("$it n'ont pas pu être lus", "$it couldn't be read") else tr("1 n'a pas pu être lu", "1 couldn't be read")) },
         ).forEach { (e, t) ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(e, style = NkText.body); Text(t, style = NkText.body, color = NK.muted)
             }
         }
-        if (r.limited > 0) NkButton("Voir l'offre", onLimit, full = true)
-        NkButton("Terminé", onDone, full = true, variant = if (r.limited > 0) ButtonVariant.Ghost else ButtonVariant.Primary)
+        if (r.limited > 0) NkButton(tr("Voir l'offre", "See the offer"), onLimit, full = true)
+        NkButton(tr("Terminé", "Done"), onDone, full = true, variant = if (r.limited > 0) ButtonVariant.Ghost else ButtonVariant.Primary)
     }
 }
 

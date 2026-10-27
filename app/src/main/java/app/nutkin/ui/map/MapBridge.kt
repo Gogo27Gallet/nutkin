@@ -1,10 +1,15 @@
 package app.nutkin.ui.map
 
+import app.nutkin.core.tr
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** Réglage « Carte » de Profil. */
-enum class MapQuality(val label: String) { Auto("Auto"), Lite("Légère"), Full("Complète") }
+enum class MapQuality(private val fr: String, private val en: String) {
+    Auto("Auto", "Auto"), Lite("Légère", "Light"), Full("Complète", "Full");
+
+    val label: String get() = tr(fr, en)
+}
 
 /**
  * Qualité envoyée à la carte. « Auto » devient « lite » d'office sur un téléphone modeste (peu de mémoire, Android ancien) ;
@@ -22,8 +27,10 @@ object MapQualityPolicy {
  * Réglage « Style » de Profil. Relief (ombrage du terrain) par défaut ; la carte n'a plus de sélecteur.
  * En qualité légère, Relief s'affiche en Plan (pas de tuiles d'altitude) : voir [effective].
  */
-enum class MapLook(val label: String) {
-    Relief("Relief"), Plan("Plan"), Satellite("Satellite");
+enum class MapLook(private val fr: String, private val en: String) {
+    Relief("Relief", "Terrain"), Plan("Plan", "Map"), Satellite("Satellite", "Satellite");
+
+    val label: String get() = tr(fr, en)
 
     /** Ce que la carte dessine vraiment selon la qualité (« lite » : pas de relief). */
     fun effective(quality: String): MapLook = if (this == Relief && quality == "lite") Plan else this
@@ -121,7 +128,7 @@ class MapCommandQueue(private val run: (String) -> Unit) {
 
     private companion object {
         val CAMERA = setOf("flyTo", "fitBounds", "lookAt", "resetNorth")
-        val STATE = setOf("init", "setPins", "setSelected", "setPadding", "setLook", "setQuality", "pause", "resume", "setUserLocation", "setTilt")
+        val STATE = setOf("init", "setPins", "setSelected", "setPadding", "setLook", "setQuality", "pause", "resume", "setUserLocation", "setTilt", "setLang")
     }
 }
 
