@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Figtree:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; background: #F4EEE4; font-family: Figtree, sans-serif; color: #231C15; }
+  .board { width: 1680px; padding: 56px 56px 48px; box-sizing: border-box; }
+  h1 { font: 700 40px/1.1 Fraunces, serif; margin: 0 0 8px; letter-spacing: -.5px; }
+  .sub { color: #8C8073; font-size: 18px; margin: 0 0 40px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
+  .card { background: #FFFDF9; border-radius: 28px; padding: 28px 24px 26px; box-shadow: 0 8px 30px rgba(35,28,21,.07); }
+  .tag { display: inline-block; font: 700 13px Figtree; letter-spacing: .4px; color: #E8590C; background: #FDE8DA; border-radius: 99px; padding: 5px 11px; margin-bottom: 16px; }
+  .hero { display: grid; place-items: center; height: 250px; }
+  .hero svg { width: 220px; height: 220px; filter: drop-shadow(0 14px 22px rgba(35,28,21,.16)); }
+  .sizes { display: flex; gap: 14px; align-items: center; justify-content: center; margin: 14px 0 18px; }
+  .chip { border-radius: 16px; padding: 10px; display: flex; gap: 12px; align-items: center; }
+  .light { background: #F3ECE1; } .dark { background: #13100D; }
+  .lock { display: flex; align-items: center; gap: 12px; justify-content: center; padding: 16px 0 6px; border-top: 1px solid #E8DFD1; }
+  .word { font: 700 34px/1 Fraunces, serif; letter-spacing: -.6px; }
+  h2 { font: 700 22px/1.2 Fraunces, serif; margin: 18px 0 6px; }
+  p { margin: 0; color: #6F6357; font-size: 15px; line-height: 1.45; }
+</style></head>
+<body><div class="board">
+  <h1>Nutkin — 4 pistes de logo</h1>
+  <p class="sub">Même famille que l'app : crème, noisette, une seule couleur vive. Icône d'app, petites tailles (clair / sombre), et le nom à côté.</p>
+  <div class="grid">
+
+    <!-- A : noisette-globe -->
+    <div class="card"><span class="tag">A</span>
+      <div class="hero"><svg viewBox="0 0 100 100"><use href="#iconA"/></svg></div>
+      <div class="sizes"><div class="chip light"><svg width="56" height="56" viewBox="0 0 100 100"><use href="#iconA"/></svg><svg width="30" height="30" viewBox="0 0 100 100"><use href="#iconA"/></svg></div>
+        <div class="chip dark"><svg width="56" height="56" viewBox="0 0 100 100"><use href="#iconAd"/></svg><svg width="30" height="30" viewBox="0 0 100 100"><use href="#iconAd"/></svg></div></div>
+      <div class="lock"><svg width="46" height="46" viewBox="0 0 100 100"><use href="#markA"/></svg><span class="word">Nutkin</span></div>
+      <h2>Noisette-globe</h2>
+      <p>Une noisette dont le fruit est un petit globe : on garde (la réserve) et on retrouve sur la carte. Le nom se lit tout de suite, sans écureuil.</p>
+    </div>
+
+    <!-- B : épingle-noisette -->
+    <div class="card"><span class="tag">B · RECOMMANDÉ</span>
+      <div class="hero"><svg viewBox="0 0 100 100"><use href="#iconB"/></svg></div>
+      <div class="sizes"><div class="chip light"><svg width="56" height="56" viewBox="0 0 100 100"><use href="#iconB"/></svg><svg width="30" height="30" viewBox="0 0 100 100"><use href="#iconB"/></svg></div>
+        <div class="chip dark"><svg width="56" height="56" viewBox="0 0 100 100"><use href="#iconBd"/></svg><svg width="30" height="30" viewBox="0 0 100 100"><use href="#iconBd"/></svg></div></div>
+      <div class="lock"><svg width="46" height="46" viewBox="0 0 100 100"><use href="#markB"/></svg><span class="word">Nutkin</span></div>
+      <h2>Épingle-noisette</h2>
+      <p>L'épingle de carte coiffée d'un chapeau de noisette. Très lisible en petit, et c'est déjà la forme de nos épingles sur le globe.</p>
+    </div>
+
+    <!-- C : nutkin, le point du i en épingle -->
+    <div class="card"><span class="tag">C</span>
+      <div class="hero"><svg viewBox="0 0 100 100"><use href="#iconC"/></svg></div>
+      <div class="sizes"><div class="chip light"><svg width="56" height="56" viewBox="0 0 100 100"><use href="#iconC"/></svg><svg width="30" height="30" viewBox="0 0 100 100"><use href="#iconC"/></svg></div>
+        <div class="chip dark"><svg width="56" height="56" viewBox="0 0 100 100"><use href="#iconCd"/></svg><svg width="30" height="30" viewBox="0 0 100 100"><use href="#iconCd"/></svg></div></div>
+      <div class="lock"><svg id="wmsvg" height="50" width="190" viewBox="0 0 190 50"><text id="wm" x="4" y="42" font-family="Fraunces" font-weight="700" font-size="46" letter-spacing="-1" fill="#231C15">nutkın</text><g id="wmpin"><path d="M50 92 C50 92 22 63 22 42 C22 26 34 14 50 14 C66 14 78 26 78 42 C78 63 50 92 50 92 Z" fill="#E8590C"/><circle cx="50" cy="42" r="12" fill="#FFFDF9"/></g></svg></div>
+      <h2>Le « i » épinglé</h2>
+      <p>Un mot-logo en serif, minuscule et doux ; le point du i est une épingle orange. L'icône garde le « n » et l'épingle.</p>
+    </div>
+
+    <!-- D : la pile -->
+    <div class="card"><span class="tag">D</span>
+      <div class="hero"><svg viewBox="0 0 100 100"><use href="#iconD"/></svg></div>
+      <div class="sizes"><div class="chip light"><svg width="56" height="56" viewBox="0 0 100 100"><use href="#iconD"/></svg><svg width="30" height="30" viewBox="0 0 100 100"><use href="#iconD"/></svg></div>
+        <div class="chip dark"><svg width="56" height="56" viewBox="0 0 100 100"><use href="#iconDd"/></svg><svg width="30" height="30" viewBox="0 0 100 100"><use href="#iconDd"/></svg></div></div>
+      <div class="lock"><svg width="46" height="46" viewBox="0 0 100 100"><use href="#markD"/></svg><span class="word">Nutkin</span></div>
+      <h2>La pile</h2>
+      <p>Trois trouvailles en éventail, celle du dessus épinglée. Reprend les polaroïds de l'accueil et l'icône de l'onglet Trouvailles.</p>
+    </div>
+  </div>
+</div>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="org" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F26A1B"/><stop offset="1" stop-color="#D24E08"/></linearGradient>
+    <linearGradient id="cap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5A3E2B"/><stop offset="1" stop-color="#3B2A1E"/></linearGradient>
+    <clipPath id="bodyClip"><path d="M50 87 C33 87 21 75 21 60 C21 46 33 37 50 37 C67 37 79 46 79 60 C79 75 67 87 50 87 Z"/></clipPath>
+
+    <!-- A -->
+    <g id="markA">
+      <path d="M50 87 C33 87 21 75 21 60 C21 46 33 37 50 37 C67 37 79 46 79 60 C79 75 67 87 50 87 Z" fill="url(#org)"/>
+      <g clip-path="url(#bodyClip)" fill="none" stroke="#FFE7D3" stroke-width="2.6" opacity=".9">
+        <ellipse cx="50" cy="63" rx="30" ry="8.5"/>
+        <ellipse cx="50" cy="62" rx="11" ry="26"/>
+        <path d="M22 77 Q50 70 78 77"/>
+      </g>
+      <path d="M22 47 C22 31 35 21 50 21 C65 21 78 31 78 47 Q72.5 54 67 47 Q61.5 54 56 47 Q50.5 54 45 47 Q39.5 54 34 47 Q28 54 22 47 Z" fill="url(#cap)"/>
+      <path d="M33 33 Q50 25 67 33" fill="none" stroke="#7A5940" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+      <rect x="47.2" y="10" width="6" height="14" rx="3" fill="#3B2A1E" transform="rotate(14 50 22)"/>
+    </g>
+    <g id="iconA"><rect width="100" height="100" rx="24" fill="#FBF3E6"/><g transform="translate(5 3) scale(.9)"><use href="#markA"/></g></g>
+    <g id="iconAd"><rect width="100" height="100" rx="24" fill="#2A211A"/><g transform="translate(5 3) scale(.9)"><use href="#markA"/></g></g>
+
+    <!-- B -->
+    <g id="markB">
+      <path d="M50 93 C50 93 22 63 22 43 C22 27 34 16 50 16 C66 16 78 27 78 43 C78 63 50 93 50 93 Z" fill="url(#org)"/>
+      <path d="M24.5 36 C27 24 37 16 50 16 C63 16 73 24 75.5 36 Q69.6 42.5 63.7 36 Q57.6 42.5 51.6 36 Q45.5 42.5 39.4 36 Q33.3 42.5 24.5 36 Z" fill="url(#cap)"/>
+      <rect x="47" y="5" width="6" height="14" rx="3" fill="#3B2A1E" transform="rotate(14 50 17)"/>
+      <circle cx="50" cy="55" r="10.5" fill="#FFF6EC"/>
+    </g>
+    <g id="iconB"><rect width="100" height="100" rx="24" fill="#FBF3E6"/><g transform="translate(9 6) scale(.82)"><use href="#markB"/></g></g>
+    <g id="iconBd"><rect width="100" height="100" rx="24" fill="#2A211A"/><g transform="translate(9 6) scale(.82)"><use href="#markB"/></g></g>
+
+    <!-- C -->
+    <g id="iconC"><rect width="100" height="100" rx="24" fill="#FBF3E6"/>
+      <text x="45" y="76" text-anchor="middle" font-family="Fraunces" font-weight="700" font-size="74" fill="#231C15">n</text>
+      <g transform="translate(62 10) scale(.3)"><path d="M50 92 C50 92 22 63 22 42 C22 26 34 14 50 14 C66 14 78 26 78 42 C78 63 50 92 50 92 Z" fill="url(#org)"/><circle cx="50" cy="42" r="12" fill="#FBF3E6"/></g>
+    </g>
+    <g id="iconCd"><rect width="100" height="100" rx="24" fill="#2A211A"/>
+      <text x="45" y="76" text-anchor="middle" font-family="Fraunces" font-weight="700" font-size="74" fill="#F7F0E6">n</text>
+      <g transform="translate(62 10) scale(.3)"><path d="M50 92 C50 92 22 63 22 42 C22 26 34 14 50 14 C66 14 78 26 78 42 C78 63 50 92 50 92 Z" fill="url(#org)"/><circle cx="50" cy="42" r="12" fill="#2A211A"/></g>
+    </g>
+
+    <!-- D -->
+    <g id="markD">
+      <rect x="22" y="22" width="44" height="56" rx="7" fill="#E5D3BA" transform="rotate(-16 44 78)"/>
+      <rect x="28" y="20" width="44" height="56" rx="7" fill="#F0E2CC" transform="rotate(-5 50 76)" stroke="#E2D0B6" stroke-width="1"/>
+      <g transform="rotate(8 58 76)">
+        <rect x="34" y="20" width="44" height="58" rx="7" fill="#FFFFFF"/>
+        <rect x="38.5" y="24.5" width="35" height="36" rx="4.5" fill="url(#org)"/>
+        <path d="M56 54 C56 54 48.5 46 48.5 40.5 C48.5 36.3 51.8 33 56 33 C60.2 33 63.5 36.3 63.5 40.5 C63.5 46 56 54 56 54 Z" fill="#FFF6EC"/>
+        <circle cx="56" cy="40.5" r="3" fill="#E8590C"/>
+        <rect x="39" y="66" width="22" height="4" rx="2" fill="#D9CBB6"/>
+      </g>
+    </g>
+    <g id="iconD"><rect width="100" height="100" rx="24" fill="#E8590C"/><g transform="translate(1 3) scale(.96)"><use href="#markD"/></g></g>
+    <g id="iconDd"><rect width="100" height="100" rx="24" fill="#2A211A"/><g transform="translate(1 3) scale(.96)"><use href="#markD"/></g></g>
+  </defs>
+</svg>
+<script>
+document.fonts.ready.then(() => {
+  const t = document.getElementById('wm');
+  // le point du « ı » (5e lettre) remplacé par l'épingle, centrée au-dessus de la lettre
+  const x = t.getStartPositionOfChar(4).x, w = t.getExtentOfChar(4).width;
+  const s = 0.17, cx = x + w / 2;
+  document.getElementById('wmpin').setAttribute('transform', `translate(${cx - 50 * s} ${-1}) scale(${s})`);
+});
+</script>
+</body></html>

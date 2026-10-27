@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Monogramme Nutkin : un « N » géométrique dont le premier jambage est un signet. Noir et blanc, sans dégradé. -->
+<!-- Même pile en silhouette pour les icônes à thème (Android 13+) : cartes du fond translucides, photo et épingle évidées. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FF000000"
-        android:pathData="M35.6,34.0 L45.6,34.0 L45.6,75.6 L40.6,70.4 L35.6,75.6 Z M35.6,34.0 L46.4,34.0 L72.4,74.0 L61.6,74.0 Z M62.4,34.0 L72.4,34.0 L72.4,74.0 L62.4,74.0 Z" />
+    <group android:translateX="18.5" android:translateY="16.5" android:scaleX="0.74" android:scaleY="0.74">
+        <group android:rotation="-16" android:pivotX="44" android:pivotY="78">
+            <path android:fillColor="#73FFFFFF" android:pathData="M29,22 L59,22 Q66,22 66,29 L66,71 Q66,78 59,78 L29,78 Q22,78 22,71 L22,29 Q22,22 29,22 Z" />
+        </group>
+        <group android:rotation="-5" android:pivotX="50" android:pivotY="76">
+            <path android:fillColor="#B3FFFFFF" android:pathData="M35,20 L65,20 Q72,20 72,27 L72,69 Q72,76 65,76 L35,76 Q28,76 28,69 L28,27 Q28,20 35,20 Z" />
+        </group>
+        <group android:rotation="8" android:pivotX="58" android:pivotY="76">
+            <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M41,20 L71,20 Q78,20 78,27 L78,71 Q78,78 71,78 L41,78 Q34,78 34,71 L34,27 Q34,20 41,20 Z M43.0,24.5 L69.0,24.5 Q73.5,24.5 73.5,29.0 L73.5,56.0 Q73.5,60.5 69.0,60.5 L43.0,60.5 Q38.5,60.5 38.5,56.0 L38.5,29.0 Q38.5,24.5 43.0,24.5 Z M41,66 L59,66 Q61,66 61,68 L61,68 Q61,70 59,70 L41,70 Q39,70 39,68 L39,68 Q39,66 41,66 Z" />
+            <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M56,54 C56,54 48.5,46 48.5,40.5 C48.5,36.3 51.8,33 56,33 C60.2,33 63.5,36.3 63.5,40.5 C63.5,46 56,54 56,54 Z M53,40.5 A3,3 0 1,0 59,40.5 A3,3 0 1,0 53,40.5 Z" />
+        </group>
+    </group>
 </vector>

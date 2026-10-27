@@ -194,18 +194,15 @@ class ScreenshotTest {
     private fun quiet() { ui.celebrated = listOf("1", "5", "10", "25", "map") }
     @androidx.compose.runtime.Composable private fun Home() = HomeScreen({}, {}, {}, {}, {}, {})
 
-    /** Pistes de logo, en tuile noire et blanche, de 96 à 24 dp (la plus petite doit rester lisible). */
-    @Test fun logo_candidates() = shot("logo_candidates", light = true) {
+    /** Le logo de 96 à 24 dp, sur fond clair et sombre (le plus petit doit rester lisible). */
+    @Test fun logo() = shot("logo", light = true) {
         Column(Modifier.padding(20.dp).padding(top = 40.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            LogoStyle.entries.forEach { st ->
-                androidx.compose.material3.Text(st.name, color = NK.ink)
+            androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                listOf(96, 48, 24).forEach { LogoMark(it.dp) }
+            }
+            Box(Modifier.background(NK.black).padding(10.dp)) {
                 androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    listOf(96, 48, 24).forEach { LogoMark(it.dp, tone = NK.black, ink = NK.white, style = st) }
-                    Box(Modifier.background(NK.black).padding(10.dp)) {
-                        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            listOf(48, 24).forEach { LogoMark(it.dp, tone = NK.white, ink = NK.black, style = st) }
-                        }
-                    }
+                    listOf(96, 48, 24).forEach { LogoMark(it.dp) }
                 }
             }
         }

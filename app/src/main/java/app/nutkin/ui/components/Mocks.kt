@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -59,44 +61,48 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Pistes de logo étudiées (captures « logo_candidates ») ; [LogoStyle.Monogram] est retenue. */
-enum class LogoStyle { Monogram, Bookmark, PlayN }
-
 /**
- * Le logo : un monogramme « N » géométrique, noir et blanc. Son premier jambage est un signet (encoche en bas) :
- * « N » de Nutkin et le geste de garder. Tuile noire et trait blanc sur fond clair, l'inverse sur fond sombre
- * (les valeurs par défaut suivent [NK.light]). Mêmes formes que l'icône du lanceur (ic_launcher_foreground).
+ * Le logo, « la pile » : trois trouvailles en éventail, celle du dessus épinglée, sur une tuile orange. Mêmes formes
+ * que l'icône du lanceur (ic_launcher_foreground), coordonnées sur 100 × [size].
  */
 @Composable
-fun LogoMark(size: Dp = 56.dp, modifier: Modifier = Modifier, tone: Color = NK.ink, ink: Color = NK.onInk, style: LogoStyle = LogoStyle.Monogram) {
+fun LogoMark(size: Dp = 56.dp, modifier: Modifier = Modifier) {
     Canvas(modifier.size(size).semantics { contentDescription = "Nutkin" }) {
-        val w = this.size.width
-        drawRoundRect(tone, cornerRadius = CornerRadius(w * 0.28f))
-        drawPath(logoPath(style, w), ink)
+        val u = this.size.width / 100f
+        drawRoundRect(LogoColors.orange, cornerRadius = CornerRadius(24f * u))
+        fun card(x: Float, y: Float, w: Float, h: Float, angle: Float, px: Float, py: Float, color: Color) =
+            rotate(angle, Offset(px * u, py * u)) { drawRoundRect(color, Offset(x * u, y * u), Size(w * u, h * u), CornerRadius(7f * u)) }
+        // un peu plus petit que la tuile, centré comme l'icône du lanceur
+        scale(0.96f, Offset(50f * u, 50f * u)) {
+            card(22f, 22f, 44f, 56f, -16f, 44f, 78f, LogoColors.back)
+            card(28f, 20f, 44f, 56f, -5f, 50f, 76f, LogoColors.middle)
+            rotate(8f, Offset(58f * u, 76f * u)) {
+                drawRoundRect(Color.White, Offset(34f * u, 20f * u), Size(44f * u, 58f * u), CornerRadius(7f * u))
+                drawRoundRect(LogoColors.photo, Offset(38.5f * u, 24.5f * u), Size(35f * u, 36f * u), CornerRadius(4.5f * u))
+                val pin = Path().apply {
+                    moveTo(56f * u, 54f * u)
+                    cubicTo(56f * u, 54f * u, 48.5f * u, 46f * u, 48.5f * u, 40.5f * u)
+                    cubicTo(48.5f * u, 36.3f * u, 51.8f * u, 33f * u, 56f * u, 33f * u)
+                    cubicTo(60.2f * u, 33f * u, 63.5f * u, 36.3f * u, 63.5f * u, 40.5f * u)
+                    cubicTo(63.5f * u, 46f * u, 56f * u, 54f * u, 56f * u, 54f * u)
+                    close()
+                }
+                drawPath(pin, LogoColors.cream)
+                drawCircle(LogoColors.orange, 3f * u, Offset(56f * u, 40.5f * u))
+                drawRoundRect(LogoColors.caption, Offset(39f * u, 66f * u), Size(22f * u, 4f * u), CornerRadius(2f * u))
+            }
+        }
     }
 }
 
-/** Formes du logo en coordonnées de tuile (0..1) × [w]. */
-fun logoPath(style: LogoStyle, w: Float): Path {
-    fun Path.poly(vararg p: Float) { moveTo(p[0] * w, p[1] * w); var i = 2; while (i < p.size) { lineTo(p[i] * w, p[i + 1] * w); i += 2 }; close() }
-    return when (style) {
-        LogoStyle.Monogram -> Path().apply {
-            // jambage gauche = signet, diagonale, jambage droit
-            poly(0.27f, 0.25f, 0.395f, 0.25f, 0.395f, 0.77f, 0.3325f, 0.705f, 0.27f, 0.77f)
-            poly(0.27f, 0.25f, 0.405f, 0.25f, 0.73f, 0.75f, 0.595f, 0.75f)
-            poly(0.605f, 0.25f, 0.73f, 0.25f, 0.73f, 0.75f, 0.605f, 0.75f)
-        }
-        LogoStyle.Bookmark -> Path().apply {
-            poly(0.30f, 0.20f, 0.70f, 0.20f, 0.70f, 0.81f, 0.50f, 0.66f, 0.30f, 0.81f)
-            poly(0.44f, 0.33f, 0.61f, 0.435f, 0.44f, 0.54f)
-            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
-        }
-        LogoStyle.PlayN -> Path().apply {
-            poly(0.25f, 0.26f, 0.37f, 0.26f, 0.37f, 0.74f, 0.25f, 0.74f)
-            poly(0.63f, 0.26f, 0.75f, 0.26f, 0.75f, 0.74f, 0.63f, 0.74f)
-            poly(0.40f, 0.30f, 0.60f, 0.50f, 0.40f, 0.70f)
-        }
-    }
+/** Couleurs fixes du logo : elles ne suivent pas le thème (c'est une marque). */
+private object LogoColors {
+    val orange = Color(0xFFE8590C)
+    val photo = Color(0xFFF26A1B)
+    val back = Color(0xFFE5D3BA)
+    val middle = Color(0xFFF0E2CC)
+    val cream = Color(0xFFFFF6EC)
+    val caption = Color(0xFFD9CBB6)
 }
 
 /**
