@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -37,8 +38,10 @@ import app.nutkin.ui.theme.NkText
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-class SettingsViewModel(private val repo: SaveRepository, private val billing: BillingManager, prefs: app.nutkin.data.Prefs) : ViewModel() {
-    val name = prefs.firstName
+class SettingsViewModel(private val repo: SaveRepository, private val billing: BillingManager, private val prefs: app.nutkin.data.Prefs) : ViewModel() {
+    var name by mutableStateOf(prefs.firstName)
+        private set
+    fun rename(v: String) { name = v.trim().take(24); prefs.firstName = name }
     val isPro = repo.isPro
     val count = repo.observeCount().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
     /** Trouvailles (sans les exemples), lieux, playlists : les chiffres du profil. */
@@ -82,6 +85,7 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit) {
     var confirmWipe by remember { mutableStateOf(false) }
     var showHow by remember { mutableStateOf(false) }
     var sharingAll by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
     val stats by vm.stats.collectAsStateWithLifecycle()
     val firstCollection by vm.firstCollection.collectAsStateWithLifecycle()
     val ui = context.uiPrefs
@@ -94,36 +98,13 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp).padding(top = topInset(), bottom = navBarClearance()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.enter(0)) {
-            Box(Modifier.size(56.dp).clip(NkShapes.pill).background(NK.ink), contentAlignment = Alignment.Center) {
-                Text(vm.name.take(1).uppercase().ifBlank { "N" }, style = NkText.title2, color = NK.onInk)
-            }
-            Column {
-                Text(vm.name.ifBlank { "Toi" }, style = NkText.title2, color = NK.ink)
-                Text(if (isPro) "Nutkin Pro" else "Offre gratuite", style = NkText.body, color = NK.muted)
-            }
-        }
+        ProfileHeader(vm.name, isPro, { renaming = true }, Modifier.enter(0))
 
         StatsRow(stats, Modifier.enter(50))
 
-        if (!isPro) {
-            // Carte d'offre : le contraste du thème inversé (blanche en sombre, noire en clair), comme le bouton « Commencer ».
-            val cardBg = if (NK.light) NK.black else NK.white
-            val cardFg = if (NK.light) NK.white else NK.black
-            Column(
-                Modifier.fillMaxWidth().enter(80).clip(NkShapes.sheet).background(cardBg).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text("${frNumber(count)} sur $FREE_LIMIT trouvailles gratuites", style = NkText.bodyStrong, color = cardFg)
-                Box(Modifier.fillMaxWidth().height(8.dp).clip(NkShapes.pill).background(cardFg.copy(alpha = 0.14f))) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth((count / FREE_LIMIT.toFloat()).coerceIn(0.03f, 1f)).clip(NkShapes.pill).background(cardFg))
-                }
-                NkButton("Passer à Pro", onPaywall, variant = if (NK.light) ButtonVariant.Light else ButtonVariant.Black, size = ButtonSize.Md, trailingIcon = "arrow_forward")
-            }
-        } else {
-            NkCard(Modifier.fillMaxWidth().enter(80), tone = NK.greenSoft) {
-                Text("Merci de soutenir Nutkin. Tout est débloqué, sans limite.", style = NkText.bodyStrong, color = NK.ink)
-            }
+        if (!isPro) ProCard(count, onPaywall, Modifier.enter(80))
+        else NkCard(Modifier.fillMaxWidth().enter(80), tone = NK.accentSoft) {
+            Text("Merci de soutenir Nutkin. Tout est débloqué, sans limite.", style = NkText.bodyStrong, color = NK.ink)
         }
 
         Group("Apparence", Modifier.enter(100)) { ThemePicker(ui.themeMode, { ui.themeMode = it }) }
@@ -132,19 +113,19 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit) {
             MapQualityPicker(ui.mapQuality, { ui.mapQuality = it })
         }
         Group("Bien démarrer", Modifier.enter(120)) {
-            SettingRow("Comment ranger", "Revoir le geste Partager, Nutkin", onClick = { showHow = true })
-            SettingRow("Revoir les astuces", "La carte des premiers pas et les conseils dans l'app", onClick = {
+            SettingRow("Comment ranger", "Revoir le geste Partager, Nutkin", emoji = "👆", onClick = { showHow = true })
+            SettingRow("Revoir les astuces", "La carte des premiers pas et les conseils dans l'app", emoji = "💡", onClick = {
                 ui.replayTips(); vm.message.value = "Les astuces reviendront au bon endroit."
             })
-            SettingRow("Invite un ami", "Partage Nutkin à quelqu'un qui garde tout en favoris", last = true, onClick = { inviteFriend(context) })
+            SettingRow("Invite un ami", "Partage Nutkin à quelqu'un qui garde tout en favoris", emoji = "💌", last = true, onClick = { inviteFriend(context) })
         }
-        Group("Abonnement", Modifier.enter(140)) { SettingRow("Restaurer mes achats", "Retrouve ton abonnement Google Play", last = true, onClick = vm::restore) }
+        Group("Abonnement", Modifier.enter(140)) { SettingRow("Restaurer mes achats", "Retrouve ton abonnement Google Play", emoji = "🧾", last = true, onClick = vm::restore) }
         AiGroup(Modifier.enter(160), onSignIn = { scope.launch { scroll.animateScrollTo(syncY) } })
         SyncGroup(Modifier.enter(170).onGloballyPositioned { syncY = it.positionInParent().y.toInt() })
         Group("Tes données", Modifier.enter(200)) {
-            SettingRow("Partager ma bibliothèque", "Envoyer la liste, un lien public, Markdown ou CSV", onClick = { sharingAll = true })
-            SettingRow("Exporter en JSON", "Tous tes liens, notes, lieux et playlists", onClick = { exporter.launch("nutkin-export.json") })
-            SettingRow("Supprimer mes données", "Efface tout ce que Nutkin garde sur ce téléphone", danger = true, last = true, onClick = { confirmWipe = true })
+            SettingRow("Partager ma bibliothèque", "Envoyer la liste, un lien public, Markdown ou CSV", emoji = "📤", onClick = { sharingAll = true })
+            SettingRow("Exporter en JSON", "Tous tes liens, notes, lieux et playlists", emoji = "💾", onClick = { exporter.launch("nutkin-export.json") })
+            SettingRow("Supprimer mes données", "Efface tout ce que Nutkin garde sur ce téléphone", emoji = "🗑️", danger = true, last = true, onClick = { confirmWipe = true })
         }
         Text(
             "Sans compte, sans pub. Tout reste sur ton téléphone. Seuls l'aperçu du lien partagé et la recherche d'un lieu passent par Internet.",
@@ -158,6 +139,7 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit) {
         "Tout supprimer", onConfirm = { confirmWipe = false; ui.clear(); vm.deleteAll(onWiped) }, onDismiss = { confirmWipe = false },
     )
     if (showHow) HowToSheet(firstCollection, onAdd = null, onDismiss = { showHow = false })
+    if (renaming) RenameSheet(vm.name, { vm.rename(it); renaming = false }, { renaming = false })
     if (sharingAll) PlaylistShareSheet(0L, onDismiss = { sharingAll = false })
 }
 
@@ -200,8 +182,8 @@ private fun ThemePicker(current: app.nutkin.ui.theme.ThemeMode, onPick: (app.nut
 /** Mini maquette d'écran : fond, une carte, deux lignes. « Système » : moitié claire, moitié sombre. */
 @Composable
 private fun ThemeSwatch(mode: app.nutkin.ui.theme.ThemeMode, modifier: Modifier) {
-    val lightBg = androidx.compose.ui.graphics.Color(0xFFFFFFFF); val lightCard = androidx.compose.ui.graphics.Color(0xFFEBEBED)
-    val darkBg = androidx.compose.ui.graphics.Color(0xFF0B0B0C); val darkCard = androidx.compose.ui.graphics.Color(0xFF2A2A2E)
+    val lightBg = androidx.compose.ui.graphics.Color(0xFFFBF7F0); val lightCard = androidx.compose.ui.graphics.Color(0xFFE9E0D2)
+    val darkBg = androidx.compose.ui.graphics.Color(0xFF13100D); val darkCard = androidx.compose.ui.graphics.Color(0xFF2D261F)
     val line = NK.line
     androidx.compose.foundation.Canvas(modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))) {
         fun half(x0: Float, x1: Float, bg: androidx.compose.ui.graphics.Color, card: androidx.compose.ui.graphics.Color) {
@@ -239,25 +221,78 @@ private fun inviteFriend(context: Context) {
     runCatching { context.startActivity(android.content.Intent.createChooser(send, "Inviter avec…").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
-/** Trois chiffres qui montent : ce que tu as déjà construit. */
+/** Trois chiffres qui montent, dans une seule carte : ce que tu as déjà construit. */
 @Composable
 private fun StatsRow(stats: Triple<Int, Int, Int>?, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(NkShapes.card).background(NK.surface).padding(vertical = 16.dp)) {
         listOf(
             Triple(stats?.first, "trouvaille", "trouvailles"),
             Triple(stats?.second, "lieu", "lieux"),
             Triple(stats?.third, "playlist", "playlists"),
-        ).forEach { (n, one, many) ->
+        ).forEachIndexed { i, (n, one, many) ->
+            if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(NK.line))
             Column(
-                Modifier.weight(1f).clip(NkShapes.card).background(NK.surface).padding(horizontal = 14.dp, vertical = 14.dp)
-                    .semantics(mergeDescendants = true) { if (n != null) contentDescription = "$n ${if (n > 1) many else one}" },
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                Modifier.weight(1f).semantics(mergeDescendants = true) { if (n != null) contentDescription = "$n ${if (n > 1) many else one}" },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (n == null) SkeletonBlock(Modifier.size(40.dp, 30.dp), NkShapes.tile)
                 else CountUp(n, NkText.title1, NK.ink, durationMs = 1_000)
-                Text(if ((n ?: 0) > 1) many else one, style = NkText.small, color = NK.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(if ((n ?: 0) > 1) many else one, style = NkText.small, color = NK.muted, maxLines = 1)
             }
         }
+    }
+}
+
+/** En-tête : grande initiale sur un rond orange, prénom en serif (touche pour le changer), offre en pastille. */
+@Composable
+private fun ProfileHeader(name: String, isPro: Boolean, onRename: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().clip(NkShapes.card).clickable(role = Role.Button, onClickLabel = "Changer mon prénom", onClick = onRename).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Box(
+            Modifier.size(76.dp).clip(NkShapes.pill)
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(NK.accent, androidx.compose.ui.graphics.Color(0xFFB8430A)))),
+            contentAlignment = Alignment.Center,
+        ) { Text(name.take(1).uppercase().ifBlank { "N" }, style = NkText.hero, color = NK.white) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(name.ifBlank { "Toi" }, style = NkText.title1, color = NK.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(
+                if (isPro) "✦ Nutkin Pro" else "Offre gratuite",
+                Modifier.clip(NkShapes.pill).background(if (isPro) NK.accent else NK.surface).padding(horizontal = 10.dp, vertical = 4.dp),
+                style = NkText.caption, color = if (isPro) NK.white else NK.ink2,
+            )
+        }
+        NkIcon("chevron_right", size = 22.dp, tint = NK.faint)
+    }
+}
+
+/** Carte orange de l'offre : le compteur gratuit en barre et le bouton vers Pro. */
+@Composable
+private fun ProCard(count: Int, onPaywall: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().clip(NkShapes.sheet)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(NK.accent, androidx.compose.ui.graphics.Color(0xFFB8430A))))
+            .clickable(role = Role.Button, onClick = onPaywall).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Garde tout, sans limite", style = NkText.title2, color = NK.white)
+        Text("${frNumber(count)} sur $FREE_LIMIT trouvailles gratuites", style = NkText.body, color = NK.white.copy(alpha = 0.88f))
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(NkShapes.pill).background(NK.white.copy(alpha = 0.25f))) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth((count / FREE_LIMIT.toFloat()).coerceIn(0.03f, 1f)).clip(NkShapes.pill).background(NK.white))
+        }
+        NkButton("Découvrir Pro", onPaywall, variant = ButtonVariant.Light, size = ButtonSize.Md, trailingIcon = "arrow_forward")
+    }
+}
+
+/** Changer son prénom. */
+@Composable
+private fun RenameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var v by remember { mutableStateOf(current) }
+    NkSheet(onDismiss) {
+        Text("Ton prénom", style = NkText.title2, color = NK.ink)
+        NkField(v, { v = it.take(24) }, "Ton prénom", label = "Prénom")
+        NkButton("Enregistrer", { onSave(v) }, full = true)
     }
 }
 
@@ -394,7 +429,7 @@ fun AiSettingsCard(signedIn: Boolean, enabled: Boolean, onToggle: (Boolean) -> U
                 androidx.compose.material3.Switch(
                     checked = enabled && signedIn, onCheckedChange = onToggle, enabled = signedIn,
                     colors = androidx.compose.material3.SwitchDefaults.colors(
-                        checkedThumbColor = NK.onInk, checkedTrackColor = NK.ink, uncheckedThumbColor = NK.muted,
+                        checkedThumbColor = NK.white, checkedTrackColor = NK.accent, uncheckedThumbColor = NK.muted,
                         uncheckedTrackColor = NK.surfaceDeep, uncheckedBorderColor = NK.faint,
                     ),
                     modifier = Modifier.semantics { contentDescription = "Tri et lieux par l'IA" },
@@ -451,18 +486,22 @@ private fun Group(title: String, modifier: Modifier = Modifier, content: @Compos
 }
 
 @Composable
-private fun SettingRow(title: String, subtitle: String, danger: Boolean = false, last: Boolean = false, onClick: () -> Unit) {
+private fun SettingRow(title: String, subtitle: String, danger: Boolean = false, last: Boolean = false, emoji: String? = null, onClick: () -> Unit) {
     Column {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (emoji != null) Box(
+                Modifier.size(40.dp).clip(NkShapes.tile).background(if (danger) NK.redSoft else NK.paper),
+                contentAlignment = Alignment.Center,
+            ) { Text(emoji, fontSize = 19.sp) }
             Column(Modifier.weight(1f)) {
                 Text(title, style = NkText.bodyStrong, color = if (danger) NK.red else NK.ink)
                 Text(subtitle, style = NkText.small, color = NK.muted)
             }
             NkIcon("chevron_right", size = 20.dp, tint = NK.faint)
         }
-        if (!last) Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(1.dp).background(NK.line))
+        if (!last) Box(Modifier.padding(start = if (emoji != null) 66.dp else 16.dp).fillMaxWidth().height(1.dp).background(NK.line))
     }
 }
