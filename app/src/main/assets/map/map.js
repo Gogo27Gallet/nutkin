@@ -2,15 +2,16 @@
  * Carte Nutkin : MapLibre GL JS 5 dans une WebView. Globe 3D vu de l'espace quand on dézoome, carte détaillée de près.
  * Rendu à la demande : aucune boucle d'images permanente (rotation d'accueil limitée à quelques secondes), rendu
  * suspendu quand l'onglet est caché, densité de pixels plafonnée, couches inutiles au loin coupées.
- * Qualité : « full » (atmosphère, densité 1,5), « lite » (densité 1, atmosphère réduite, pas de relief, peu d'étiquettes),
+ * Qualité : « full » (atmosphère, densité 2, imagerie nette), « lite » (densité 1, atmosphère réduite, peu d'étiquettes),
  * « auto » (full, puis lite si les premières images sont trop lentes). Dans tous les cas la carte est le globe 3D :
  * jamais de carte plate, sauf la transition automatique de MapLibre quand on zoome tout près.
  *
- * Globe instantané : le style de départ est construit ici, sans réseau : fond océan + tuiles raster embarquées
- * (basemap/{z}/{x}/{y}.webp, zoom 0-3, relief ombré Natural Earth), frontières et étiquettes locales (GeoJSON),
- * glyphes locaux (fonts/). Après la première image (`idle`), si on est en ligne, le style détaillé (CARTO / OpenFreeMap)
- * est ajouté couche par couche (addSource / addLayer, jamais setStyle) sous les épingles, puis le relief et le
- * satellite. Les épingles vivent sur le style de départ et ne sont jamais recréées.
+ * Globe instantané : le style de départ est construit ici, sans réseau : tuiles raster embarquées (basemap/{z}/{x}/{y}.webp,
+ * zoom 0-3 : la Terre vue de l'espace, Blue Marble de la NASA), frontières et étiquettes locales (GeoJSON), glyphes locaux
+ * (fonts/). Après la première image (`idle`), si on est en ligne, l'imagerie satellite (Esri) prend le relais en zoomant
+ * et le style détaillé (OpenFreeMap) est ajouté couche par couche (addSource / addLayer, jamais setStyle) : en satellite,
+ * seulement ses routes, frontières et noms, posés sur l'imagerie. Les épingles vivent sur le style de départ et ne sont
+ * jamais recréées. Le mode « plan » (fond vectoriel, sans imagerie) reste disponible pour le banc d'essai.
  *
  * Kotlin → JS : NutkinMap.init / setLook / setPins / setSelected / flyTo / fitBounds / lookAt / resetNorth / setTilt /
  *               setUserLocation / setPadding / pause / resume / setQuality / state (arguments JSON uniquement).
@@ -22,8 +23,8 @@
 
   var map = null;
   var opts = {
-    styles: { dark: '', light: '' }, satellite: '', dem: '', dark: true, mode: 'plan',
-    center: [10, 30], zoom: 1.75, pitch: 20, bearing: 0, spin: true, quality: 'auto', relief: false, warm: false, lang: 'fr'
+    styles: { dark: '', light: '' }, satellite: '', dark: true, mode: 'satellite',
+    center: [10, 30], zoom: 1.75, pitch: 20, bearing: 0, spin: true, quality: 'auto', warm: false, lang: 'fr'
   };
   function en() { return opts.lang === 'en'; }
   var quality = 'full';          // qualité effective
@@ -50,7 +51,7 @@
   var originals = {};            // valeurs d'origine des propriétés modifiées (retour Plan ↔ Satellite sans recharger)
   var MAX_IMAGES = 60;
   var shown = true;              // la carte est à l'écran (faux pendant le préchauffage de la WebView, hors écran)
-  var idleSent = false;          // première image complète dessinée : c'est seulement alors qu'on ajoute les détails (relief)
+  var idleSent = false;          // première image complète dessinée : c'est seulement alors qu'on ajoute les détails (satellite, style détaillé)
   var spun = false;
   var probing = false;
   var probed = false;
@@ -82,7 +83,8 @@
       landFill: '#F4ECDD', lakeFill: '#BFDDE6', relief: 0.3
     }
   };
-  function darkLook() { return opts.dark || opts.mode === 'satellite'; }
+  function sat() { return opts.mode === 'satellite'; }
+  function darkLook() { return opts.dark || sat(); }
   function pal() { return darkLook() ? C.dark : C.light; }
 
   // ---------- WebGL disponible ? ----------
@@ -305,6 +307,8 @@
 
   function isWater(l) { return /water|ocean|sea|lake|river/i.test(l.id) && !/label|name/i.test(l.id); }
   function isBoundary(l) { return /boundar|admin|border/i.test(l.id); }
+  /** Routes du style détaillé (pas les tunnels ni les voies ferrées) : gardées par-dessus l'imagerie satellite. */
+  function isRoad(l) { return l.type === 'line' && /^(road|bridge|highway)[_-]/i.test(l.id) && !/rail|tunnel|area/i.test(l.id); }
   function isPlaceLabel(l) { return l.type === 'symbol' && /place|country|state|city|town|continent|capital/i.test(l.id); }
   function isCountryLabel(l) { return l.type === 'symbol' && /country/i.test(l.id); }
   function isMajorPlace(l) { return l.type === 'symbol' && /country|continent|capital|city/i.test(l.id) && !/town|village|hamlet|suburb|neighbou?rhood/i.test(l.id); }
@@ -331,11 +335,15 @@
       }
 
       if (sat) {
-        var keep = l.type === 'symbol' || isBoundary(l) || l.type === 'background';
-        if (!keep) setProp(id, 'l', 'visibility', 'none');
-        if (l.type === 'symbol') { setProp(id, 'p', 'text-color', p.label); setProp(id, 'p', 'text-halo-color', 'rgba(0,0,0,0.75)'); }
-        if (isBoundary(l) && l.type === 'line') setProp(id, 'p', 'line-color', 'rgba(255,255,255,0.55)');
-        if (l.type === 'background') setProp(id, 'p', 'background-color', '#0b1530');
+        // sur l'imagerie : routes (couleurs du plan, un peu transparentes), frontières, noms ; le reste est caché
+        var keep = l.type === 'symbol' || isBoundary(l) || isRoad(l);
+        if (!keep) { setProp(id, 'l', 'visibility', 'none'); return; }
+        if (l.type === 'symbol') {
+          setProp(id, 'p', 'text-color', /water|ocean|sea/i.test(id) ? '#CFE6F5' : '#FFFFFF');
+          setProp(id, 'p', 'text-halo-color', 'rgba(0,0,0,0.72)');
+          setProp(id, 'p', 'text-halo-width', 1.3);
+        } else if (isBoundary(l)) setProp(id, 'p', 'line-color', 'rgba(255,255,255,0.6)');
+        else setProp(id, 'p', 'line-opacity', /casing/.test(id) ? 0.4 : /motorway|trunk|primary/.test(id) ? 0.9 : 0.72);
         return;
       }
       if (!opts.dark) {
@@ -363,34 +371,26 @@
     });
   }
 
-  function addRelief() {
-    if (!idleSent || !opts.relief || !opts.dem || quality === 'lite' || opts.mode === 'satellite' || !onlineNow() || map.getSource('nk-dem')) return;
-    var p = pal();
-    try {
-      map.addSource('nk-dem', { type: 'raster-dem', tiles: [opts.dem], encoding: 'terrarium', tileSize: 256, maxzoom: 10 });
-      // sous le fond embarqué (qui s'efface de près) : aucune tuile d'altitude n'est demandée avant le zoom 3
-      map.addLayer({
-        id: 'nk-hillshade', type: 'hillshade', source: 'nk-dem', minzoom: 3,
-        paint: { 'hillshade-exaggeration': opts.dark ? 0.45 : 0.3, 'hillshade-shadow-color': p.shadow, 'hillshade-highlight-color': p.highlight, 'hillshade-accent-color': p.accent }
-      }, 'nk-land');
-    } catch (e) { }
-  }
-  function removeRelief() {
-    if (map.getLayer('nk-hillshade')) map.removeLayer('nk-hillshade');
-    if (map.getSource('nk-dem')) map.removeSource('nk-dem');
-  }
-
-  /** Première couche de frontières du style détaillé (le satellite se place juste sous elle). */
-  function firstDetailBoundary() {
+  /** Première couche posée sur l'imagerie (route ou frontière du style détaillé) : le satellite se place juste sous elle. */
+  function firstOverSat() {
     var ls = map.getStyle().layers || [];
-    for (var i = 0; i < ls.length; i++) if (ls[i].id.indexOf('nk-') !== 0 && ls[i].type === 'line' && isBoundary(ls[i])) return ls[i].id;
+    for (var i = 0; i < ls.length; i++) if (ls[i].id.indexOf('nk-') !== 0 && (isRoad(ls[i]) || (ls[i].type === 'line' && isBoundary(ls[i])))) return ls[i].id;
     return map.getLayer('nk-borders') ? 'nk-borders' : 'nk-me-halo';   // avant addExtras : sous les épingles, les frontières embarquées viendront au-dessus
   }
+  /**
+   * Imagerie Esri : prend le relais du globe embarqué à partir du zoom 3 (fondu), avant on reste sur Blue Marble (hors
+   * ligne, instantané). Tuiles déclarées à 128 px en « full » : une tuile de plus haut zoom par pixel d'écran, nettes sur
+   * les écrans denses (4 fois plus de tuiles) ; 256 px en « lite ».
+   */
+  function satSpec() { return { type: 'raster', tiles: [opts.satellite], tileSize: quality === 'lite' ? 256 : 128, minzoom: 2, maxzoom: 19 }; }
   function addSatellite() {
     if (!idleSent || opts.mode !== 'satellite' || !opts.satellite || !onlineNow() || map.getSource('nk-sat')) return;
     try {
-      map.addSource('nk-sat', { type: 'raster', tiles: [opts.satellite], tileSize: 256, maxzoom: quality === 'lite' ? 16 : 18 });
-      map.addLayer({ id: 'nk-sat', type: 'raster', source: 'nk-sat', paint: { 'raster-fade-duration': 0 } }, firstDetailBoundary());
+      map.addSource('nk-sat', satSpec());
+      map.addLayer({
+        id: 'nk-sat', type: 'raster', source: 'nk-sat', minzoom: 2.6,
+        paint: { 'raster-fade-duration': 200, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 2.6, 0, 3.4, 1] }
+      }, firstOverSat());
     } catch (e) { }
   }
   function removeSatellite() {
@@ -404,7 +404,8 @@
     ['Afrique', 18, 4, 'Africa'], ['Europe', 15, 52, 'Europe'], ['Asie', 90, 45, 'Asia'], ['Amérique du Nord', -100, 45, 'North America'],
     ['Amérique du Sud', -60, -18, 'South America'], ['Océanie', 135, -25, 'Oceania'], ['Antarctique', 0, -78, 'Antarctica']
   ];
-  var FIRST_SOURCES = ['nk-land', 'nk-base', 'nk-places'];
+  function firstSources() { return sat() ? ['nk-base', 'nk-places'] : ['nk-land', 'nk-base', 'nk-places']; }
+  var SAT_SEA = '#0A3550';   // mer du globe satellite (sous les tuiles, et au-delà du zoom 3 hors ligne)
   var COUNTRY_Z = [1.5, 2, 2.5, 3, 3.4], PLACE_Z = [2.8, 3.3];   // niveaux de basemap/labels.geojson (propriété z)
 
   function onlineNow() { return navigator.onLine !== false; }
@@ -412,12 +413,14 @@
   function landColor() { return darkLook() ? C.dark.land : (detail.bg || '#F8F4F0'); }
 
   function rasterPaint() {
-    // le relief embarqué ne sert plus que de texture (ombres des montagnes) posée sur les terres vectorielles, nettes
+    if (sat()) return { 'raster-brightness-min': 0, 'raster-brightness-max': 1, 'raster-saturation': 0, 'raster-contrast': 0 };
+    // plan : l'image embarquée ne sert que de texture (ombres des montagnes) posée sur les terres vectorielles, nettes
     return darkLook()
       ? { 'raster-brightness-min': 0, 'raster-brightness-max': 0.75, 'raster-saturation': -1, 'raster-contrast': 0.2 }
       : { 'raster-brightness-min': 0.15, 'raster-brightness-max': 1, 'raster-saturation': -1, 'raster-contrast': 0.25 };
   }
   function reliefOpacity(gone) {
+    if (sat()) return 1;
     var o = pal().relief;
     return gone ? ['interpolate', ['linear'], ['zoom'], 3.4, o, 5, 0] : o;
   }
@@ -426,6 +429,8 @@
     var light = !darkLook();
     // « lite » garde le halo (c'est le globe), mais plus discret et sur moins de zooms
     var blend = quality === 'lite' ? ['interpolate', ['linear'], ['zoom'], 0, 0.7, 3.5, 0.7, 5, 0] : ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0];
+    // satellite : l'atmosphère bleue de la Terre vue de l'espace
+    if (sat()) return { 'sky-color': '#071428', 'horizon-color': '#5E9BEA', 'fog-color': '#0B1E3A', 'atmosphere-blend': blend };
     return light
       ? { 'sky-color': '#f4dfc4', 'horizon-color': '#fff8ee', 'fog-color': '#fff8ee', 'atmosphere-blend': blend }
       : { 'sky-color': '#2a1a10', 'horizon-color': '#d98a52', 'fog-color': '#1c130c', 'atmosphere-blend': blend };
@@ -455,6 +460,16 @@
     var p = pal();
     // départ minimal : océan + fond raster embarqué. Frontières, étiquettes et continents suivent juste après la première image
     // (addExtras) : le chemin critique du premier affichage ne garde que le fond, les glyphes et les épingles.
+    if (sat()) return {
+      version: 8, name: 'nutkin-globe',
+      projection: { type: 'globe' }, sky: skySpec(), glyphs: LOCAL_GLYPHS,
+      // tuiles 256 px déclarées à 128 : le zoom 3 embarqué sert dès le zoom 2 de la carte, net sur les écrans denses
+      sources: { 'nk-base': { type: 'raster', tiles: [BASE + 'basemap/{z}/{x}/{y}.webp'], tileSize: 128, minzoom: 0, maxzoom: 3 } },
+      layers: [
+        { id: 'nk-bg', type: 'background', paint: { 'background-color': SAT_SEA } },
+        { id: 'nk-base', type: 'raster', source: 'nk-base', paint: Object.assign({ 'raster-opacity': 1, 'raster-fade-duration': 0 }, rasterPaint()) }
+      ]
+    };
     return {
       version: 8, name: 'nutkin-globe',
       projection: { type: 'globe' }, sky: skySpec(), glyphs: LOCAL_GLYPHS,
@@ -507,7 +522,7 @@
   function applyTheme() {
     if (!map || !styleLoaded) return;
     var p = pal();
-    pset('nk-bg', 'background-color', rasterGone ? ['interpolate', ['linear'], ['zoom'], 3.4, p.bg, 5, landColor()] : p.bg);
+    pset('nk-bg', 'background-color', sat() ? SAT_SEA : rasterGone ? ['interpolate', ['linear'], ['zoom'], 3.4, p.bg, 5, landColor()] : p.bg);
     var rp = rasterPaint();
     Object.keys(rp).forEach(function (k) { pset('nk-base', k, rp[k]); });
     pset('nk-base', 'raster-opacity', reliefOpacity(rasterGone));
@@ -532,8 +547,9 @@
     var lite = quality === 'lite';
     lset('nk-borders', 'visibility', gone ? 'none' : 'visible');
     LABEL_IDS.forEach(function (id) { lset(id, 'visibility', gone || (lite && id.indexOf('nk-lbl-p-') === 0) ? 'none' : 'visible'); });
-    // le fond embarqué s'efface en douceur quand on s'approche (si le détail est là) ; sinon il reste, même flou
-    if (gone !== rasterGone) {
+    // le fond embarqué s'efface en douceur quand on s'approche (si le détail est là) ; sinon il reste, même flou.
+    // En satellite il reste dessous : l'imagerie le couvre, et sans réseau on garde au moins la Terre (floue)
+    if (gone !== rasterGone && !sat()) {
       rasterGone = gone;
       pset('nk-base', 'raster-opacity', reliefOpacity(gone));
       ['nk-land', 'nk-lakes'].forEach(function (id) { pset(id, 'fill-opacity', gone ? ['interpolate', ['linear'], ['zoom'], 3.4, 1, 5, 0] : 1); });
@@ -654,6 +670,8 @@
     var bgColor = bgLayer && bgLayer.paint && bgLayer.paint['background-color'];
     detail.bg = typeof bgColor === 'string' ? bgColor : null;
     var layers = (st.layers || []).filter(function (l) { return l.type !== 'background' && l.type !== 'raster' && l.source && keep[l.source]; });
+    // satellite : ni sols, ni eaux, ni bâtiments (l'imagerie les montre) ; seulement routes, frontières et noms
+    if (sat()) layers = layers.filter(function (l) { return l.type === 'symbol' || isRoad(l) || (l.type === 'line' && isBoundary(l)); });
     var flat = layers.filter(function (l) { return l.type !== 'symbol'; });
     var syms = layers.filter(function (l) { return l.type === 'symbol'; });
     var i = 0;
@@ -667,7 +685,8 @@
       if (gen !== detail.gen) return;
       for (var n = 0; i < flat.length && n < 24; n++, i++) {
         var l = flat[i];
-        addOne(l, l.type === 'line' && isBoundary(l) ? 'nk-borders' : (map.getLayer('nk-hillshade') ? 'nk-hillshade' : 'nk-land'));
+        // routes et frontières au-dessus de l'imagerie ; le reste (plan) sous le fond embarqué
+        addOne(l, (l.type === 'line' && isBoundary(l)) || (isRoad(l) && sat()) ? 'nk-borders' : (map.getLayer('nk-land') ? 'nk-land' : 'nk-base'));
       }
       if (i < flat.length) { setTimeout(chunk, 16); return; }
       finish();
@@ -678,7 +697,6 @@
       syms.forEach(function (l) { addOne(l, 'nk-continents'); });
       detail.ready = true; detail.loading = false; detail.tries = 0; detail.swapped = false;
       restyle();
-      addRelief();
       send({ type: 'detail' });
       // quand les tuiles du détail sont là (ou au bout de 4 s), on retire les étiquettes embarquées et le fond s'efface
       var done = false;
@@ -764,14 +782,19 @@
     quality = q;
     if (!map) return;
     try { map.setPixelRatio(dpr()); } catch (e) { }
-    if (styleLoaded) { restoreAll(); removeRelief(); restyle(); addRelief(); applySky(); syncLocal(); }
+    if (styleLoaded) {
+      restoreAll(); restyle(); applySky(); syncLocal();
+      // tuiles satellite à 128 ou 256 px selon la qualité
+      if (map.getSource('nk-sat')) { removeSatellite(); addSatellite(); }
+    }
     send({ type: 'lite', on: q === 'lite', auto: !!auto });
   }
 
   // ---------- création ----------
 
-  function styleUrl() { return opts.mode === 'satellite' ? opts.styles.dark : (opts.dark ? opts.styles.dark : opts.styles.light); }
-  function bodyClass() { document.body.className = (darkLook() ? 'dark' : 'light') + (quality === 'lite' ? ' lite' : ''); }
+  // satellite : les routes et noms du style clair (OpenFreeMap « Liberty »), posés sur l'imagerie
+  function styleUrl() { return sat() ? opts.styles.light : (opts.dark ? opts.styles.dark : opts.styles.light); }
+  function bodyClass() { document.body.className = (sat() ? 'dark sat' : darkLook() ? 'dark' : 'light') + (quality === 'lite' ? ' lite' : ''); }
 
   var spinFallback = null;
   function markReady() { document.getElementById('map').className = 'ready'; }
@@ -814,7 +837,8 @@
     function firstFrameCheck() {
       if (idleSent || !styleLoaded) return;
       // les sources du globe embarqué sont là (map.loaded() attend en plus tout ce que le style détaillé ajoute : trop tard)
-      for (var i = 0; i < FIRST_SOURCES.length; i++) if (!map.getSource(FIRST_SOURCES[i]) || !map.isSourceLoaded(FIRST_SOURCES[i])) return;
+      var first = firstSources();
+      for (var i = 0; i < first.length; i++) if (!map.getSource(first[i]) || !map.isSourceLoaded(first[i])) return;
       var now = performance.now();
       if (!loadedAt) loadedAt = now;
       if (pins.length && now - loadedAt < 400) {
@@ -834,17 +858,16 @@
       try { drawnPins = map.queryRenderedFeatures({ layers: ['nk-pins', 'nk-clusters'] }).length; } catch (e) { }
       send({ type: 'idle', ms: Math.round(performance.now()), pins: drawnPins });
       if (!touched && shown && !spun) { spun = true; startSpin(8000); }
-      // les détails viennent après, seulement en ligne : satellite, relief, style détaillé, puis la sonde de fluidité
+      // les détails viennent après, seulement en ligne : satellite, style détaillé, puis la sonde de fluidité
       setTimeout(addExtras, 0);
       setTimeout(kickPhotos, 250);
       addSatellite();
-      addRelief();
       scheduleDetail(700);
       probe();
     }
     window.addEventListener('online', function () {
       if (!idleSent) return;
-      addSatellite(); addRelief(); scheduleDetail(500);
+      addSatellite(); scheduleDetail(500);
     });
     map.on('styleimagemissing', function (e) {
       var p = pins.filter(function (x) { return iconId(x.emoji) === e.id; })[0];
@@ -908,25 +931,24 @@
     });
   }
 
-  function setLook(dark, mode, relief) {
+  function setLook(dark, mode) {
     var prevUrl = map ? styleUrl() : '';
     opts.dark = !!dark;
     opts.mode = mode === 'satellite' ? 'satellite' : 'plan';
-    opts.relief = !!relief;
     bodyClass();
     if (!map) return;
     if (!styleLoaded) { themeDirty = true; return; }
     applyTheme();
     if (styleUrl() !== prevUrl) {
       // clair ↔ sombre : autre style détaillé. Le globe embarqué reste (épingles intactes), le détail est rechargé en arrière-plan.
-      restoreAll(); removeSatellite(); removeRelief();
+      restoreAll(); removeSatellite();
       teardownDetail();
-      addSatellite(); addRelief();
+      addSatellite();
       scheduleDetail(300);
     } else {
-      // même style (Plan sombre ↔ Satellite, relief) : on change les couches sans recharger
-      restoreAll(); removeSatellite(); removeRelief();
-      restyle(); addSatellite(); addRelief(); applySky();
+      // même style (thème clair ↔ sombre en satellite) : on change les couches sans recharger
+      restoreAll(); removeSatellite();
+      restyle(); addSatellite(); applySky();
     }
     send({ type: 'ready', dark: opts.dark, mode: opts.mode, quality: quality });
   }
@@ -948,10 +970,8 @@
       o = o || {};
       if (o.styles) opts.styles = { dark: String(o.styles.dark || ''), light: String(o.styles.light || '') };
       opts.satellite = String(o.satellite || '');
-      opts.dem = String(o.dem || '');
       opts.dark = !!o.dark;
-      opts.mode = o.mode === 'satellite' ? 'satellite' : 'plan';
-      opts.relief = !!o.relief;
+      opts.mode = o.mode === 'plan' ? 'plan' : 'satellite';
       opts.spin = o.spin !== false;
       opts.warm = !!o.warm;
       opts.lang = o.lang === 'en' ? 'en' : 'fr';
@@ -1053,7 +1073,7 @@
       if (!map) return;
       map.resize(); map.triggerRepaint();
       if (styleLoaded && idleSent && !touched && !spun) { spun = true; startSpin(8000); }
-      if (idleSent) { probe(); addSatellite(); addRelief(); scheduleDetail(500); }
+      if (idleSent) { probe(); addSatellite(); scheduleDetail(500); }
     },
     state: function () {
       if (!map) return null;

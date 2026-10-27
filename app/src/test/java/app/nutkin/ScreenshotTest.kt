@@ -614,24 +614,17 @@ class ScreenshotTest {
     @Test fun t_map_rome_clair() { seedRome(); ui.coachMapSeen = true; themed("carte_lieux", true) { MapScreen(null) {} } }
     @Test fun t_map_rome_sombre() { seedRome(); ui.coachMapSeen = true; themed("carte_lieux", false) { MapScreen(null) {} } }
 
-    /** Profil, groupe « Carte » : style (Relief par défaut, Plan, Satellite) et qualité ; la carte elle-même n'a plus de sélecteur. */
-    private fun mapSettings(light: Boolean, look: app.nutkin.ui.map.MapLook, quality: app.nutkin.ui.map.MapQuality) {
-        themed("profil_carte_${look.name.lowercase()}_${quality.name.lowercase()}", light) {
+    /** Profil, groupe « Globe » : la qualité seulement, la carte est toujours en satellite. */
+    private fun mapSettings(light: Boolean, quality: app.nutkin.ui.map.MapQuality) {
+        themed("profil_carte_${quality.name.lowercase()}", light) {
             Column(Modifier.fillMaxSize().padding(16.dp).padding(top = 40.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.Text("Carte", style = app.nutkin.ui.theme.NkText.title2, color = NK.ink)
-                NkCard(Modifier.fillMaxWidth()) {
-                    Column {
-                        app.nutkin.ui.screens.MapLookPicker(look, quality) {}
-                        app.nutkin.ui.screens.MapQualityPicker(quality) {}
-                    }
-                }
+                androidx.compose.material3.Text("Globe", style = app.nutkin.ui.theme.NkText.title2, color = NK.ink)
+                NkCard(Modifier.fillMaxWidth()) { app.nutkin.ui.screens.MapQualityPicker(quality) {} }
             }
         }
     }
-    @Test fun t_map_settings_relief_sombre() = mapSettings(false, app.nutkin.ui.map.MapLook.Relief, app.nutkin.ui.map.MapQuality.Auto)
-    @Test fun t_map_settings_plan_clair() = mapSettings(true, app.nutkin.ui.map.MapLook.Plan, app.nutkin.ui.map.MapQuality.Full)
-    @Test fun t_map_settings_satellite_sombre() = mapSettings(false, app.nutkin.ui.map.MapLook.Satellite, app.nutkin.ui.map.MapQuality.Auto)
-    @Test fun t_map_settings_relief_lite_clair() = mapSettings(true, app.nutkin.ui.map.MapLook.Relief, app.nutkin.ui.map.MapQuality.Lite)
+    @Test fun t_map_settings_auto_sombre() = mapSettings(false, app.nutkin.ui.map.MapQuality.Auto)
+    @Test fun t_map_settings_lite_clair() = mapSettings(true, app.nutkin.ui.map.MapQuality.Lite)
 
     /** Feuille de partage : 4 lieux, deux encore en cours de localisation (reflet). */
     private fun sharePlaces(light: Boolean) {

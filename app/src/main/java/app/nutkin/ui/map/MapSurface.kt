@@ -69,9 +69,6 @@ class MapController {
     var bearing by mutableFloatStateOf(0f)
     var tilted by mutableStateOf(false)
         private set
-    /** Style choisi dans Profil (Relief par défaut) ; la carte elle-même n'a pas de sélecteur. */
-    var look by mutableStateOf(MapLook.Default)
-    val satellite: Boolean get() = look == MapLook.Satellite
     /** La carte est passée d'elle-même en qualité légère (téléphone lent). */
     var liteAuto by mutableStateOf(false)
     var status by mutableStateOf(MapStatus.Loading)

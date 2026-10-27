@@ -185,9 +185,6 @@ fun MapScreenContent(
     val haptics = rememberHaptics()
 
     val locate = rememberLocate(controller)
-    // le style (Relief, Plan, Satellite) se règle dans Profil ; la carte n'a pas de sélecteur
-    val look = ui.mapLook
-    SideEffect { controller.look = look }
 
     Box(Modifier.fillMaxSize().background(NK.canvas)) {
         // le clavier (recherche) ne redimensionne pas la carte : elle garde la plus grande hauteur vue
@@ -287,12 +284,13 @@ fun MapScreenContent(
     }
     if (credits) NkSheet({ credits = false }) {
         Text(tr("Sources de la carte", "Map sources"), style = NkText.title2, color = NK.ink)
-        Text(MapStyles.attribution(!NK.light, controller.satellite, controller.look == app.nutkin.ui.map.MapLook.Relief && !controller.liteAuto), style = NkText.body, color = NK.ink2)
-        Text(tr("Données cartographiques sous licence ODbL. Moteur MapLibre GL JS (licence BSD). Le globe de départ (fond Natural Earth, domaine public) est embarqué dans l'app et marche sans réseau.", "Map data under the ODbL license. MapLibre GL JS engine (BSD license). The starting globe (Natural Earth, public domain) is built into the app and works offline."), style = NkText.small, color = NK.muted)
+        Text(MapStyles.attribution(), style = NkText.body, color = NK.ink2)
+        Text(tr("Routes et noms sous licence ODbL. Moteur MapLibre GL JS (licence BSD). Le globe de départ (Blue Marble de la NASA, domaine public) est embarqué dans l'app et marche sans réseau.", "Roads and labels under the ODbL license. MapLibre GL JS engine (BSD license). The starting globe (NASA Blue Marble, public domain) is built into the app and works offline."), style = NkText.small, color = NK.muted)
+        NkButton(tr("Esri (imagerie)", "Esri (imagery)"), { openLink(context, MapStyles.ESRI_TERMS) }, full = true, variant = ButtonVariant.Secondary, size = ButtonSize.Md, trailingIcon = "north_east")
         NkButton("OpenStreetMap", { openLink(context, MapStyles.OSM_COPYRIGHT) }, full = true, variant = ButtonVariant.Secondary, size = ButtonSize.Md, trailingIcon = "north_east")
-        if (controller.satellite) NkButton(tr("Esri (imagerie)", "Esri (imagery)"), { openLink(context, MapStyles.ESRI_TERMS) }, full = true, variant = ButtonVariant.Secondary, size = ButtonSize.Md, trailingIcon = "north_east")
+        NkButton("OpenFreeMap", { openLink(context, MapStyles.OPENFREEMAP) }, full = true, variant = ButtonVariant.Secondary, size = ButtonSize.Md, trailingIcon = "north_east")
+        NkButton("NASA Blue Marble", { openLink(context, MapStyles.NASA) }, full = true, variant = ButtonVariant.Secondary, size = ButtonSize.Md, trailingIcon = "north_east")
         NkButton("MapLibre", { openLink(context, MapStyles.MAPLIBRE) }, full = true, variant = ButtonVariant.Secondary, size = ButtonSize.Md, trailingIcon = "north_east")
-        NkButton(if (NK.light) "OpenFreeMap" else "CARTO", { openLink(context, if (NK.light) MapStyles.OPENFREEMAP else MapStyles.CARTO_ATTRIBUTION) }, full = true, variant = ButtonVariant.Secondary, size = ButtonSize.Md, trailingIcon = "north_east")
     }
 }
 

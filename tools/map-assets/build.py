@@ -3,13 +3,13 @@
 python3 tools/map-assets/build.py [--cache <dossier>] [--out app/src/main/assets/map] [--quality 72]
 
 Produit (voir tools/map-assets/README.md pour les sources et licences) :
-  basemap/{z}/{x}/{y}.webp   tuiles raster 256 px, zoom 0 à 3 (85 fichiers), relief ombré Natural Earth II recoloré en bleu
+  basemap/{z}/{x}/{y}.webp   tuiles raster 256 px, zoom 0 à 3 (85 fichiers), la Terre vue de l'espace (satellite.py)
   basemap/borders.geojson    frontières terrestres (Natural Earth 1:50m, simplifiées)
-  basemap/labels.geojson     pays (noms français) et grandes villes (Natural Earth)
+  basemap/labels.geojson     pays et grandes villes (Natural Earth), nom français (n) et anglais s'il diffère (e)
   fonts/NotoSans-{Regular,Bold}/0-255.pbf   glyphes latins (Noto Sans, licence OFL)
 Les sources sont téléchargées une fois dans --cache (~90 Mo) ; la sortie est déterministe.
 """
-import argparse, io, json, math, os, sys, urllib.parse, urllib.request, zipfile
+import argparse, json, math, os, sys, urllib.parse, urllib.request
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -18,10 +18,8 @@ Image.MAX_IMAGE_PIXELS = None
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 
-NE_RASTER = "https://naciscdn.org/naturalearth/50m/raster/NE2_50M_SR_W.zip"
 NE_VECTOR = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/%s.geojson"
 FONTS = "https://tiles.openfreemap.org/fonts/%s/0-255.pbf"   # Noto Sans (OFL), via openmaptiles/fonts
-WORK_W = 4096                       # équirectangulaire de travail (2048 px de monde au zoom 3, suréchantillonné x2)
 
 
 def fetch(url, path):
@@ -45,7 +43,7 @@ def load_json(path):
         return json.load(f)
 
 
-# ---------- raster : relief ombré recoloré, reprojeté en Mercator, tuilé ----------
+# ---------- outils raster (utilisés par satellite.py) ----------
 
 def land_mask(land, w, h):
     """Masque terres/mers (1 = terre) rasterisé à partir des polygones Natural Earth 1:50m, en suréchantillonnant x2."""
@@ -65,48 +63,6 @@ def land_mask(land, w, h):
     return np.asarray(img.resize((w, h), Image.LANCZOS), dtype=np.float32) / 255.0
 
 
-def ramp(t, stops):
-    """Rampe de couleurs : t dans [0,1] -> RGB (tableaux numpy), interpolation linéaire entre `stops` [(t, (r,g,b)), ...]."""
-    xs = [s[0] for s in stops]
-    out = np.empty(t.shape + (3,), dtype=np.float32)
-    for c in range(3):
-        out[..., c] = np.interp(t, xs, [s[1][c] for s in stops])
-    return out
-
-
-# Palette « nuit bleue » : milieu de gamme, le thème sombre l'assombrit un peu, le thème clair l'éclaircit (voir map.js).
-OCEAN = [(0.0, (14, 36, 82)), (0.5, (30, 66, 128)), (1.0, (66, 118, 186))]
-LAND = [(0.0, (44, 68, 116)), (0.5, (76, 108, 164)), (1.0, (124, 156, 210))]
-
-
-def recolor(src, mask):
-    a = np.asarray(src, dtype=np.float32) / 255.0
-    lum = a @ np.array([0.30, 0.59, 0.11], dtype=np.float32)
-    # luminosité relative : océan (profondeur) et terre (altitude / ombrage) normalisés séparément
-    def norm(v, m):
-        sel = m > 0.5
-        lo, hi = np.percentile(v[sel], [2, 98])
-        return np.clip((v - lo) / (hi - lo + 1e-6), 0, 1)
-    o = ramp(norm(lum, 1 - mask), OCEAN)
-    # terre : sec = plus clair, végétation = plus sombre, glace/neige tout en haut
-    sat = a.max(axis=2) - a.min(axis=2)
-    t = np.clip(norm(lum, mask) * 0.8 + 0.1 * (a[..., 0] - a[..., 1] + 0.1) * 4, 0, 1)
-    l = ramp(t, LAND)
-    ice = ramp(np.clip(norm(lum, mask), 0, 1), [(0.0, (128, 152, 200)), (1.0, (206, 220, 244))])
-    # glace et neige : très clair ET peu saturé (les déserts sont clairs mais jaunes)
-    h, w = lum.shape
-    lat = (90 - (np.arange(h) + 0.5) / h * 180)[:, None]
-    lon = ((np.arange(w) + 0.5) / w * 360 - 180)[None, :]
-    # la neige n'existe qu'aux hautes latitudes et sur les grands massifs (Himalaya, Tibet) : pas dans le Sahara
-    cold = np.clip((np.abs(lat) - 42) / 6, 0, 1)
-    himalaya = ((lat > 26) & (lat < 40) & (lon > 70) & (lon < 105)).astype(np.float32)
-    ice_amt = (np.maximum(cold, himalaya) * np.clip((lum - 0.74) / 0.10, 0, 1) * np.clip((0.13 - sat) / 0.06, 0, 1))[..., None]
-    l = l * (1 - ice_amt) + ice * ice_amt
-    m = mask[..., None]
-    out = l * m + o * (1 - m)
-    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGB")
-
-
 def mercator_mosaic(eq, size):
     """Équirectangulaire (RGB) -> carré Web Mercator `size` x `size` (±85,0511°), échantillonnage bilinéaire."""
     src = np.asarray(eq, dtype=np.float32)
@@ -121,24 +77,6 @@ def mercator_mosaic(eq, size):
     p00 = src[y0][:, x0]; p01 = src[y0][:, x0 + 1]; p10 = src[y0 + 1][:, x0]; p11 = src[y0 + 1][:, x0 + 1]
     out = (p00 * (1 - fx) + p01 * fx) * (1 - fy) + (p10 * (1 - fx) + p11 * fx) * fy
     return Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8), "RGB")
-
-
-def write_tiles(eq, out, quality):
-    z3 = mercator_mosaic(eq, 2048)
-    total = 0
-    n = 0
-    for z in range(4):
-        n_tiles = 1 << z
-        mosaic = z3 if z == 3 else z3.resize((256 * n_tiles, 256 * n_tiles), Image.BOX)
-        for x in range(n_tiles):
-            for y in range(n_tiles):
-                tile = mosaic.crop((x * 256, y * 256, (x + 1) * 256, (y + 1) * 256))
-                p = os.path.join(out, "basemap", str(z), str(x), f"{y}.webp")
-                os.makedirs(os.path.dirname(p), exist_ok=True)
-                tile.save(p, "WEBP", quality=quality, method=6)
-                total += os.path.getsize(p)
-                n += 1
-    return n, total
 
 
 # ---------- vecteurs : frontières, étiquettes ----------
@@ -170,6 +108,20 @@ def clean(name):
     return (name or "").replace("œ", "oe").replace("Œ", "Oe")
 
 
+# noms anglais trop longs pour une étiquette de globe
+SHORT_EN = {"United States of America": "United States", "Democratic Republic of the Congo": "DR Congo",
+            "Republic of the Congo": "Congo", "People's Republic of China": "China", "The Bahamas": "Bahamas"}
+
+
+def with_en(props, p):
+    """Ajoute le nom anglais (« e ») quand il diffère du français : la carte l'affiche si l'app est en anglais."""
+    en = clean(p.get("NAME_EN") or p.get("NAME"))
+    en = SHORT_EN.get(en, en)
+    if en and en != props["n"]:
+        props["e"] = en
+    return props
+
+
 def write_labels(countries, places, path_out):
     feats = []
     for ft in load_json(countries)["features"]:
@@ -179,12 +131,12 @@ def write_labels(countries, places, path_out):
         if not name or p.get("LABEL_X") is None or rank > 5 or (p.get("POP_EST") or 0) < 1_500_000 and rank > 3:
             continue
         mz = {1: 1.5, 2: 2.0, 3: 2.5, 4: 3.0}.get(rank, 3.4)
-        feats.append({"type": "Feature", "properties": {"k": "c", "n": name, "z": mz}, "geometry": {"type": "Point", "coordinates": r2([p["LABEL_X"], p["LABEL_Y"]])}})
+        feats.append({"type": "Feature", "properties": with_en({"k": "c", "n": name, "z": mz}, p), "geometry": {"type": "Point", "coordinates": r2([p["LABEL_X"], p["LABEL_Y"]])}})
     pl = sorted(load_json(places)["features"], key=lambda f: -(f["properties"].get("POP_MAX") or 0))[:90]
     for i, ft in enumerate(pl):
         p = ft["properties"]
         name = clean(p.get("NAME_FR") or p.get("NAME"))
-        feats.append({"type": "Feature", "properties": {"k": "p", "n": name, "z": 2.8 if i < 20 else 3.3}, "geometry": {"type": "Point", "coordinates": r2(ft["geometry"]["coordinates"])}})
+        feats.append({"type": "Feature", "properties": with_en({"k": "p", "n": name, "z": 2.8 if i < 20 else 3.3}, p), "geometry": {"type": "Point", "coordinates": r2(ft["geometry"]["coordinates"])}})
     write_json(path_out, {"type": "FeatureCollection", "features": feats})
     return len(feats)
 
@@ -203,19 +155,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", default=os.path.join(HERE, ".cache"))
     ap.add_argument("--out", default=os.path.join(ROOT, "app", "src", "main", "assets", "map"))
-    ap.add_argument("--quality", type=int, default=80)
+    ap.add_argument("--quality", type=int, default=78)
     args = ap.parse_args()
     c = args.cache
 
-    zpath = fetch(NE_RASTER, os.path.join(c, "NE2_50M_SR_W.zip"))
-    with zipfile.ZipFile(zpath) as z:
-        with z.open("NE2_50M_SR_W/NE2_50M_SR_W.tif") as f:
-            src = Image.open(io.BytesIO(f.read())).convert("RGB")
-    eq = src.resize((WORK_W, WORK_W // 2), Image.BOX)
-    land = load_json(fetch(NE_VECTOR % "ne_50m_land", os.path.join(c, "ne_50m_land.geojson")))
-    mask = land_mask(land, WORK_W, WORK_W // 2)
-    eq = recolor(eq, mask)
-    n, size = write_tiles(eq, args.out, args.quality)
+    import satellite   # tuiles du globe (Blue Marble), voir satellite.py
+    n, size = satellite.build(c, args.out, args.quality)
     print(f"tuiles : {n} fichiers, {size/1024:.0f} Ko")
 
     b = fetch(NE_VECTOR % "ne_50m_admin_0_boundary_lines_land", os.path.join(c, "borders.geojson"))

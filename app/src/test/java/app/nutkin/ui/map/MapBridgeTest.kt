@@ -123,32 +123,18 @@ class MapBridgeTest {
         assertEquals(MapEvent.Bearing(12f), MapEvent.parse("""{"type":"bearing","bearing":12}"""))
     }
 
-    @Test fun idle_event_is_typed_and_look_is_relief_by_default() {
+    @Test fun idle_event_is_typed() {
         assertEquals(MapEvent.Idle, MapEvent.parse("""{"type":"idle","ms":812}"""))
-        assertEquals(MapLook.Relief, MapLook.Default)
-        assertEquals(MapLook.Relief, MapLook.fromName(null))
-        assertEquals(MapLook.Relief, MapLook.fromName("n'importe quoi"))
-        assertEquals(MapLook.Satellite, MapLook.fromName("Satellite"))
     }
 
     @Test fun detail_event_is_typed_and_quality_never_leaves_the_globe() {
         assertEquals(MapEvent.Detail, MapEvent.parse("""{"type":"detail"}"""))
-        // la qualité ne choisit que les extras (relief, halo, étiquettes) : aucune valeur ne désigne une carte plate
+        // la qualité ne choisit que les extras (finesse de l'imagerie, halo, étiquettes) : aucune valeur ne désigne une carte plate
         MapQuality.entries.forEach { q ->
             listOf(true, false).forEach { low -> listOf(24, 29, 34).forEach { sdk ->
                 assertTrue(MapQualityPolicy.resolve(q, low, 256, sdk) in setOf("auto", "lite", "full"))
             } }
         }
-        // le style Satellite et Plan restent des fonds du même globe : seul « Relief » devient « Plan » en légère
-        assertEquals(MapLook.Satellite, MapLook.Satellite.effective("lite"))
-    }
-
-    @Test fun relief_silently_becomes_plan_in_lite_only() {
-        assertEquals(MapLook.Plan, MapLook.Relief.effective("lite"))
-        assertEquals(MapLook.Relief, MapLook.Relief.effective("full"))
-        assertEquals(MapLook.Relief, MapLook.Relief.effective("auto"))
-        assertEquals(MapLook.Plan, MapLook.Plan.effective("lite"))
-        assertEquals(MapLook.Satellite, MapLook.Satellite.effective("lite"))
     }
 
     @Test fun warm_up_init_then_pins_then_show_replays_in_order() {

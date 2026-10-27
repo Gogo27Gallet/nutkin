@@ -46,7 +46,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.webkit.WebViewAssetLoader
 import app.nutkin.ui.components.Globe
 import app.nutkin.ui.components.GlobePin
-import app.nutkin.ui.theme.NK
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
@@ -84,8 +83,8 @@ internal class MapWebHost private constructor(private val app: Context) {
         private set
     var liteAuto = false
         private set
-    /** Apparence déjà envoyée à la page (évite de la redessiner à l'affichage d'une carte préchauffée). */
-    var lastLook: Triple<Boolean, MapLook, String>? = null
+    /** Apparence (thème sombre, qualité) déjà envoyée à la page (évite de la redessiner à l'affichage d'une carte préchauffée). */
+    var lastLook: Pair<Boolean, String>? = null
     private val http = MapHttpCache.get(app)
     private var pendingPrefetch: (() -> Unit)? = null
 
@@ -116,13 +115,12 @@ internal class MapWebHost private constructor(private val app: Context) {
      * écran. Quand l'onglet Carte s'ouvre, [view] rend cette même WebView, déjà prête. Sans effet si elle existe déjà.
      * Les fonds sont aussi préchargés dans le cache disque ([MapHttpCache.prefetch]).
      */
-    fun warmUp(context: Context, dark: Boolean, look: MapLook, quality: String, hiDpi: Boolean) {
+    fun warmUp(context: Context, dark: Boolean, quality: String, hiDpi: Boolean) {
         if (webView != null || destroyed) return
         val q = quality
         // le globe embarqué n'a besoin d'aucun réseau : la page est préparée même hors ligne. Le style détaillé (cache disque)
         // n'est préchargé qu'après la première image, en tâche de fond, et seulement en ligne (voir [runPrefetch])
-        val styleUrl = MapStyles.url(dark || look == MapLook.Satellite)
-        pendingPrefetch = { runCatching { http.prefetch(styleUrl, hiDpi) } }
+        pendingPrefetch = { runCatching { http.prefetch(MapStyles.ROADS, hiDpi) } }
         val w = view(context.applicationContext)
         (w.parent as? ViewGroup)?.removeView(w)
         // taille réelle de l'écran : la carte se dessine à la bonne dimension dès qu'on l'affiche
@@ -140,10 +138,9 @@ internal class MapWebHost private constructor(private val app: Context) {
                     parked = true
                 }
             }
-        val eff = look.effective(q)
-        queue.send("init", initOptions(dark, eff, q, warm = true))
+        queue.send("init", initOptions(dark, q, warm = true))
         initialized = true
-        lastLook = Triple(dark, look, q)
+        lastLook = dark to q
         // la page est restée sans écouteur : on la suspend dès qu'elle est dessinée (ou après 6 s), jamais en plein chargement
         main.postDelayed({ if (listener == null) park() }, WARM_MS)
     }
@@ -164,13 +161,13 @@ internal class MapWebHost private constructor(private val app: Context) {
         }
     }
 
-    fun initOptions(dark: Boolean, eff: MapLook, quality: String, warm: Boolean = false): JSONObject {
+    fun initOptions(dark: Boolean, quality: String, warm: Boolean = false): JSONObject {
         val cam = camera
-        val mode = if (eff == MapLook.Satellite) "satellite" else "plan"
         return JSONObject()
-            .put("styles", JSONObject().put("dark", MapStyles.DARK).put("light", MapStyles.LIGHT))
-            .put("satellite", MapStyles.SATELLITE_TILES).put("dem", MapStyles.DEM_TILES)
-            .put("dark", dark).put("mode", mode).put("relief", eff == MapLook.Relief).put("quality", quality)
+            // satellite : la page prend routes et noms dans le style « light »
+            .put("styles", JSONObject().put("light", MapStyles.ROADS))
+            .put("satellite", MapStyles.SATELLITE_TILES)
+            .put("dark", dark).put("mode", "satellite").put("quality", quality)
             .put("spin", cam == null).put("warm", warm).put("lang", Lang.code)
             .put("zoom", cam?.zoom ?: 1.75).put("pitch", cam?.pitch ?: 20.0).put("bearing", cam?.bearing ?: 0.0)
             .put("center", JSONArray().put(cam?.lat ?: 30.0).put(cam?.lon ?: 10.0))
@@ -328,11 +325,11 @@ internal class MapWebHost private constructor(private val app: Context) {
         private const val WARM_MS = 6_000L
 
         /** Appelé depuis l'accueil : prépare la carte pour qu'elle s'ouvre tout de suite. Sans effet sur un téléphone modeste (marche aussi hors ligne : le globe est embarqué). */
-        fun warmUp(context: Context, dark: Boolean, pref: MapQuality, look: MapLook) {
+        fun warmUp(context: Context, dark: Boolean, pref: MapQuality) {
             val q = quality(context, pref)
             if (pref == MapQuality.Auto && q == "lite") return          // téléphone modeste : on ne garde pas une WebView en réserve
             val hiDpi = context.resources.displayMetrics.density > 1f
-            runCatching { get(context).warmUp(context, dark, look, q, hiDpi) }
+            runCatching { get(context).warmUp(context, dark, q, hiDpi) }
         }
 
         fun get(context: Context): MapWebHost {
@@ -381,8 +378,6 @@ internal fun WebMap(
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val ui = remember { app.nutkin.ui.UiPrefs.get(context) }
-    val lookPref = ui.mapLook
     // « Réessayer » sur une carte qui n'a jamais chargé : on repart d'une page neuve
     val host = remember(controller.retry) {
         MapWebHost.get(context).let { h -> if (controller.retry > 0 && !h.ready) { h.destroy(); MapWebHost.get(context) } else h }
@@ -429,20 +424,18 @@ internal fun WebMap(
         }
     }
 
-    // premier affichage : init (une fois par page, sauf si la carte a été préchauffée) ; ensuite apparence et qualité
-    // changées à chaud, sans recharger. Relief en Légère : Plan, sans le dire.
+    // premier affichage : init (une fois par page, sauf si la carte a été préchauffée) ; ensuite thème et qualité
+    // changés à chaud, sans recharger. Toujours en satellite.
     val q = remember(quality) { MapWebHost.quality(context, quality) }
-    val eff = lookPref.effective(q)
-    LaunchedEffect(dark, eff, q) {
-        val mode = if (eff == MapLook.Satellite) "satellite" else "plan"
+    LaunchedEffect(dark, q) {
         if (!host.initialized) {
-            host.queue.send("init", host.initOptions(dark, eff, q))
+            host.queue.send("init", host.initOptions(dark, q))
             host.initialized = true
-        } else if (host.lastLook != Triple(dark, lookPref, q)) {
-            host.queue.send("setLook", dark, mode, eff == MapLook.Relief)
+        } else if (host.lastLook != (dark to q)) {
+            host.queue.send("setLook", dark, "satellite")
             host.queue.send("setQuality", if (q == "lite") "lite" else "full")
         }
-        host.lastLook = Triple(dark, lookPref, q)
+        host.lastLook = dark to q
     }
     // langue changée dans Profil : étiquettes de la carte à chaud (l'init porte déjà la langue du moment)
     val lang = Lang.code
@@ -468,21 +461,17 @@ internal fun WebMap(
     }
 }
 
-/** Fond provisoire : dégradé du ciel et globe en points (Canvas) avec les épingles, pendant que la WebView démarre. */
+/** Fond provisoire : l'espace et globe en points (Canvas) avec les épingles, pendant que la WebView démarre. */
 @Composable
 private fun Placeholder(pins: List<MapPin>, dotted: Boolean = true) {
-    val light = NK.light
     val ids = remember(pins) { pins.mapIndexed { i, p -> p.key to (i + 1).toLong() }.toMap() }
     val globePins = remember(pins) { pins.map { GlobePin(ids.getValue(it.key), it.lat, it.lon, it.emoji) } }
     val startLat = remember(pins) { if (pins.isEmpty()) 0.45 else Math.toRadians(pins.map { it.lat }.average()) }
     val startLon = remember(pins) { if (pins.isEmpty()) 0.1 else Math.toRadians(pins.map { it.lon }.average()) }
     Box(
         Modifier.fillMaxSize().background(
-            Brush.radialGradient(
-                // les mêmes ciels que la page de la carte (map.css) : crème de jour, crépuscule en sombre
-                if (light) listOf(androidx.compose.ui.graphics.Color(0xFFFFFAF2), androidx.compose.ui.graphics.Color(0xFFEAD9C1))
-                else listOf(androidx.compose.ui.graphics.Color(0xFF3B2617), androidx.compose.ui.graphics.Color(0xFF0F0B08)),
-            ),
+            // le même espace que la page de la carte (map.css, satellite), quel que soit le thème
+            Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xFF0D1D33), androidx.compose.ui.graphics.Color(0xFF02050B))),
         ),
     ) {
         if (dotted) Globe(globePins, selectedId = null, onSelect = {}, modifier = Modifier.fillMaxSize(), autoRotate = true, interactive = false, startLat = startLat, startLon = startLon)

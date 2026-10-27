@@ -4,10 +4,14 @@ html, body { background: transparent; -webkit-tap-highlight-color: transparent; 
 #map.ready { opacity: 1; }
 #map canvas { outline: none; }
 
-/* Derrière le globe : un ciel de jour crème (clair) ou de crépuscule (sombre), sans étoiles. */
+/* Derrière le globe : l'espace (satellite), un ciel de jour crème (plan clair) ou de crépuscule (plan sombre), sans étoiles. */
 #space { position: absolute; inset: 0; transition: background .4s ease; }
 body.dark #space {
   background: radial-gradient(ellipse at 50% 42%, #3b2617 0%, #1d140d 48%, #0f0b08 100%);
+}
+/* Satellite : l'espace, bleu nuit presque noir, autour de la Terre. */
+body.sat #space {
+  background: radial-gradient(ellipse at 50% 42%, #0d1d33 0%, #060d19 55%, #02050b 100%);
 }
 body.light #space {
   background: radial-gradient(ellipse at 50% 42%, #fffaf2 0%, #f5e9d8 55%, #ead9c1 100%);

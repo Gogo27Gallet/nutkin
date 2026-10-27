@@ -5,22 +5,22 @@
 
 | Fichier | Contenu | Source | Licence |
 |---|---|---|---|
-| `basemap/{z}/{x}/{y}.webp` (85 tuiles, zoom 0-3, 256 px) | relief ombré + bathymétrie, recoloré en bleu, reprojeté en Web Mercator | Natural Earth II avec relief ombré et eaux, 1:50m (`NE2_50M_SR_W`, https://www.naturalearthdata.com/downloads/50m-raster-data/50m-natural-earth-2/) ; masque terre/mer : `ne_50m_land` | domaine public |
+| `basemap/{z}/{x}/{y}.webp` (85 tuiles, zoom 0-3, 256 px) | la Terre vue de l'espace : mers recolorées aux tons d'Esri (plateaux continentaux plus clairs), reprojetée en Web Mercator — `satellite.py` | Blue Marble Next Generation, juillet 2004 (NASA Earth Observatory, https://visibleearth.nasa.gov/images/74393) ; tracés `ne_50m_land`, `ne_50m_lakes` | domaine public |
 | `basemap/borders.geojson` | frontières terrestres, simplifiées (0,04°) | Natural Earth `ne_50m_admin_0_boundary_lines_land` | domaine public |
 | `basemap/labels.geojson` | pays (noms français, `NAME_FR`) et 90 grandes villes, avec le zoom d'apparition (`z`) | Natural Earth `ne_50m_admin_0_countries`, `ne_50m_populated_places` | domaine public |
 | `fonts/NotoSans-{Regular,Bold}/0-255.pbf` | glyphes latins (0-255) pour les étiquettes et les épingles hors ligne | Noto Sans (Google), PBF d'OpenMapTiles/OpenFreeMap (https://github.com/openmaptiles/fonts) | SIL Open Font License 1.1 |
 
 Aucune donnée Esri, Google ou CARTO n'est embarquée. Pas de donnée OpenStreetMap non plus dans l'APK : l'attribution
-« © les contributeurs d'OpenStreetMap » concerne le style détaillé chargé en ligne (CARTO / OpenFreeMap), elle reste affichée
-(bouton ⓘ de la carte). Natural Earth est cité dans cette même fenêtre.
+« © les contributeurs d'OpenStreetMap » concerne les routes et noms chargés en ligne (OpenFreeMap), l'imagerie satellite
+en ligne est celle d'Esri ; tout est affiché par le bouton ⓘ de la carte, avec Natural Earth et la NASA.
 
 Les sources sont téléchargées une fois dans `tools/map-assets/.cache/` (≈ 90 Mo, ignoré par git) ; `--cache <dossier>` pour
 les mettre ailleurs, `--quality` (WebP, 80 par défaut) pour ajuster le poids. Dépendances : `numpy`, `Pillow` (avec WebP),
 `shapely`. La sortie est déterministe.
 
-Palette : `OCEAN` et `LAND` en tête de `build.py` (demi-teintes bleues : `map.js` les assombrit en thème sombre et les éclaircit
-en thème clair avec les propriétés `raster-brightness-*` de la couche `nk-base`). Après un changement, relancer
-`python3 tools/map-harness/harness.py` pour regarder `docs/captures/map/offline_*`.
+Globe : `python3 tools/map-assets/satellite.py` (appelé aussi par `build.py`) refait seulement les tuiles. Teintes des mers
+(`DEEP`, `MID`, `SHALLOW`) et des terres en tête du fichier, relevées sur l'imagerie Esri des petites échelles pour que le
+passage au satellite en ligne (zoom 3 et plus) ne se voie pas ; `--preview monde.png` pour regarder le résultat à plat.
 
 Les tuiles sont servies par `WebViewAssetLoader` (`https://appassets.androidplatform.net/assets/map/basemap/{z}/{x}/{y}.webp`) :
 elles ne passent ni par le réseau ni par le cache disque `MapHttpCache` (qui ne gère que les hôtes de fonds distants).

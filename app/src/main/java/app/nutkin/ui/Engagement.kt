@@ -17,7 +17,6 @@ import app.nutkin.data.SaveEntity
 import app.nutkin.data.SaveRepository
 import app.nutkin.R
 import app.nutkin.ui.map.MapQuality
-import app.nutkin.ui.map.MapLook
 import app.nutkin.ui.theme.NK
 import app.nutkin.ui.theme.ThemeMode
 import app.nutkin.ui.theme.Theming
@@ -79,12 +78,6 @@ class UiPrefs private constructor(val app: Context) {
     private val mapQualityState = mutableStateOf(
         MapQuality.entries.firstOrNull { it.name == sp.getString("map_quality", null) } ?: MapQuality.Auto,
     )
-
-    /** Réglage « Carte : Style » (Relief par défaut) : appliqué à la carte au prochain affichage, et en direct si elle est déjà créée. */
-    var mapLook: MapLook
-        get() = mapLookState.value
-        set(v) { mapLookState.value = v; sp.edit().putString("map_look", v.name).apply() }
-    private val mapLookState = mutableStateOf(MapLook.fromName(sp.getString("map_look", null)))
 
     /** Astuce « Active l'IA dans Profil » fermée (feuille de partage). */
     var aiHintSeen by Flag("ai_hint_seen")

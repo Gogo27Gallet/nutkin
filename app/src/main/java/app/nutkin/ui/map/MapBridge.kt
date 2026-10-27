@@ -23,24 +23,6 @@ object MapQualityPolicy {
     }
 }
 
-/**
- * Réglage « Style » de Profil. Relief (ombrage du terrain) par défaut ; la carte n'a plus de sélecteur.
- * En qualité légère, Relief s'affiche en Plan (pas de tuiles d'altitude) : voir [effective].
- */
-enum class MapLook(private val fr: String, private val en: String) {
-    Relief("Relief", "Terrain"), Plan("Plan", "Map"), Satellite("Satellite", "Satellite");
-
-    val label: String get() = tr(fr, en)
-
-    /** Ce que la carte dessine vraiment selon la qualité (« lite » : pas de relief). */
-    fun effective(quality: String): MapLook = if (this == Relief && quality == "lite") Plan else this
-
-    companion object {
-        val Default = Relief
-        fun fromName(n: String?) = entries.firstOrNull { it.name == n } ?: Default
-    }
-}
-
 /** Position de caméra gardée d'une visite de l'onglet à l'autre (et après une rotation). */
 data class MapCamera(val lat: Double, val lon: Double, val zoom: Double, val bearing: Double = 0.0, val pitch: Double = 0.0)
 

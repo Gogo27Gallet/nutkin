@@ -111,7 +111,6 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit) {
         Group(tr("Apparence", "Appearance"), Modifier.enter(100)) { ThemePicker(ui.themeMode, { ui.themeMode = it }) }
         Group(tr("Langue", "Language"), Modifier.enter(105)) { LanguagePicker(ui.language, { ui.language = it }) }
         Group("Globe", Modifier.enter(110)) {
-            MapLookPicker(ui.mapLook, ui.mapQuality, { ui.mapLook = it })
             MapQualityPicker(ui.mapQuality, { ui.mapQuality = it })
         }
         Group(tr("Bien démarrer", "Getting started"), Modifier.enter(120)) {
@@ -299,90 +298,6 @@ private fun RenameSheet(current: String, onSave: (String) -> Unit, onDismiss: ()
 }
 
 /** Visible seulement si un serveur Supabase est configuré ; sinon Nutkin reste 100 % local. */
-/**
- * « Style : Relief / Plan / Satellite », trois cases avec un petit aperçu. Le style se règle ici, pas sur la carte ;
- * il s'applique à la carte au prochain affichage, et tout de suite si elle est déjà créée.
- */
-@Composable
-fun MapLookPicker(value: app.nutkin.ui.map.MapLook, quality: app.nutkin.ui.map.MapQuality, onChange: (app.nutkin.ui.map.MapLook) -> Unit) {
-    val haptics = rememberHaptics()
-    Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Style", style = NkText.label, color = NK.ink, modifier = Modifier.padding(horizontal = 4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            app.nutkin.ui.map.MapLook.entries.forEach { m ->
-                val selected = m == value
-                val border by androidx.compose.animation.animateColorAsState(if (selected) NK.accent else androidx.compose.ui.graphics.Color.Transparent, label = "look-border")
-                val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                Column(
-                    Modifier.weight(1f).pressScale(source, 0.96f).clip(NkShapes.tile).background(NK.paper)
-                        .border(2.dp, border, NkShapes.tile)
-                        .clickable(source, null, role = Role.RadioButton) { haptics.tick(); onChange(m) }
-                        .semantics { this.selected = selected; contentDescription = tr("Style de carte : ${m.label}", "Map style: ${m.label}") }
-                        .padding(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    MapLookSwatch(m, Modifier.fillMaxWidth().height(54.dp))
-                    Text(m.label, style = NkText.label, color = if (selected) NK.ink else NK.muted)
-                }
-            }
-        }
-        Text(
-            when {
-                value == app.nutkin.ui.map.MapLook.Relief && quality == app.nutkin.ui.map.MapQuality.Lite -> tr("Le relief demande plus de ton téléphone : en carte légère, tu vois le plan.", "Terrain needs more from your phone: in light mode, you see the plain map.")
-                value == app.nutkin.ui.map.MapLook.Relief -> tr("Le terrain en ombres : montagnes, vallées, côtes.", "Terrain in shades: mountains, valleys, coastlines.")
-                value == app.nutkin.ui.map.MapLook.Plan -> tr("Une carte stylisée, claire ou sombre comme l'appli.", "A styled map, light or dark like the app.")
-                else -> tr("Les photos aériennes, avec les noms des lieux par-dessus.", "Aerial photos, with place names on top.")
-            },
-            style = NkText.small, color = NK.muted, modifier = Modifier.padding(horizontal = 4.dp),
-        )
-    }
-}
-
-/** Aperçu dessiné d'un style : terre et mer, avec l'ombrage pour Relief, des routes pour Plan, des parcelles pour Satellite. */
-@Composable
-private fun MapLookSwatch(look: app.nutkin.ui.map.MapLook, modifier: Modifier) {
-    val line = NK.line
-    androidx.compose.foundation.Canvas(modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))) {
-        val w = size.width; val h = size.height
-        val sea = when (look) {
-            app.nutkin.ui.map.MapLook.Relief -> androidx.compose.ui.graphics.Color(0xFF1A2F57)
-            app.nutkin.ui.map.MapLook.Plan -> androidx.compose.ui.graphics.Color(0xFF15284C)
-            app.nutkin.ui.map.MapLook.Satellite -> androidx.compose.ui.graphics.Color(0xFF0C2A3C)
-        }
-        drawRect(sea)
-        // une « côte » : terre en bas à gauche
-        val land = androidx.compose.ui.graphics.Path().apply {
-            moveTo(0f, h * 0.35f); cubicTo(w * 0.3f, h * 0.2f, w * 0.45f, h * 0.7f, w * 0.75f, h * 0.55f)
-            cubicTo(w * 0.88f, h * 0.48f, w * 0.95f, h * 0.7f, w, h * 0.78f); lineTo(w, h); lineTo(0f, h); close()
-        }
-        when (look) {
-            app.nutkin.ui.map.MapLook.Relief -> {
-                drawPath(land, androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF8C7B64), androidx.compose.ui.graphics.Color(0xFF3C4A3A)), androidx.compose.ui.geometry.Offset(0f, h * 0.3f), androidx.compose.ui.geometry.Offset(w, h)))
-                // crêtes : traits clairs et ombres
-                listOf(0.22f to 0.62f, 0.4f to 0.78f, 0.62f to 0.7f).forEach { (x, y) ->
-                    val p = androidx.compose.ui.graphics.Path().apply { moveTo(w * (x - 0.1f), h * (y + 0.2f)); lineTo(w * x, h * (y - 0.12f)); lineTo(w * (x + 0.1f), h * (y + 0.2f)); close() }
-                    drawPath(p, androidx.compose.ui.graphics.Color(0x55FFFFFF))
-                    val shade = androidx.compose.ui.graphics.Path().apply { moveTo(w * x, h * (y - 0.12f)); lineTo(w * (x + 0.1f), h * (y + 0.2f)); lineTo(w * x, h * (y + 0.2f)); close() }
-                    drawPath(shade, androidx.compose.ui.graphics.Color(0x66000000))
-                }
-            }
-            app.nutkin.ui.map.MapLook.Plan -> {
-                drawPath(land, androidx.compose.ui.graphics.Color(0xFF2C3D5B))
-                listOf(0.55f, 0.75f).forEach { y -> drawLine(androidx.compose.ui.graphics.Color(0x558CA0C6), androidx.compose.ui.geometry.Offset(w * 0.05f, h * y), androidx.compose.ui.geometry.Offset(w * 0.9f, h * (y + 0.05f)), 1.5.dp.toPx()) }
-                drawLine(androidx.compose.ui.graphics.Color(0x558CA0C6), androidx.compose.ui.geometry.Offset(w * 0.4f, h * 0.5f), androidx.compose.ui.geometry.Offset(w * 0.5f, h), 1.5.dp.toPx())
-            }
-            app.nutkin.ui.map.MapLook.Satellite -> {
-                drawPath(land, androidx.compose.ui.graphics.Color(0xFF3F5A33))
-                listOf(0.1f to 0.62f, 0.35f to 0.72f, 0.6f to 0.66f).forEach { (x, y) ->
-                    drawRect(androidx.compose.ui.graphics.Color(0xAA6F7F45), androidx.compose.ui.geometry.Offset(w * x, h * y), androidx.compose.ui.geometry.Size(w * 0.2f, h * 0.18f))
-                }
-                drawRect(androidx.compose.ui.graphics.Color(0xAA8A7A5A), androidx.compose.ui.geometry.Offset(w * 0.62f, h * 0.84f), androidx.compose.ui.geometry.Size(w * 0.22f, h * 0.12f))
-            }
-        }
-        drawRoundRect(line, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
-    }
-}
-
 /** « Carte : Auto / Légère / Complète ». Légère : moins d'effets et d'étiquettes, pour les téléphones modestes. */
 @Composable
 fun MapQualityPicker(value: app.nutkin.ui.map.MapQuality, onChange: (app.nutkin.ui.map.MapQuality) -> Unit) {
@@ -394,8 +309,8 @@ fun MapQualityPicker(value: app.nutkin.ui.map.MapQuality, onChange: (app.nutkin.
         Text(
             when (value) {
                 app.nutkin.ui.map.MapQuality.Auto -> tr("Complète si ton téléphone suit, sinon légère d'elle-même.", "Full if your phone keeps up, otherwise light on its own.")
-                app.nutkin.ui.map.MapQuality.Lite -> tr("Sans atmosphère ni relief, moins d'étiquettes : plus fluide, moins de batterie.", "No atmosphere or terrain, fewer labels: smoother, less battery.")
-                app.nutkin.ui.map.MapQuality.Full -> tr("Globe avec atmosphère, plus de détails. Plus gourmande.", "Globe with atmosphere, more detail. Heavier.")
+                app.nutkin.ui.map.MapQuality.Lite -> tr("Images satellite moins fines, moins d'étiquettes : plus fluide, moins de batterie et de données.", "Less detailed satellite images, fewer labels: smoother, less battery and data.")
+                app.nutkin.ui.map.MapQuality.Full -> tr("Images satellite nettes, globe avec atmosphère. Plus gourmande.", "Sharp satellite images, globe with atmosphere. Heavier.")
             },
             style = NkText.small, color = NK.muted,
         )
