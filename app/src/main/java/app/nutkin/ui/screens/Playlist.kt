@@ -58,7 +58,7 @@ class CollectionDetailViewModel(private val repo: SaveRepository, private val id
     val saves = (if (id == 0L) repo.observeAll() else repo.observeInCollection(id)).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val collections = repo.observeCollections().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val places = repo.placesUi().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    fun edit(name: String, emoji: String) { viewModelScope.launch { repo.editCollection(id, name, emoji) } }
+    fun edit(name: String, emoji: String, rules: app.nutkin.core.PlaylistRules) { viewModelScope.launch { repo.editCollection(id, name, emoji, rules) } }
     fun delete(done: () -> Unit) { viewModelScope.launch { repo.deleteCollection(id); done() } }
 }
 
@@ -175,6 +175,18 @@ fun CollectionDetailScreen(
                                 ).joinToString(" · "),
                                 style = NkText.body, color = NK.muted, modifier = Modifier.enter(150, 8.dp),
                             )
+                            // ajout automatique : état et nombre de conditions ; touche pour les régler
+                            if (id != 0L && collection != null) {
+                                val r = remember(collection?.rules) { app.nutkin.core.PlaylistRules.decode(collection?.rules) }
+                                val n = r.include.size + r.exclude.size
+                                Text(
+                                    if (!r.autoAdd) "Ajout automatique coupé" else "⚡ Ajout automatique" + if (n > 0) " · $n condition${if (n > 1) "s" else ""}" else "",
+                                    Modifier.padding(top = 4.dp).clip(NkShapes.pill).background(if (r.autoAdd) NK.accentSoft else NK.surface)
+                                        .clickable(role = Role.Button, onClickLabel = "Régler l'ajout automatique") { editing = true }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp).enter(200, 8.dp),
+                                    style = NkText.caption, color = if (r.autoAdd) NK.accent else NK.muted,
+                                )
+                            }
                         }
                         Sticker(emoji, 84.dp, Modifier.rotate(8f).bob(3.dp, 4_200).enter(100))
                     }
@@ -302,7 +314,10 @@ fun CollectionDetailScreen(
         }
     }
     if (sharing) PlaylistShareSheet(id, onDismiss = { sharing = false })
-    if (editing) CollectionEditorSheet("Modifier", collection?.name.orEmpty(), collection?.emoji ?: "📁", "Enregistrer", { n, e -> vm.edit(n, e); editing = false }, { editing = false })
+    if (editing) CollectionEditorSheet(
+        "Modifier", collection?.name.orEmpty(), collection?.emoji ?: "📁", "Enregistrer", { n, e, r -> vm.edit(n, e, r); editing = false }, { editing = false },
+        rules = app.nutkin.core.PlaylistRules.decode(collection?.rules),
+    )
     if (deleting) ConfirmSheet(
         "Supprimer cette playlist ?", "Tes trouvailles ne sont pas supprimées : elles passent dans « En vrac ».", "Supprimer",
         onConfirm = { deleting = false; vm.delete(onBack) }, onDismiss = { deleting = false },

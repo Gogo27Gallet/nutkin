@@ -448,6 +448,19 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("build/shots/search_selection_clair.png")
     }
 
+    // ---------- ajout automatique ----------
+
+    @Test fun playlist_rules() = screen("playlist_regles", light = true) {
+        app.nutkin.ui.CollectionEditorSheet(
+            "Modifier", "Poster Idées", "🖼️", "Enregistrer", { _, _, _ -> }, {},
+            rules = app.nutkin.core.PlaylistRules(
+                description = "Affiches à accrocher chez moi",
+                include = listOf("des idées de posters", "concerne la décoration murale"),
+                exclude = listOf("peintures originales", "cadres vides"),
+            ),
+        )
+    }
+
     // ---------- partager une playlist ----------
 
     private fun shareSheet(name: String, light: Boolean) {

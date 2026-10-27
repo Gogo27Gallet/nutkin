@@ -78,11 +78,11 @@ class SyncEngine(private val db: NutkinDb, private val prefs: Prefs, private val
         echoes += "c:${r.uid}@${r.updatedAt}"
         return when {
             local == null -> {
-                collections.insert(CollectionEntity(name = r.name, emoji = r.emoji, slug = r.slug, position = r.position, createdAt = r.createdAt, uid = r.uid, updatedAt = r.updatedAt))
+                collections.insert(CollectionEntity(name = r.name, emoji = r.emoji, slug = r.slug, position = r.position, createdAt = r.createdAt, uid = r.uid, updatedAt = r.updatedAt, rules = r.rules))
                 true
             }
             local.updatedAt < r.updatedAt -> {
-                collections.replace(local.copy(name = r.name, emoji = r.emoji, slug = r.slug, position = r.position, updatedAt = r.updatedAt))
+                collections.replace(local.copy(name = r.name, emoji = r.emoji, slug = r.slug, position = r.position, updatedAt = r.updatedAt, rules = r.rules))
                 true
             }
             else -> false
@@ -163,7 +163,7 @@ class SyncEngine(private val db: NutkinDb, private val prefs: Prefs, private val
         metaStatus = r.metaStatus, updatedAt = r.updatedAt, favorite = r.favorite, done = r.done,
     )
 
-    private fun CollectionEntity.toRemote() = RemoteCollection(uid, name, emoji, slug, position, createdAt, updatedAt)
+    private fun CollectionEntity.toRemote() = RemoteCollection(uid, name, emoji, slug, position, createdAt, updatedAt, rules = rules)
 
     private fun SaveEntity.toRemote(collectionUid: String?, places: List<RemotePlace>) = RemoteSave(
         uid = uid, url = url, platform = platform, title = title, caption = caption, author = author, thumbnailUrl = thumbnailUrl,

@@ -127,12 +127,20 @@ class SaveRepository(
         placeCandidates: List<String> = emptyList(),
     ): app.nutkin.core.Playlists.Match? {
         val all = collections.getAll()
-        val real = all.filter { it.position != DefaultCollections.INBOX_POSITION }
-            .map { app.nutkin.core.Playlists.Candidate(it.id, it.slug, it.name) }
+        // « Ajout automatique » coupé : la playlist ne reçoit rien d'elle-même ; une condition « à exclure » l'écarte
+        val rules = all.associate { it.id to app.nutkin.core.PlaylistRules.decode(it.rules) }
+        val body = listOfNotNull(text, place).joinToString("\n")
+        val open = all.filter { it.position != DefaultCollections.INBOX_POSITION }.filter { c ->
+            val r = rules.getValue(c.id)
+            r.autoAdd && !r.excludes(body)
+        }
+        val real = open.map { app.nutkin.core.Playlists.Candidate(it.id, it.slug, it.name) }
         val deleted = DefaultCollections.onDemand.map { it.key }.filter { tombstones.find("default-$it") != null }
         val virtual = app.nutkin.core.Playlists.virtualCandidates(all.map { it.slug }.filter { it.isNotEmpty() } + deleted)
-        val found = app.nutkin.core.Playlists.suggest(text, real + virtual, place)
-        val local = byPlaceCategories(found, categories, real)
+        // une condition « à inclure » remplie l'emporte sur les mots-clés (c'est la personne qui l'a écrite)
+        val byRule = open.firstNotNullOfOrNull { c -> rules.getValue(c.id).includeHit(body)?.let { app.nutkin.core.Playlists.Match(c.id, it, c.slug) } }
+        val found = byRule ?: app.nutkin.core.Playlists.suggest(text, real + virtual, place)
+        val local = if (byRule != null) byRule else byPlaceCategories(found, categories, real)
         val m = aiMatch(text, url, real, virtual, local, placeCandidates) ?: local ?: return null
         if (!m.virtual) return m
         val def = DefaultCollections.onDemand.firstOrNull { it.key == m.key } ?: return null
@@ -161,8 +169,12 @@ class SaveRepository(
 
     private suspend fun aiCategories(): List<app.nutkin.core.ai.AiCategory> {
         val all = collections.getAll()
+        // chaque playlist avec sa description et ses conditions ; celles sans ajout automatique ne sont pas proposées
         val real = all.filter { it.position != DefaultCollections.INBOX_POSITION }
-            .map { app.nutkin.core.ai.AiCategory("c:${it.id}", it.name, DefaultCollections.hintFor(it.slug)) }
+            .mapNotNull { c ->
+                val r = app.nutkin.core.PlaylistRules.decode(c.rules)
+                if (!r.autoAdd) null else app.nutkin.core.ai.AiCategory("c:${c.id}", c.name, r.aiHint(DefaultCollections.hintFor(c.slug)))
+            }
         val have = all.map { it.slug }.filter { it.isNotEmpty() }
         val virtual = DefaultCollections.onDemand.filter { it.key !in have }.map { app.nutkin.core.ai.AiCategory("v:${it.key}", it.name, it.hint) }
         return real + virtual
@@ -233,12 +245,16 @@ class SaveRepository(
     fun observeCollection(id: Long) = collections.observe(id)
     fun observeInCollection(id: Long) = saves.observeInCollection(id)
 
-    suspend fun createCollection(name: String, emoji: String): Long {
+    suspend fun createCollection(name: String, emoji: String, rules: app.nutkin.core.PlaylistRules = app.nutkin.core.PlaylistRules()): Long {
         val position = collections.getAll().count { it.position != DefaultCollections.INBOX_POSITION }
-        return collections.insert(CollectionEntity(name = name.trim(), emoji = emoji, position = position)).also { onChanged() }
+        return collections.insert(CollectionEntity(name = name.trim(), emoji = emoji, position = position, rules = rules.encode())).also { onChanged() }
     }
 
     suspend fun editCollection(id: Long, name: String, emoji: String) { collections.update(id, name.trim(), emoji); onChanged() }
+
+    suspend fun editCollection(id: Long, name: String, emoji: String, rules: app.nutkin.core.PlaylistRules) {
+        collections.update(id, name.trim(), emoji, rules.encode()); onChanged()
+    }
 
     suspend fun deleteCollection(id: Long) {
         val inbox = inboxId()

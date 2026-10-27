@@ -100,7 +100,8 @@ data class MapFilter(val collectionId: Long? = null, val category: PlaceCategory
 
 fun List<PlaceUi>.filtered(f: MapFilter) = filter { (f.collectionId == null || it.collectionId == f.collectionId) && (f.category == null || it.category == f.category) }
 
-fun PlaceUi.toPin() = MapPin(key, lat!!, lon!!, category.emoji, name, category.label)
+/** Épingle du lieu ; photo = la vignette de sa trouvaille (servie à la carte par ThumbPathHandler, emoji tant qu'elle manque). */
+fun PlaceUi.toPin() = MapPin(key, lat!!, lon!!, category.emoji, name, category.label, photo = app.nutkin.ui.map.ThumbPathHandler.PREFIX + saveId)
 
 /**
  * L'onglet Carte : une vraie carte (MapLibre), plein écran, avec les commandes posées dessus comme une appli de cartes :
@@ -140,10 +141,20 @@ fun MapScreen(focusId: Long?, onOpen: (Long) -> Unit) {
         framed = true
     }
 
+    // une playlist filtrée devient un itinéraire : ses lieux reliés dans l'ordre où ils ont été gardés
+    LaunchedEffect(filter.collectionId, visible) {
+        val route = if (filter.collectionId == null) emptyList() else visible
+            .sortedWith(compareBy({ data.saves[it.saveId]?.createdAt ?: 0L }, { it.key }))
+            .map { it.lat!! to it.lon!! }
+            .fold(mutableListOf<Pair<Double, Double>>()) { acc, p -> if (acc.lastOrNull() != p) acc += p; acc }
+        controller.setRoute(route)
+    }
+
     MapScreenContent(
         data = data, visible = visible, all = all, filter = filter, onFilter = { filter = it; selectedKey = null },
         selected = selected, onSelect = { select(it) }, controller = controller, onOpen = onOpen,
         onExamples = vm::addExamples, vm = vm,
+        onBrowse = { p -> selectedKey = p.key; controller.panTo(p.lat!!, p.lon!!) },
     )
 }
 
@@ -161,6 +172,8 @@ fun MapScreenContent(
     onOpen: (Long) -> Unit,
     onExamples: () -> Unit,
     vm: MapViewModel? = null,
+    /** Carrousel : on glisse d'un lieu au suivant, la carte suit (sans changer d'échelle). */
+    onBrowse: (PlaceUi) -> Unit = { onSelect(it.key) },
 ) {
     val context = LocalContext.current
     val ui = context.uiPrefs
@@ -246,15 +259,9 @@ fun MapScreenContent(
                     MapRoundButton("my_location", "Ma position", locate)
                 }
             }
-            AnimatedContent(selected, transitionSpec = { (slideInVertically { it / 3 } + fadeIn()) togetherWith fadeOut() }, label = "map-bottom") { s ->
-                if (s != null) {
-                    PlaceSheetCard(
-                        s, data.saves[s.saveId], data.collections.index(),
-                        siblings = all.filter { it.saveId == s.saveId },
-                        onSibling = { onSelect(it.key) },
-                        onClose = { onSelect(null) }, onOpen = onOpen,
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
+            AnimatedContent(selected != null, transitionSpec = { (slideInVertically { it / 3 } + fadeIn()) togetherWith fadeOut() }, label = "map-bottom") { open ->
+                if (open && selected != null) {
+                    PlaceCarousel(selected, visible, data, onBrowse = { haptics.tick(); onBrowse(it) }, onSelect = onSelect, onOpen = onOpen)
                 } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (all.isEmpty()) EmptyMapCard(data.total == 0, onExamples, Modifier.padding(horizontal = 16.dp))
                 }
@@ -416,6 +423,89 @@ private fun EmptyMapCard(noSaves: Boolean, onExamples: () -> Unit, modifier: Mod
  * Fiche du lieu touché : photo (ou vignette de la vidéo), nom, catégorie, adresse, playlist, puis les actions :
  * Itinéraire, ouvrir la vidéo, voir la fiche, partager. Les autres lieux de la même vidéo sont à un tap.
  */
+/**
+ * Fiches des lieux en carrousel : le lieu touché d'abord, puis ses voisins du plus proche au plus loin. Glisser d'une
+ * fiche à l'autre déplace la carte ([onBrowse]) ; toucher une autre épingle fait venir sa fiche. L'ordre n'est refait
+ * que si le lieu choisi n'y est pas (sinon chaque glissement le changerait).
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun PlaceCarousel(
+    selected: PlaceUi,
+    visible: List<PlaceUi>,
+    data: MapData,
+    onBrowse: (PlaceUi) -> Unit,
+    onSelect: (String?) -> Unit,
+    onOpen: (Long) -> Unit,
+) {
+    // ancre du carrousel : refaite seulement quand le lieu choisi n'est pas déjà dans l'ordre courant
+    var anchor by remember { mutableStateOf(selected.key) }
+    val order = remember(anchor, visible) { visible.firstOrNull { it.key == anchor }?.let { nearestFirst(it, visible) } ?: listOf(selected) }
+    if (order.none { it.key == selected.key }) SideEffect { anchor = selected.key }
+    // un nouvel ordre repart de sa première fiche (le lieu touché) : état du carrousel neuf
+    key(order) { CarouselPages(order, selected, visible, data, onBrowse, onSelect, onOpen) }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun CarouselPages(
+    order: List<PlaceUi>,
+    selected: PlaceUi,
+    visible: List<PlaceUi>,
+    data: MapData,
+    onBrowse: (PlaceUi) -> Unit,
+    onSelect: (String?) -> Unit,
+    onOpen: (Long) -> Unit,
+) {
+    val pager = androidx.compose.foundation.pager.rememberPagerState(
+        initialPage = order.indexOfFirst { it.key == selected.key }.coerceAtLeast(0), pageCount = { order.size },
+    )
+    val index = remember(data.collections) { data.collections.index() }
+    val current by rememberUpdatedState(selected.key)
+    // une épingle touchée qui est déjà dans le carrousel : sa fiche glisse jusqu'ici
+    LaunchedEffect(selected.key) {
+        val i = order.indexOfFirst { it.key == selected.key }
+        if (i >= 0 && i != pager.currentPage) pager.animateScrollToPage(i)
+    }
+    // la fiche posée après un glissement devient le lieu choisi
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.collect { i ->
+            val p = order.getOrNull(i) ?: return@collect
+            if (p.key != current) onBrowse(p)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.pager.HorizontalPager(
+            pager, contentPadding = PaddingValues(horizontal = 14.dp), pageSpacing = 8.dp,
+            verticalAlignment = Alignment.Bottom, beyondViewportPageCount = 1,
+        ) { page ->
+            val p = order[page]
+            PlaceSheetCard(
+                p, data.saves[p.saveId], index,
+                siblings = visible.filter { it.saveId == p.saveId },
+                onSibling = { onSelect(it.key) },
+                onClose = { onSelect(null) }, onOpen = onOpen,
+            )
+        }
+        // posé sur la carte : une pastille lisible sur n'importe quel fond
+        if (order.size > 1) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Text(
+                "${pager.currentPage + 1} / ${order.size} · glisse pour les lieux voisins",
+                Modifier.clip(NkShapes.pill).background(NK.paper.copy(alpha = 0.94f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                style = NkText.caption, color = NK.ink2,
+            )
+        }
+    }
+}
+
+/** [from] puis les autres lieux, du plus proche au plus loin (30 au plus : au-delà, on retouche la carte). */
+private fun nearestFirst(from: PlaceUi, places: List<PlaceUi>): List<PlaceUi> {
+    val others = places.filter { it.key != from.key && it.located }
+        .sortedBy { app.nutkin.core.Geocoder.distanceKm(from.lat!!, from.lon!!, it.lat!!, it.lon!!) }
+        .take(29)
+    return listOf(from) + others
+}
+
 @Composable
 fun PlaceSheetCard(
     p: PlaceUi,

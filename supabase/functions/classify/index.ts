@@ -29,7 +29,7 @@ async function callJev(b: any): Promise<unknown> {
   cats.forEach((c, i) => {
     const k = `p${i}`;
     keyOf.set(k, String(c.ref));
-    criteria[k] = `${String(c.name).slice(0, 60)}${c.hint ? " : " + String(c.hint).slice(0, 100) : ""}`;
+    criteria[k] = `${String(c.name).slice(0, 60)}${c.hint ? " : " + String(c.hint).slice(0, 400) : ""}`;
   });
   criteria["none"] = "Aucune des playlists ci-dessus ne convient vraiment.";
 
@@ -82,7 +82,7 @@ Règles :
 
 function userPrompt(b: any): string {
   const cats = (b.categories ?? []).slice(0, 60)
-    .map((c: any) => `- ref=${c.ref} | ${String(c.name).slice(0, 60)}${c.hint ? " | " + String(c.hint).slice(0, 100) : ""}`).join("\n");
+    .map((c: any) => `- ref=${c.ref} | ${String(c.name).slice(0, 60)}${c.hint ? " | " + String(c.hint).slice(0, 400) : ""}`).join("\n");
   return `Playlists possibles :\n${cats}\n\nURL : ${b.url ?? "(aucune)"}\nTexte du contenu :\n"""\n${String(b.text ?? "").slice(0, 4000)}\n"""\n` +
     (b.pageText ? `Extrait de la page :\n"""\n${String(b.pageText).slice(0, 3000)}\n"""\n` : "");
 }

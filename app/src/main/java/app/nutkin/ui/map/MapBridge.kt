@@ -143,6 +143,6 @@ internal fun jsCall(fn: String, vararg args: Any?): String {
 
 internal fun pinsJson(pins: List<MapPin>): JSONArray = JSONArray().apply {
     pins.forEach { p ->
-        put(JSONObject().put("id", p.key).put("lat", p.lat).put("lon", p.lon).put("emoji", p.emoji).put("title", p.title).put("subtitle", p.subtitle))
+        put(JSONObject().put("id", p.key).put("lat", p.lat).put("lon", p.lon).put("emoji", p.emoji).put("title", p.title).put("subtitle", p.subtitle).put("photo", p.photo ?: ""))
     }
 }

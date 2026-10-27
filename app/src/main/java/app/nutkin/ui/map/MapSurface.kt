@@ -27,6 +27,8 @@ data class MapPin(
     val emoji: String,
     val title: String,
     val subtitle: String,
+    /** Vignette de la trouvaille (épingle photo), servie par [ThumbPathHandler] ; null = épingle emoji. */
+    val photo: String? = null,
 )
 
 /** Ce que la carte sait faire, quelle que soit la surface (MapLibre ou globe dessiné). */
@@ -40,6 +42,10 @@ internal interface MapEngine {
     fun lookAt(lat: Double, lon: Double)
     /** Hauteur (dp) couverte par les cartes du bas : les épingles visées restent au-dessus. */
     fun setPadding(bottomDp: Float)
+    /** Glissement court vers un lieu (carrousel), sans changer d'échelle sauf de très loin. */
+    fun panTo(lat: Double, lon: Double)
+    /** Itinéraire pointillé entre des lieux, dans l'ordre (vide = aucun). */
+    fun setRoute(points: List<Pair<Double, Double>>)
 }
 
 enum class MapStatus { Loading, Ready, Offline }
@@ -50,9 +56,14 @@ enum class MapStatus { Loading, Ready, Offline }
  */
 class MapController {
     internal var engine: MapEngine? = null
-        set(v) { field = v; if (v != null) { padding?.let(v::setPadding); pending?.invoke(v) }; pending = null }
+        set(v) {
+            field = v
+            if (v != null) { padding?.let(v::setPadding); pending.forEach { it(v) } }
+            pending.clear()
+        }
     private var padding: Float? = null
-    private var pending: ((MapEngine) -> Unit)? = null
+    /** Ordres reçus avant la carte (vol de caméra, itinéraire…), rejoués dans l'ordre ; les plus anciens tombent au-delà de 8. */
+    private val pending = ArrayList<(MapEngine) -> Unit>()
 
     /** Cap (degrés) : la boussole tourne avec, et ramène au nord d'un tap. */
     var bearing by mutableFloatStateOf(0f)
@@ -70,7 +81,12 @@ class MapController {
     var me by mutableStateOf<Pair<Double, Double>?>(null)
         private set
 
-    private fun run(block: (MapEngine) -> Unit) { engine?.let(block) ?: run { pending = block } }
+    private fun run(block: (MapEngine) -> Unit) {
+        val e = engine
+        if (e != null) { block(e); return }
+        pending += block
+        if (pending.size > 8) pending.removeAt(0)
+    }
 
     fun flyTo(lat: Double, lon: Double, zoom: Double? = 13.5) = run { it.flyTo(lat, lon, zoom) }
     fun fit(points: List<Pair<Double, Double>>, animate: Boolean = true) { if (points.isNotEmpty()) run { it.fit(points, animate) } }
@@ -78,6 +94,8 @@ class MapController {
     fun toggleTilt() { tilted = !tilted; val t = tilted; run { it.setTilt(t) } }
     fun showMe(lat: Double, lon: Double) { me = lat to lon; run { it.showMe(lat, lon) } }
     fun lookAt(lat: Double, lon: Double) = run { it.lookAt(lat, lon) }
+    fun panTo(lat: Double, lon: Double) = run { it.panTo(lat, lon) }
+    fun setRoute(points: List<Pair<Double, Double>>) = run { it.setRoute(points) }
     fun setPadding(bottomDp: Float) { padding = bottomDp; engine?.setPadding(bottomDp) }
     fun reload() { status = MapStatus.Loading; retry++ }
 }
@@ -145,6 +163,8 @@ internal fun FallbackGlobe(pins: List<MapPin>, selectedKey: String?, onSelect: (
             override fun showMe(lat: Double, lon: Double) { focus = GlobeFocus(lat, lon) }
             override fun lookAt(lat: Double, lon: Double) { focus = GlobeFocus(lat, lon) }
             override fun setPadding(bottomDp: Float) = Unit
+            override fun panTo(lat: Double, lon: Double) { focus = GlobeFocus(lat, lon) }
+            override fun setRoute(points: List<Pair<Double, Double>>) = Unit
         }
     }
     LaunchedEffect(engine) { controller.engine = engine; controller.bearing = 0f }

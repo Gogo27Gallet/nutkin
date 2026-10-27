@@ -12,6 +12,7 @@ create table if not exists public.collections (
   emoji      text   not null default '📁',
   slug       text   not null default '',
   position   int    not null default 0,
+  rules      text   not null default '',
   created_at bigint not null default nutkin_now_ms(),
   updated_at bigint not null default nutkin_now_ms(),
   synced_at  bigint not null default nutkin_now_ms(),
@@ -120,3 +121,6 @@ language sql security definer set search_path = public as $$
   returning count
 $$;
 revoke all on function public.nutkin_ai_hit(uuid, date) from public, anon, authenticated;
+
+-- v5 : ajout automatique et conditions des playlists (base créée avant)
+alter table public.collections add column if not exists rules text not null default '';

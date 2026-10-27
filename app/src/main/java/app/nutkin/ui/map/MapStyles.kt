@@ -14,7 +14,8 @@ package app.nutkin.ui.map
  */
 object MapStyles {
     const val DARK = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
-    const val LIGHT = "https://tiles.openfreemap.org/styles/positron"
+    /** Clair : « Liberty » (OpenFreeMap) : parcs, eau, routes en couleur, lieux d'intérêt et bâtiments en 3D, à la Google Maps. */
+    const val LIGHT = "https://tiles.openfreemap.org/styles/liberty"
 
     const val ATTRIBUTION_DARK = "© les contributeurs d'OpenStreetMap · © CARTO · Natural Earth · MapLibre"
     const val ATTRIBUTION_LIGHT = "© les contributeurs d'OpenStreetMap · OpenFreeMap © OpenMapTiles · Natural Earth · MapLibre"

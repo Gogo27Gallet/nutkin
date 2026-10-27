@@ -1,5 +1,7 @@
 package app.nutkin.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.contentDescription
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -350,23 +352,111 @@ fun PickCollectionSheet(current: Long?, collections: List<CollectionWithCount>, 
     if (creating) CollectionEditorSheet("Nouvelle playlist", "", DefaultCollections.emojiChoices.first(), "Créer", { n, e -> onCreate(n, e); creating = false }, { creating = false })
 }
 
+/**
+ * Créer ou modifier une playlist : nom, emoji (deviné d'après le nom), puis « Ajout automatique » : une description
+ * et des conditions à inclure / exclure que le tri (IA ou mots) respecte. [rules] : réglages actuels.
+ */
 @Composable
-fun CollectionEditorSheet(title: String, name: String, emoji: String, confirm: String, onConfirm: (String, String) -> Unit, onDismiss: () -> Unit) {
+fun CollectionEditorSheet(
+    title: String, name: String, emoji: String, confirm: String,
+    onConfirm: (String, String, app.nutkin.core.PlaylistRules) -> Unit, onDismiss: () -> Unit,
+    rules: app.nutkin.core.PlaylistRules = app.nutkin.core.PlaylistRules(),
+) {
     var n by remember { mutableStateOf(name) }
     var e by remember { mutableStateOf(emoji) }
     // l'emoji suit le nom (« Idées posters » → 🖼️) tant qu'on ne l'a pas choisi soi-même ; pas pour une playlist existante
     var picked by remember { mutableStateOf(name.isNotBlank()) }
+    var auto by remember { mutableStateOf(rules.autoAdd) }
+    var desc by remember { mutableStateOf(rules.description) }
+    val include = remember { androidx.compose.runtime.mutableStateListOf(*rules.include.toTypedArray()) }
+    val exclude = remember { androidx.compose.runtime.mutableStateListOf(*rules.exclude.toTypedArray()) }
     NkSheet(onDismiss) {
-        Text(title, style = NkText.title2, color = NK.ink)
-        // aperçu en direct : l'emoji choisi (ou tapé) et le nom
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            EmojiTile(e, 56.dp, NK.surface)
-            Text(n.ifBlank { "Nom de la playlist" }, style = NkText.title3, color = if (n.isBlank()) NK.faint else NK.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.heightIn(max = 620.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(title, style = NkText.title2, color = NK.ink)
+            // aperçu en direct : l'emoji choisi (ou tapé) et le nom
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                EmojiTile(e, 56.dp, NK.surface)
+                Text(n.ifBlank { "Nom de la playlist" }, style = NkText.title3, color = if (n.isBlank()) NK.faint else NK.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            NkField(n, { n = it; if (!picked) app.nutkin.core.EmojiGuess.forName(it)?.let { g -> e = g } }, "Nom de la playlist", tone = NK.surface)
+            Label(if (picked) "Un emoji pour la reconnaître" else "Emoji choisi d'après le nom, touche-en un autre si tu veux")
+            EmojiChooser(e, { e = it; picked = true })
+
+            Box(Modifier.fillMaxWidth().height(1.dp).background(NK.line))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Ajout automatique", style = NkText.bodyStrong, color = NK.ink)
+                    Text(
+                        if (auto) "Les nouvelles trouvailles qui correspondent arrivent ici toutes seules" else "Rien n'arrive ici sans toi",
+                        style = NkText.small, color = NK.muted,
+                    )
+                }
+                androidx.compose.material3.Switch(
+                    checked = auto, onCheckedChange = { auto = it },
+                    colors = androidx.compose.material3.SwitchDefaults.colors(
+                        checkedThumbColor = NK.white, checkedTrackColor = NK.accent, uncheckedThumbColor = NK.muted,
+                        uncheckedTrackColor = NK.surfaceDeep, uncheckedBorderColor = NK.faint,
+                    ),
+                    modifier = Modifier.semantics { contentDescription = "Ajout automatique" },
+                )
+            }
+            androidx.compose.animation.AnimatedVisibility(auto) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    NkField(desc, { desc = it.take(200) }, "Décris-la en une phrase (facultatif)", tone = NK.surface, singleLine = false, label = "Description")
+                    RulesBox(include, include = true, "Ajoute une condition, p. ex. « recettes végétariennes »")
+                    RulesBox(exclude, include = false, "Ajoute ce qu'il faut exclure, p. ex. « desserts »")
+                    Text(
+                        "Le tri lit ces conditions comme toi : le sens compte, pas seulement les mots. Une trouvaille qui tombe dans « exclure » ne vient jamais ici.",
+                        style = NkText.small, color = NK.muted,
+                    )
+                }
+            }
+            NkButton(
+                confirm,
+                { onConfirm(n, e, app.nutkin.core.PlaylistRules(auto, desc.trim(), include.toList(), exclude.toList())) },
+                full = true, enabled = n.isNotBlank(),
+            )
         }
-        NkField(n, { n = it; if (!picked) app.nutkin.core.EmojiGuess.forName(it)?.let { g -> e = g } }, "Nom de la playlist", tone = NK.surface)
-        Label(if (picked) "Un emoji pour la reconnaître" else "Emoji choisi d'après le nom, touche-en un autre si tu veux")
-        EmojiChooser(e, { e = it; picked = true })
-        NkButton(confirm, { onConfirm(n, e) }, full = true, enabled = n.isNotBlank())
+    }
+}
+
+/** Ancienne signature (nom, emoji) : réglages d'ajout automatique par défaut. */
+@Composable
+fun CollectionEditorSheet(title: String, name: String, emoji: String, confirm: String, onConfirm: (String, String) -> Unit, onDismiss: () -> Unit) =
+    CollectionEditorSheet(title, name, emoji, confirm, { n, e, _ -> onConfirm(n, e) }, onDismiss)
+
+/** Liste de conditions : coche verte (à inclure) ou croix rouge (à exclure), « × » pour retirer, champ pour ajouter. */
+@Composable
+private fun RulesBox(items: androidx.compose.runtime.snapshots.SnapshotStateList<String>, include: Boolean, placeholder: String) {
+    var draft by remember { mutableStateOf("") }
+    val haptics = rememberHaptics()
+    val mark = if (include) NK.green else NK.red
+    fun add() { val v = draft.trim(); if (v.isNotEmpty() && items.none { it.equals(v, true) }) { items += v.take(80); haptics.tick() }; draft = "" }
+    Column(Modifier.fillMaxWidth().clip(NkShapes.card).background(NK.surface)) {
+        items.forEachIndexed { i, text ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(24.dp).clip(NkShapes.pill).background(mark), contentAlignment = Alignment.Center) {
+                    NkIcon(if (include) "check" else "close", size = 15.dp, tint = NK.white)
+                }
+                Text(text, Modifier.weight(1f), style = NkText.body, color = NK.ink)
+                NkIconButton("close", "Retirer « $text »", { items.removeAt(i) }, style = IconButtonStyle.Plain, tint = NK.muted)
+            }
+            Box(Modifier.padding(start = 50.dp).fillMaxWidth().height(1.dp).background(NK.line))
+        }
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(24.dp).clip(NkShapes.pill).background(mark.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                NkIcon(if (include) "check" else "close", size = 15.dp, tint = NK.white)
+            }
+            androidx.compose.foundation.text.BasicTextField(
+                draft, { draft = it.take(80) }, Modifier.weight(1f).semantics { contentDescription = placeholder },
+                textStyle = NkText.body.copy(color = NK.ink), singleLine = true,
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(NK.accent),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { add() }),
+                decorationBox = { inner -> Box { if (draft.isEmpty()) Text(placeholder, style = NkText.body, color = NK.faint, maxLines = 1, overflow = TextOverflow.Ellipsis); inner() } },
+            )
+            NkIconButton("add", "Ajouter", { add() }, style = IconButtonStyle.Plain, tint = if (draft.isBlank()) NK.faint else NK.accent)
+        }
     }
 }
 

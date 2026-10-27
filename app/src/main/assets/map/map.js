@@ -35,7 +35,7 @@
   var LOCAL_GLYPHS = BASE + 'fonts/{fontstack}/{range}.pbf';
   var font = LOCAL_FONT;
   var boldFont = LOCAL_BOLD;
-  var detail = { url: '', ids: [], sources: [], ready: false, loading: false, swapped: false, gen: 0, timer: null, tries: 0, glyphs: LOCAL_GLYPHS };
+  var detail = { url: '', ids: [], sources: [], ready: false, loading: false, swapped: false, gen: 0, timer: null, tries: 0, glyphs: LOCAL_GLYPHS, bg: null };
   var themeDirty = false;
   var rasterGone = false;       // le fond embarqué s'efface de près (détail prêt)
   var styleLoaded = false;
@@ -62,21 +62,21 @@
   }
 
   function num(x, d) { x = Number(x); return isFinite(x) ? x : d; }
-  // net sur les écrans denses (jusqu'à 2,25×) ; « lite » reste à 1× pour les téléphones modestes
-  function dpr() { return Math.max(1, Math.min(window.devicePixelRatio || 1, quality === 'lite' ? 1 : 2.25)); }
+  // net sur les écrans denses (jusqu'à 2×, au-delà le gain ne se voit plus et coûte en fluidité) ; « lite » reste à 1×
+  function dpr() { return Math.max(1, Math.min(window.devicePixelRatio || 1, quality === 'lite' ? 1 : 2)); }
 
   var C = {
     dark: {
       ink: '#FFF6EA', muted: '#D2C2AE', halo: '#1A120C', cluster: '#FF7A33', clusterText: '#FFFFFF',
       ring: 'rgba(255,122,51,0.3)', blue: '#5B8CFF', flag: '#3D7BFF',
-      land: '#2C3D5B', water: '#15284C', water2: '#1A2F57', border: 'rgba(205,218,240,0.42)', label: '#E3E8F2', labelHalo: 'rgba(8,16,36,0.85)',
+      land: '#2E2620', water: '#132530', water2: '#1A2E38', border: 'rgba(240,226,206,0.35)', label: '#F1E6D6', labelHalo: 'rgba(26,18,12,0.85)',
       continent: 'rgba(240,226,206,0.5)', shadow: '#081226', highlight: '#5D7398', accent: '#24406F', bg: '#132530', nkBorder: 'rgba(240,226,206,0.28)',
       landFill: '#332A22', lakeFill: '#132530', relief: 0.32
     },
     light: {
       ink: '#231C15', muted: '#7A6C5D', halo: '#FFFDF9', cluster: '#E8590C', clusterText: '#FFFFFF',
       ring: 'rgba(232,89,12,0.22)', blue: '#2F6BFF', flag: '#2F6BFF',
-      land: null, water: '#C6D7EE', continent: 'rgba(60,72,96,0.45)', shadow: '#8C9AB3', highlight: '#FFFFFF', accent: '#9DB6DA',
+      land: null, water: '#BFDDE6', continent: 'rgba(60,72,96,0.45)', shadow: '#8C9AB3', highlight: '#FFFFFF', accent: '#9DB6DA',
       label: '#3D3227', labelHalo: 'rgba(255,253,249,0.9)', bg: '#BFDDE6', nkBorder: 'rgba(110,90,66,0.35)',
       landFill: '#F4ECDD', lakeFill: '#BFDDE6', relief: 0.3
     }
@@ -134,30 +134,112 @@
     return { data: g.getImageData(0, 0, fw, fh), ratio: ratio };
   }
 
+  // ---------- épingles photo (carnet de voyage) : la vignette de la trouvaille dans un rond blanc, l'emoji en badge ----------
+  // Les vignettes viennent de l'appli (même origine, /thumbs/<id>) : chargées après la première image, une par une ;
+  // tant qu'une photo n'est pas là (ou s'il n'y en a pas), l'épingle emoji reste.
+  var photos = {};          // id d'image → { url, emoji, state: '' | 'loading' | 'ok' | 'fail' }
+  var photoRelayout = null;
+  function maxPhotos() { return quality === 'lite' ? 50 : 150; }
+  function photoId(url, emoji) {
+    var k = url + '|' + emoji, h = 0;
+    for (var i = 0; i < k.length; i++) h = ((h << 5) - h + k.charCodeAt(i)) | 0;
+    return 'nk-ph-' + (h >>> 0).toString(36);
+  }
+  function drawPhotoPin(img, emoji) {
+    var ratio = quality === 'lite' ? 1 : 1.5;
+    var d = Math.round(44 * ratio), pad = Math.round(5 * ratio), tail = Math.round(8 * ratio);
+    var w = d + pad * 2, h = d + pad * 2 + tail;
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var g = c.getContext('2d');
+    var cx = w / 2, cy = pad + d / 2, r = d / 2;
+    g.save();
+    g.shadowColor = 'rgba(35,28,21,0.45)'; g.shadowBlur = 5 * ratio; g.shadowOffsetY = 2 * ratio;
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.moveTo(cx - 6 * ratio, cy + r - 3 * ratio); g.lineTo(cx, cy + r + tail - 1); g.lineTo(cx + 6 * ratio, cy + r - 3 * ratio);
+    g.fillStyle = '#FFFFFF'; g.fill();
+    g.restore();
+    g.save();
+    g.beginPath(); g.arc(cx, cy, r - 3 * ratio, 0, Math.PI * 2); g.clip();
+    var side = Math.min(img.width, img.height);
+    g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, cx - r, cy - r, d, d);
+    g.restore();
+    var br = 9 * ratio, bx = cx + r * 0.74, by = cy + r * 0.74;
+    g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fillStyle = '#FFFFFF'; g.fill();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = Math.round(br * 1.25) + 'px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif';
+    g.fillText(emoji, bx, by + br * 0.08);
+    return { data: g.getImageData(0, 0, w, h), ratio: ratio };
+  }
+  function loadPhoto(id) {
+    var ph = photos[id];
+    if (!ph || ph.state || !map) return;
+    ph.state = 'loading';
+    var img = new Image();
+    img.onload = function () {
+      if (!map || photos[id] !== ph) return;
+      try {
+        var out = drawPhotoPin(img, ph.emoji);
+        if (!map.hasImage(id)) map.addImage(id, out.data, { pixelRatio: out.ratio });
+        ph.state = 'ok';
+      } catch (e) { ph.state = 'fail'; return; }
+      // plusieurs photos arrivent d'affilée : une seule mise à jour des épingles
+      clearTimeout(photoRelayout); photoRelayout = setTimeout(refresh, 150);
+    };
+    img.onerror = function () { ph.state = 'fail'; };
+    img.src = ph.url;
+  }
+  function kickPhotos() { if (idleSent) Object.keys(photos).forEach(loadPhoto); }
+
   /** Ajoute les images manquantes, retire celles qui ne servent plus (plafond [MAX_IMAGES]). */
   function syncImages() {
-    var want = {};
-    pins.forEach(function (p) { want[iconId(p.emoji)] = p.emoji; });
+    var want = {}, wantPh = {};
+    pins.forEach(function (p) { want[iconId(p.emoji)] = p.emoji; if (p.photo) wantPh[photoId(p.photo, p.emoji)] = true; });
     var ids = Object.keys(want).slice(0, MAX_IMAGES);
     ids.forEach(function (id) {
       if (!map.hasImage(id)) { var img = drawPin(want[id]); map.addImage(id, img.data, { pixelRatio: img.ratio }); }
     });
     (map.listImages ? map.listImages() : []).forEach(function (id) {
-      if (id.indexOf('nk-e-') === 0 && !want[id]) { try { map.removeImage(id); } catch (e) { } }
+      if ((id.indexOf('nk-e-') === 0 && !want[id]) || (id.indexOf('nk-ph-') === 0 && !wantPh[id])) { try { map.removeImage(id); } catch (e) { } }
     });
+    Object.keys(photos).forEach(function (id) { if (!wantPh[id]) delete photos[id]; });
   }
 
-  function features() {
+  function pinFeature(p) {
+    var ph = '';
+    if (p.photo) {
+      var id = photoId(p.photo, p.emoji);
+      if (!photos[id] && Object.keys(photos).length < maxPhotos()) photos[id] = { url: p.photo, emoji: p.emoji, state: '' };
+      if (photos[id] && photos[id].state === 'ok') ph = id;
+    }
     return {
-      type: 'FeatureCollection',
-      features: pins.map(function (p) {
-        return {
-          type: 'Feature',
-          geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
-          properties: { id: p.id, name: p.title, cat: p.subtitle, icon: iconId(p.emoji), sel: p.id === selected }
-        };
-      })
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
+      properties: { id: p.id, name: p.title, cat: p.subtitle, icon: iconId(p.emoji), ph: ph }
     };
+  }
+  function features() {
+    var out = { type: 'FeatureCollection', features: pins.map(pinFeature) };
+    kickPhotos();
+    return out;
+  }
+  /** L'épingle choisie, à part : la changer ne recalcule pas les regroupements (glisser d'un lieu à l'autre reste fluide). */
+  function selFeatures() {
+    var p = selected == null ? null : pins.filter(function (x) { return x.id === selected; })[0];
+    return { type: 'FeatureCollection', features: p ? [pinFeature(p)] : [] };
+  }
+  function pinsFilter() { return ['all', ['!', ['has', 'point_count']], ['!=', ['get', 'id'], selected == null ? '' : selected]]; }
+  function applySelection() {
+    if (!styleLoaded || !map) return;
+    var s2 = map.getSource('nk-sel');
+    if (s2) s2.setData(selFeatures());
+    if (map.getLayer('nk-pins')) map.setFilter('nk-pins', pinsFilter());
+  }
+
+  // ---------- itinéraire d'une playlist (pointillés, dans l'ordre où les lieux ont été gardés) ----------
+  var route = [];
+  function routeData() {
+    var coords = route.filter(function (p) { return Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]); }).map(function (p) { return [+p[1], +p[0]]; });
+    return { type: 'FeatureCollection', features: coords.length >= 2 ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: {} }] : [] };
   }
 
   // ---------- polices : locales au départ (fonts/), celles du style détaillé ensuite ----------
@@ -240,6 +322,12 @@
       else if (l.type === 'symbol' && lite && !isMajorPlace(l)) setZoom(id, Math.max(l.minzoom || 0, 6), 24);
       else if (l.type !== 'symbol' && !(l.type === 'line' && isBoundary(l))) setZoom(id, Math.max(l.minzoom || 0, 2.8), 24);   // sous le fond embarqué avant : inutile
       if (l.type === 'symbol') setProp(id, 'l', 'text-padding', lite ? 8 : 4);
+      // forêts, champs, sable : de près seulement (à l'échelle d'un pays, des taches sans intérêt)
+      if (l.type === 'fill' && /landcover|landuse|wood|forest|grass|scrub|sand|farmland|wetland/i.test(id)) setZoom(id, Math.max(l.minzoom || 0, 7), 24);
+      // pays, villes, mers : en français quand la carte le connaît, sinon en alphabet latin, sinon le nom local
+      if (l.type === 'symbol' && (isPlaceLabel(l) || /water_?name|label_(country|state|city|town|village)|ocean|sea/i.test(id))) {
+        setProp(id, 'l', 'text-field', ['coalesce', ['get', 'name:fr'], ['get', 'name:latin'], ['get', 'name']]);
+      }
 
       if (sat) {
         var keep = l.type === 'symbol' || isBoundary(l) || l.type === 'background';
@@ -253,14 +341,14 @@
         if (l.type === 'fill' && isWater(l)) setProp(id, 'p', 'fill-color', p.water);
         return;
       }
-      // océans bleus, terres bleu ardoise, frontières claires : un relief « peint » sans tuiles d'altitude
+      // mers bleu nuit, terres brun chaud, frontières claires (les couleurs du globe en sombre)
       if (l.type === 'background') setProp(id, 'p', 'background-color', p.land);
       else if (l.type === 'fill' && isWater(l)) setProp(id, 'p', 'fill-color', p.water);
       else if (l.type === 'line' && isWater(l)) setProp(id, 'p', 'line-color', p.water2);
-      else if (l.type === 'fill' && /landcover|landuse|park|wood|grass|glacier|ice/i.test(id)) setProp(id, 'p', 'fill-color', 'rgba(70,92,128,0.35)');
-      else if (l.type === 'fill' && /building/i.test(id)) setProp(id, 'p', 'fill-color', '#34476A');
+      else if (l.type === 'fill' && /landcover|landuse|park|wood|grass|glacier|ice/i.test(id)) setProp(id, 'p', 'fill-color', 'rgba(120,104,78,0.28)');
+      else if (l.type === 'fill' && /building/i.test(id)) setProp(id, 'p', 'fill-color', '#3A3028');
       else if (l.type === 'line' && isBoundary(l)) setProp(id, 'p', 'line-color', p.border);
-      else if (l.type === 'line' && /road|street|highway|motorway|bridge|tunnel|path/i.test(id)) setProp(id, 'p', 'line-color', 'rgba(140,160,198,0.22)');
+      else if (l.type === 'line' && /road|street|highway|motorway|bridge|tunnel|path/i.test(id)) setProp(id, 'p', 'line-color', 'rgba(230,212,186,0.18)');
       if (isPlaceLabel(l)) {
         setProp(id, 'p', 'text-color', p.label);
         setProp(id, 'p', 'text-halo-color', p.labelHalo);
@@ -319,6 +407,8 @@
   var COUNTRY_Z = [1.5, 2, 2.5, 3, 3.4], PLACE_Z = [2.8, 3.3];   // niveaux de basemap/labels.geojson (propriété z)
 
   function onlineNow() { return navigator.onLine !== false; }
+  /** Couleur des terres du style détaillé : son fond en clair, notre brun en sombre et en satellite. */
+  function landColor() { return darkLook() ? C.dark.land : (detail.bg || '#F8F4F0'); }
 
   function rasterPaint() {
     // le relief embarqué ne sert plus que de texture (ombres des montagnes) posée sur les terres vectorielles, nettes
@@ -411,7 +501,7 @@
   function applyTheme() {
     if (!map || !styleLoaded) return;
     var p = pal();
-    pset('nk-bg', 'background-color', p.bg);
+    pset('nk-bg', 'background-color', rasterGone ? ['interpolate', ['linear'], ['zoom'], 3.4, p.bg, 5, landColor()] : p.bg);
     var rp = rasterPaint();
     Object.keys(rp).forEach(function (k) { pset('nk-base', k, rp[k]); });
     pset('nk-base', 'raster-opacity', reliefOpacity(rasterGone));
@@ -422,6 +512,7 @@
     pset('nk-me-halo', 'circle-color', p.blue);
     pset('nk-clusters', 'circle-color', p.cluster); pset('nk-clusters', 'circle-stroke-color', p.ring);
     pset('nk-cluster-count', 'text-color', p.clusterText);
+    pset('nk-route-casing', 'line-color', p.halo);
     ['nk-pins', 'nk-pin-selected'].forEach(function (id) {
       pset(id, 'text-color', p.ink); pset(id, 'text-halo-color', p.halo); lset(id, 'text-field', pinTextField());
     });
@@ -441,6 +532,9 @@
       pset('nk-base', 'raster-opacity', reliefOpacity(gone));
       ['nk-land', 'nk-lakes'].forEach(function (id) { pset(id, 'fill-opacity', gone ? ['interpolate', ['linear'], ['zoom'], 3.4, 1, 5, 0] : 1); });
       ['nk-base', 'nk-land', 'nk-lakes'].forEach(function (id) { try { map.setLayerZoomRange(id, 0, gone ? 5.5 : 24); } catch (e) { } });
+      // le style détaillé dessine les terres avec son fond (qu'on n'ajoute pas) : notre fond passe de la mer à la terre
+      // pendant que nos terres s'effacent, sinon les continents prendraient la couleur de la mer
+      pset('nk-bg', 'background-color', gone ? ['interpolate', ['linear'], ['zoom'], 3.4, pal().bg, 5, landColor()] : pal().bg);
     }
   }
 
@@ -451,7 +545,11 @@
     map.addSource('nk-me', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'nk-me-halo', type: 'circle', source: 'nk-me', paint: { 'circle-color': p.blue, 'circle-opacity': 0.2, 'circle-radius': 20 } });
     map.addLayer({ id: 'nk-me', type: 'circle', source: 'nk-me', paint: { 'circle-color': '#4A86FF', 'circle-radius': 9, 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 4 } });
+    map.addSource('nk-route', { type: 'geojson', data: routeData() });
+    map.addLayer({ id: 'nk-route-casing', type: 'line', source: 'nk-route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': p.halo, 'line-width': 6.5, 'line-opacity': 0.9 } });
+    map.addLayer({ id: 'nk-route', type: 'line', source: 'nk-route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#E8590C', 'line-width': 3, 'line-dasharray': [1.4, 1.8] } });
     map.addSource('nk-places', { type: 'geojson', data: features(), cluster: true, clusterMaxZoom: 11, clusterRadius: 50, buffer: 32, tolerance: 1 });
+    map.addSource('nk-sel', { type: 'geojson', data: selFeatures() });
     map.addLayer({
       id: 'nk-clusters', type: 'circle', source: 'nk-places', filter: ['has', 'point_count'],
       paint: { 'circle-color': p.cluster, 'circle-radius': ['step', ['get', 'point_count'], 17, 5, 21, 15, 26, 50, 32], 'circle-stroke-color': p.ring, 'circle-stroke-width': 6 }
@@ -462,11 +560,11 @@
       paint: { 'text-color': p.clusterText }
     });
     function pinLayer(id, sel) {
-      return {
-        id: id, type: 'symbol', source: 'nk-places',
-        filter: ['all', ['!', ['has', 'point_count']], ['==', ['get', 'sel'], sel]],
+      var spec = {
+        id: id, type: 'symbol', source: sel ? 'nk-sel' : 'nk-places',
         layout: {
-          'icon-image': ['get', 'icon'], 'icon-size': sel ? 1.35 : 1, 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+          // la photo de la trouvaille quand elle est chargée, sinon la goutte emoji
+          'icon-image': ['case', ['!=', ['get', 'ph'], ''], ['get', 'ph'], ['get', 'icon']], 'icon-size': sel ? 1.35 : 1, 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
           'text-field': pinTextField(),
           'text-font': font, 'text-size': sel ? 16 : 13, 'text-anchor': 'top', 'text-justify': 'center',
           'text-offset': [0, 0.35], 'text-optional': true, 'text-max-width': 10, 'text-allow-overlap': sel, 'text-padding': 4
@@ -476,6 +574,8 @@
           'text-opacity': sel ? 1 : ['interpolate', ['linear'], ['zoom'], 8, 0, 9.5, 1]
         }
       };
+      if (!sel) spec.filter = pinsFilter();
+      return spec;
     }
     map.addLayer(pinLayer('nk-pins', false));
     map.addLayer(pinLayer('nk-pin-selected', true));
@@ -487,6 +587,7 @@
     syncImages();
     var src = map.getSource('nk-places');
     if (src) src.setData(features());
+    applySelection();
   }
 
   function applySky() {
@@ -543,6 +644,9 @@
       }
     });
     if (st.sprite) { try { map.setSprite(st.sprite); } catch (e) { } }
+    var bgLayer = (st.layers || []).filter(function (l) { return l.type === 'background'; })[0];
+    var bgColor = bgLayer && bgLayer.paint && bgLayer.paint['background-color'];
+    detail.bg = typeof bgColor === 'string' ? bgColor : null;
     var layers = (st.layers || []).filter(function (l) { return l.type !== 'background' && l.type !== 'raster' && l.source && keep[l.source]; });
     var flat = layers.filter(function (l) { return l.type !== 'symbol'; });
     var syms = layers.filter(function (l) { return l.type === 'symbol'; });
@@ -726,6 +830,7 @@
       if (!touched && shown && !spun) { spun = true; startSpin(8000); }
       // les détails viennent après, seulement en ligne : satellite, relief, style détaillé, puis la sonde de fluidité
       setTimeout(addExtras, 0);
+      setTimeout(kickPhotos, 250);
       addSatellite();
       addRelief();
       scheduleDetail(700);
@@ -777,7 +882,7 @@
       var box = [[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]];
       var hits = [];
       try { hits = map.queryRenderedFeatures(box, { layers: ['nk-pin-selected', 'nk-pins', 'nk-clusters'] }); } catch (err) { }
-      if (!hits.length) { if (selected != null) { selected = null; refresh(); send({ type: 'deselect' }); } return; }
+      if (!hits.length) { if (selected != null) { selected = null; applySelection(); send({ type: 'deselect' }); } return; }
       var f = hits[0];
       if (f.properties && f.properties.cluster) {
         var src = map.getSource('nk-places');
@@ -792,7 +897,7 @@
       }
       if (selected === f.properties.id) return;
       selected = f.properties.id;
-      refresh();
+      applySelection();
       send({ type: 'select', id: selected });
     });
   }
@@ -859,7 +964,7 @@
       var next = (Array.isArray(list) ? list : []).filter(function (p) {
         return p && isFinite(p.lat) && isFinite(p.lon);
       }).map(function (p) {
-        return { id: String(p.id), lat: +p.lat, lon: +p.lon, emoji: String(p.emoji || '📍'), title: String(p.title || ''), subtitle: String(p.subtitle || '') };
+        return { id: String(p.id), lat: +p.lat, lon: +p.lon, emoji: String(p.emoji || '📍'), title: String(p.title || ''), subtitle: String(p.subtitle || ''), photo: String(p.photo || '') };
       });
       var key = JSON.stringify(next);
       if (key === pinsKey) return;   // rien n'a changé : pas de nouveau calcul de la source
@@ -869,7 +974,25 @@
     setSelected: function (id) {
       var v = id == null ? null : String(id);
       if (v === selected) return;
-      selected = v; refresh();
+      selected = v; applySelection();
+    },
+    /** Carrousel : glissement court si le lieu est déjà à l'écran, vol s'il est loin (même échelle). */
+    panTo: function (lat, lon) {
+      stopSpin(false);
+      camera(function () {
+        var c = [num(lon, 0), num(lat, 0)];
+        var pt = map.project(c), cv = map.getCanvas();
+        var w = cv.clientWidth, h = cv.clientHeight;
+        var near = pt.x > -w * 0.25 && pt.x < w * 1.25 && pt.y > -h * 0.25 && pt.y < h * 1.25;
+        if (near) map.easeTo({ center: c, duration: 450, essential: true });
+        else map.flyTo({ center: c, zoom: Math.max(map.getZoom(), 10), speed: 1.6, curve: 1.3, essential: true });
+      });
+    },
+    setRoute: function (points) {
+      route = Array.isArray(points) ? points : [];
+      if (!map || !styleLoaded) return;
+      var r = map.getSource('nk-route');
+      if (r) r.setData(routeData());
     },
     flyTo: function (lat, lon, zoom) {
       stopSpin(false);

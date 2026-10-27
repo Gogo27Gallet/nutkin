@@ -24,7 +24,7 @@ class SupabaseBackend(
         upsert("collections", items.map { c ->
             JSONObject().put("uid", c.uid).put("name", c.name).put("emoji", c.emoji).put("slug", c.slug)
                 .put("position", c.position).put("created_at", c.createdAt).put("updated_at", c.updatedAt)
-                .put("deleted_at", JSONObject.NULL)
+                .put("rules", c.rules).put("deleted_at", JSONObject.NULL)
         })
 
     override suspend fun pushSaves(items: List<RemoteSave>) =
@@ -102,6 +102,7 @@ class SupabaseBackend(
             uid = j.getString("uid"), name = j.optString("name"), emoji = j.optString("emoji", "📁"),
             slug = j.optString("slug"), position = j.optInt("position"), createdAt = j.optLong("created_at"),
             updatedAt = j.getLong("updated_at"), syncedAt = j.optLong("synced_at"), deletedAt = j.lng("deleted_at"),
+            rules = j.optString("rules"),
         )
 
         fun saveOf(j: JSONObject) = RemoteSave(

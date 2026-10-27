@@ -139,6 +139,8 @@ data class CollectionEntity(
     val createdAt: Long = System.currentTimeMillis(),
     val uid: String = UUID.randomUUID().toString(),
     val updatedAt: Long = System.currentTimeMillis(),
+    /** Ajout automatique et conditions ([app.nutkin.core.PlaylistRules], JSON) ; vide = par défaut. */
+    @ColumnInfo(defaultValue = "''") val rules: String = "",
 )
 
 /** Suppression locale à annoncer au serveur à la prochaine synchro. */
@@ -150,7 +152,7 @@ data class TombstoneEntity(
     val deletedAt: Long = System.currentTimeMillis(),
 )
 
-data class CollectionWithCount(val id: Long, val name: String, val emoji: String, val slug: String, val position: Int, val count: Int)
+data class CollectionWithCount(val id: Long, val name: String, val emoji: String, val slug: String, val position: Int, val count: Int, val rules: String = "")
 
 @Dao
 interface SaveDao {
@@ -221,7 +223,7 @@ interface SaveDao {
 @Dao
 interface CollectionDao {
     @Query(
-        "SELECT c.id AS id, c.name AS name, c.emoji AS emoji, c.slug AS slug, c.position AS position, COUNT(s.rowid) AS count " +
+        "SELECT c.id AS id, c.name AS name, c.emoji AS emoji, c.slug AS slug, c.position AS position, COUNT(s.rowid) AS count, c.rules AS rules " +
             "FROM collections c LEFT JOIN saves s ON s.collectionId = c.id GROUP BY c.id ORDER BY c.position ASC, c.id ASC",
     )
     fun observeAll(): Flow<List<CollectionWithCount>>
@@ -240,6 +242,9 @@ interface CollectionDao {
 
     @Query("UPDATE collections SET name = :name, emoji = :emoji, updatedAt = :now WHERE id = :id")
     suspend fun update(id: Long, name: String, emoji: String, now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE collections SET name = :name, emoji = :emoji, rules = :rules, updatedAt = :now WHERE id = :id")
+    suspend fun update(id: Long, name: String, emoji: String, rules: String, now: Long = System.currentTimeMillis())
 
     @androidx.room.Update
     suspend fun replace(c: CollectionEntity)
@@ -335,7 +340,7 @@ interface TombstoneDao {
 
 @Database(
     entities = [SaveEntity::class, SaveFts::class, CollectionEntity::class, TombstoneEntity::class, SavePlaceEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class NutkinDb : RoomDatabase() {
@@ -347,8 +352,15 @@ abstract class NutkinDb : RoomDatabase() {
     companion object {
         fun build(context: Context): NutkinDb =
             Room.databaseBuilder(context, NutkinDb::class.java, "nutkin.db")
-                .addMigrations(MIGRATION_3_4)
+                .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
                 .fallbackToDestructiveMigration().build()
+
+        /** v5 : ajout automatique et conditions de chaque playlist. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE collections ADD COLUMN rules TEXT NOT NULL DEFAULT ''")
+            }
+        }
 
         /** v4 : favoris, « fait », table des lieux ; le lieu unique de chaque sauvegarde devient son premier lieu. */
         val MIGRATION_3_4 = object : Migration(3, 4) {

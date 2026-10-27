@@ -12,6 +12,8 @@ data class RemoteCollection(
     /** Posé par le serveur à chaque écriture : sert de curseur de lecture, sans souci d'horloge entre appareils. */
     val syncedAt: Long = 0,
     val deletedAt: Long? = null,
+    /** Ajout automatique et conditions (JSON de [app.nutkin.core.PlaylistRules]) ; vide = par défaut. */
+    val rules: String = "",
 )
 
 /** Une sauvegarde telle que le serveur la connaît. Elle référence sa playlist par uid, jamais par id local. */

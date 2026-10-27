@@ -66,8 +66,8 @@ class HomeViewModel(private val repo: SaveRepository, prefs: Prefs) : ViewModel(
         viewModelScope.launch { runCatching { Examples.add(repo) }; addingExamples.value = false }
     }
     fun removeExamples() { viewModelScope.launch { Examples.remove(repo) } }
-    fun createCollection(name: String, emoji: String) { viewModelScope.launch { repo.createCollection(name, emoji) } }
-    fun editCollection(id: Long, name: String, emoji: String) { viewModelScope.launch { repo.editCollection(id, name, emoji) } }
+    fun createCollection(name: String, emoji: String, rules: app.nutkin.core.PlaylistRules) { viewModelScope.launch { repo.createCollection(name, emoji, rules) } }
+    fun editCollection(id: Long, name: String, emoji: String, rules: app.nutkin.core.PlaylistRules) { viewModelScope.launch { repo.editCollection(id, name, emoji, rules) } }
     fun deleteCollection(id: Long) { viewModelScope.launch { repo.deleteCollection(id) } }
 }
 
@@ -319,7 +319,7 @@ fun HomeScreen(
         Text("Ordre des listes", style = NkText.title2, color = NK.ink)
         ListOrder.entries.forEach { o -> SheetAction(o.label + if (o == order) " ✓" else "", { order = o; ordering = false }) }
     }
-    if (creating) CollectionEditorSheet("Nouvelle playlist", "", "🎬", "Créer", { n, e -> vm.createCollection(n, e); creating = false }, { creating = false })
+    if (creating) CollectionEditorSheet("Nouvelle playlist", "", "🎬", "Créer", { n, e, r -> vm.createCollection(n, e, r); creating = false }, { creating = false })
     menuFor?.let { c ->
         NkSheet({ menuFor = null }) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -331,11 +331,17 @@ fun HomeScreen(
             }
             SheetAction("Renommer", { editing = c; menuFor = null }, "✏️")
             SheetAction("Changer l'emoji", { editing = c; menuFor = null }, "😀")
+            SheetAction("Ajout automatique et conditions", { editing = c; menuFor = null }, "⚡")
             SheetAction("Partager", { sharing = c.id; menuFor = null }, "📤")
             SheetAction("Supprimer", { deleting = c; menuFor = null }, "🗑️", danger = true)
         }
     }
-    editing?.let { c -> CollectionEditorSheet("Modifier", c.name, c.emoji, "Enregistrer", { n, e -> vm.editCollection(c.id, n, e); editing = null }, { editing = null }) }
+    editing?.let { c ->
+        CollectionEditorSheet(
+            "Modifier", c.name, c.emoji, "Enregistrer", { n, e, r -> vm.editCollection(c.id, n, e, r); editing = null }, { editing = null },
+            rules = app.nutkin.core.PlaylistRules.decode(c.rules),
+        )
+    }
     deleting?.let { c ->
         ConfirmSheet("Supprimer « ${c.name} » ?", "Tes trouvailles ne sont pas supprimées : elles passent dans « En vrac ».", "Supprimer", { vm.deleteCollection(c.id); deleting = null }, { deleting = null })
     }

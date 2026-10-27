@@ -88,7 +88,12 @@ internal class MapWebHost private constructor(private val app: Context) {
     private val http = MapHttpCache.get(app)
     private var pendingPrefetch: (() -> Unit)? = null
 
-    private val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(app)).build()
+    /** Vignettes des trouvailles pour les épingles photo (même origine que la page). */
+    val thumbs = ThumbPathHandler(app)
+    private val loader = WebViewAssetLoader.Builder()
+        .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(app))
+        .addPathHandler("/thumbs/", thumbs)
+        .build()
 
     fun view(context: Context): WebView {
         wrapper.baseContext = context
@@ -489,4 +494,7 @@ private class WebEngine(private val q: MapCommandQueue) : MapEngine {
     override fun setTilt(tilted: Boolean) = q.send("setTilt", tilted)
     override fun showMe(lat: Double, lon: Double) = q.send("setUserLocation", lat, lon, 0)
     override fun setPadding(bottomDp: Float) = q.send("setPadding", bottomDp)
+    override fun panTo(lat: Double, lon: Double) = q.send("panTo", lat, lon)
+    override fun setRoute(points: List<Pair<Double, Double>>) =
+        q.send("setRoute", JSONArray().apply { points.forEach { put(JSONArray().put(it.first).put(it.second)) } })
 }

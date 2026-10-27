@@ -40,7 +40,7 @@ class MigrationTest {
         raw.version = 3
         raw.close()
 
-        val db = Room.databaseBuilder(ctx, NutkinDb::class.java, name).addMigrations(NutkinDb.MIGRATION_3_4).allowMainThreadQueries().build()
+        val db = Room.databaseBuilder(ctx, NutkinDb::class.java, name).addMigrations(NutkinDb.MIGRATION_3_4, NutkinDb.MIGRATION_4_5).allowMainThreadQueries().build()
         runBlocking {
             val saves = db.saves().getAll()
             assertEquals(2, saves.size)
@@ -51,6 +51,38 @@ class MigrationTest {
             assertEquals("u-a-p0", p.uid)
             assertEquals(PlaceEnrich.DONE, p.enrichStatus)
             assertTrue(db.places().getOf(saves.first { it.uid == "u-b" }.id).isEmpty())
+        }
+        db.close()
+        ctx.deleteDatabase(name)
+    }
+
+    /** v4 → v5 : les playlists gardent tout, l'ajout automatique est actif par défaut (règles vides). */
+    @Test fun v4_playlists_get_default_rules() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        val name = "migration-test-5.db"
+        ctx.deleteDatabase(name)
+        val schema = JSONObject(java.io.File("schemas/app.nutkin.data.NutkinDb/4.json").readText()).getJSONObject("database")
+        val raw = SQLiteDatabase.openOrCreateDatabase(ctx.getDatabasePath(name).apply { parentFile?.mkdirs() }, null)
+        val entities = schema.getJSONArray("entities")
+        for (i in 0 until entities.length()) {
+            val e = entities.getJSONObject(i)
+            val table = e.getString("tableName")
+            raw.execSQL(e.getString("createSql").replace("\${TABLE_NAME}", table))
+            e.optJSONArray("indices")?.let { idx -> for (j in 0 until idx.length()) raw.execSQL(idx.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table)) }
+        }
+        val setup = schema.getJSONArray("setupQueries")
+        for (i in 0 until setup.length()) raw.execSQL(setup.getString(i))
+        raw.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '${schema.getString("identityHash")}')")
+        raw.execSQL("INSERT INTO collections (name, emoji, slug, position, createdAt, uid, updatedAt) VALUES ('Posters', '🖼️', '', 0, 1, 'c-p', 1)")
+        raw.version = 4
+        raw.close()
+
+        val db = Room.databaseBuilder(ctx, NutkinDb::class.java, name).addMigrations(NutkinDb.MIGRATION_3_4, NutkinDb.MIGRATION_4_5).allowMainThreadQueries().build()
+        runBlocking {
+            val c = db.collections().getAll().single()
+            assertEquals("Posters", c.name)
+            assertEquals("", c.rules)
+            assertTrue(app.nutkin.core.PlaylistRules.decode(c.rules).autoAdd)
         }
         db.close()
         ctx.deleteDatabase(name)

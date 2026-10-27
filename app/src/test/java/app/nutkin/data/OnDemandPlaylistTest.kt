@@ -86,4 +86,14 @@ class OnDemandPlaylistTest {
         assertTrue(cols().none { it.slug == "gaming" })
         assertEquals("culture", again.key) // ses vidéos reviennent à « À voir et à écouter »
     }
+
+    // ---------- ajout automatique et conditions ----------
+
+    @Test fun include_condition_wins_and_exclude_or_off_blocks() = runBlocking {
+        val posters = repo.createCollection("Murs", "🖼️", app.nutkin.core.PlaylistRules(include = listOf("posters"), exclude = listOf("cadres vides")))
+        assertEquals(posters, repo.suggestPlaylist("Mes posters préférés pour le salon")?.id)
+        assertTrue(repo.suggestPlaylist("Des posters et des cadres vides")?.id != posters)
+        repo.editCollection(posters, "Murs", "🖼️", app.nutkin.core.PlaylistRules(autoAdd = false, include = listOf("posters")))
+        assertTrue(repo.suggestPlaylist("Mes posters préférés pour le salon")?.id != posters)
+    }
 }

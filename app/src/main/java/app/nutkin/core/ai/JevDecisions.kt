@@ -20,7 +20,8 @@ object JevDecisions {
         cats.forEachIndexed { i, c ->
             val k = "p$i"
             keyToRef[k] = c.ref
-            criteria.put(k, c.name.take(60) + if (c.hint.isNotBlank()) " : " + c.hint.take(100) else "")
+            // description et conditions de la personne comprises (« Y vont : … N'y vont jamais : … »)
+            criteria.put(k, c.name.take(60) + if (c.hint.isNotBlank()) " : " + c.hint.take(400) else "")
         }
         criteria.put(NONE, "Aucune des playlists ci-dessus ne convient vraiment.")
 
