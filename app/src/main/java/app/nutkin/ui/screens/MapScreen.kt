@@ -192,29 +192,23 @@ fun MapScreenContent(
         // voile en haut : la barre d'état reste lisible sur la carte
         Box(Modifier.fillMaxWidth().height(topInset() + 36.dp).background(Brush.verticalGradient(listOf(NK.canvas.copy(alpha = 0.85f), Color.Transparent))))
 
-        // en haut : titre et nombre de lieux, boussole
-        Row(
-            Modifier.fillMaxWidth().padding(top = topInset() - 8.dp, start = 16.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f).enter(0, 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column {
-                    Text("Carte", style = NkText.title2, color = if (controller.satellite) NK.white else NK.ink)
-                    Text(
-                        if (all.isEmpty()) "Tes lieux apparaîtront ici" else "${frNumber(visible.size)} ${if (visible.size > 1) "lieux" else "lieu"}" +
-                            if (visible.size != all.size) " sur ${frNumber(all.size)}" else "",
-                        style = NkText.small, color = if (controller.satellite) NK.white.copy(alpha = 0.8f) else NK.muted,
-                    )
-                }
-                if (controller.liteAuto) Text(
-                    "Carte légère", Modifier.clip(NkShapes.pill).background(NK.paper.copy(alpha = 0.9f)).padding(horizontal = 10.dp, vertical = 4.dp),
-                    style = NkText.caption, color = NK.muted,
+        // en haut : la recherche (avec le nombre de lieux) et la boussole, puis les filtres
+        Column(Modifier.fillMaxWidth().padding(top = topInset() - 4.dp).enter(0, 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SearchPill(
+                    { searching = true }, Modifier.weight(1f),
+                    count = if (all.isEmpty()) null else "${frNumber(visible.size)} ${if (visible.size > 1) "lieux" else "lieu"}",
                 )
+                Compass(controller.bearing) { haptics.tick(); controller.resetNorth() }
             }
-            Compass(controller.bearing) { haptics.tick(); controller.resetNorth() }
+            if (all.isNotEmpty() && selected == null) FilterRow(all, data.collections, filter, onFilter, onPlaylists = { playlists = true })
+            if (controller.liteAuto) Text(
+                "Carte légère", Modifier.padding(start = 16.dp).clip(NkShapes.pill).background(NK.paper.copy(alpha = 0.9f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                style = NkText.caption, color = NK.muted,
+            )
         }
         AnimatedVisibility(
-            controller.status == MapStatus.Offline, Modifier.align(Alignment.TopCenter).padding(top = topInset() + 54.dp),
+            controller.status == MapStatus.Offline, Modifier.align(Alignment.TopCenter).padding(top = topInset() + 128.dp),
             enter = fadeIn() + slideInVertically { -it }, exit = fadeOut(),
         ) {
             Row(
@@ -224,13 +218,13 @@ fun MapScreenContent(
             ) {
                 NkIcon("cloud_off", size = 18.dp, tint = NK.muted)
                 Text("Globe simplifié", style = NkText.label, color = NK.ink)
-                Text("Réessayer", style = NkText.label, color = NK.blue)
+                Text("Réessayer", style = NkText.label, color = NK.accent)
             }
         }
 
         if (!ui.coachMapSeen && all.isNotEmpty() && selected == null) CoachMark(
             "Ta carte", "Pince pour zoomer jusqu'à la rue. Touche une épingle pour l'itinéraire ou la vidéo ; une bulle regroupe plusieurs lieux.",
-            { ui.coachMapSeen = true }, Modifier.align(Alignment.TopCenter).padding(top = topInset() + 54.dp).padding(horizontal = 16.dp), emoji = "🧭",
+            { ui.coachMapSeen = true }, Modifier.align(Alignment.TopCenter).padding(top = topInset() + 128.dp).padding(horizontal = 16.dp), emoji = "🧭",
         )
 
         // en bas : commandes, filtres, recherche — ou la fiche du lieu choisi
@@ -262,8 +256,6 @@ fun MapScreenContent(
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
                 } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (all.isNotEmpty()) FilterRow(all, data.collections, filter, onFilter, onPlaylists = { playlists = true })
-                    SearchPill({ searching = true }, Modifier.padding(horizontal = 16.dp))
                     if (all.isEmpty()) EmptyMapCard(data.total == 0, onExamples, Modifier.padding(horizontal = 16.dp))
                 }
             }
@@ -364,7 +356,7 @@ private fun FilterRow(all: List<PlaceUi>, collections: List<CollectionWithCount>
     val cats = remember(all) { all.groupingBy { it.category }.eachCount().entries.sortedByDescending { it.value } }
     val col = collections.firstOrNull { it.id == filter.collectionId }
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { MapChip(col?.name ?: "Tout afficher", col?.emoji, col != null, onPlaylists, dropdown = true) }
+        item { MapChip(col?.name ?: "Toutes mes playlists", col?.emoji, col != null, onPlaylists, dropdown = true) }
         items(cats, key = { it.key.name }) { (c, n) ->
             MapChip(c.label, c.emoji, filter.category == c, { onFilter(filter.copy(category = if (filter.category == c) null else c)) }, count = n)
         }
@@ -389,7 +381,7 @@ private fun MapChip(label: String, emoji: String?, selected: Boolean, onClick: (
 }
 
 @Composable
-private fun SearchPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun SearchPill(onClick: () -> Unit, modifier: Modifier = Modifier, count: String? = null) {
     val source = remember { MutableInteractionSource() }
     Row(
         modifier.fillMaxWidth().height(56.dp).pressScale(source, 0.98f).floatShadow().clip(NkShapes.pill)
@@ -398,7 +390,8 @@ private fun SearchPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         NkIcon("search", size = 24.dp, tint = NK.muted)
-        Text("Rechercher des lieux…", style = NkText.bodyLg, color = NK.muted)
+        Text("Où veux-tu aller ?", Modifier.weight(1f), style = NkText.bodyLg, color = NK.muted, maxLines = 1)
+        if (count != null) Text(count, style = NkText.label, color = NK.accent, maxLines = 1)
     }
 }
 
@@ -452,7 +445,7 @@ fun PlaceSheetCard(
                 if (p.address.isNotBlank()) Text(p.address, style = NkText.small, color = NK.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (col != null || save != null) Text(
                     listOfNotNull(col?.let { "${it.emoji} ${it.name}" }, save?.displayTitle()).joinToString(" · "),
-                    style = NkText.small, color = NK.blue, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = NkText.small, color = NK.accent, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             NkIconButton("close", "Fermer la fiche du lieu", onClose, style = IconButtonStyle.Gray, modifier = Modifier.offset(x = 6.dp, y = (-6).dp))
@@ -502,15 +495,15 @@ private fun MapSearchSheet(
     val k = fold(q.trim())
     val mine = if (k.isEmpty()) all.take(6) else all.filter { p -> listOf(p.name, p.address, p.city, p.category.label).any { fold(it).contains(k) } }
     NkSheet(onDismiss) {
-        Text("Rechercher des lieux", style = NkText.title2, color = NK.ink)
-        NkField(q, { q = it; vm?.searchWorld(it) }, "Nom, adresse, ville…", icon = "search", label = "Rechercher des lieux", tone = NK.surface)
+        Text("Où veux-tu aller ?", style = NkText.title2, color = NK.ink)
+        NkField(q, { q = it; vm?.searchWorld(it) }, "Nom, adresse, ville…", icon = "search", label = "Chercher un lieu", tone = NK.surface)
         if (mine.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Label(if (k.isEmpty()) "Tes lieux récents" else "Dans tes lieux · ${mine.size}", Modifier.weight(1f))
                 if (k.isNotEmpty() && mine.size > 1) Text(
                     "Tout montrer sur la carte", Modifier.heightIn(min = 48.dp).clip(NkShapes.pill).clickable(role = Role.Button) { onShowAll(mine) }
                         .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 8.dp),
-                    style = NkText.label, color = NK.blue,
+                    style = NkText.label, color = NK.accent,
                 )
             }
             mine.take(8).forEach { p -> PlaceRow(p, idx[p.collectionId]?.let { "${it.emoji} ${it.name}" }) { onPick(p) } }

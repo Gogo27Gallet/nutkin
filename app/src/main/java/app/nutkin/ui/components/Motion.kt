@@ -175,7 +175,7 @@ fun DrawCheck(modifier: Modifier = Modifier, size: Dp = 28.dp, color: Color = NK
 
 /** Anneau qui pulse (point d'attention sur une maquette). */
 @Composable
-fun PulseRing(modifier: Modifier = Modifier, color: Color = NK.blue, size: Dp = 56.dp) {
+fun PulseRing(modifier: Modifier = Modifier, color: Color = NK.accent, size: Dp = 56.dp) {
     val reduced = LocalReducedMotion.current
     val t = remember { Animatable(if (reduced) 0.35f else 0f) }
     LaunchedEffect(Unit) { if (!reduced) while (true) { t.snapTo(0f); t.animateTo(1f, tween(1_300, easing = LinearEasing)) } }

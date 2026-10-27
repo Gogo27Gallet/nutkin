@@ -487,7 +487,7 @@ internal fun GlobePage(active: Boolean = true, onNext: () -> Unit) {
                 DemoPhoto(e.photo, Modifier.size(width = 54.dp, height = 70.dp).clip(NkShapes.tile), alive = true)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(e.title, style = NkText.bodyStrong, color = NK.ink, maxLines = 2)
-                    Text("📍 ${e.place}", style = NkText.small, color = NK.blue, maxLines = 1)
+                    Text("📍 ${e.place}", style = NkText.small, color = NK.accent, maxLines = 1)
                 }
                 Box(Modifier.size(40.dp).clip(NkShapes.pill).background(NK.ink), contentAlignment = Alignment.Center) {
                     NkIcon("near_me", size = 20.dp, tint = NK.onInk)
@@ -527,7 +527,7 @@ private fun FirstSave(vm: OnboardingViewModel, active: Boolean = true, onNext: (
                     trailing = { NkIconButton("content_paste", "Coller", { clipboardText(context)?.let { link = it } }, style = IconButtonStyle.White) },
                 )
                 if (error != null) Text(error!!, Modifier.enter(0, 6.dp), style = NkText.small, color = NK.red)
-                NkButton(if (busy) "Je range…" else "Ranger ce lien", { vm.save(link) }, variant = ButtonVariant.Blue, full = true, enabled = link.isNotBlank() && !busy, modifier = Modifier.enter(420, 12.dp))
+                NkButton(if (busy) "Je range…" else "Ranger ce lien", { vm.save(link) }, variant = ButtonVariant.Accent, full = true, enabled = link.isNotBlank() && !busy, modifier = Modifier.enter(420, 12.dp))
                 ShareDemo(Modifier.fillMaxWidth().padding(top = 12.dp).enter(560, 20.dp), height = 300.dp, emoji = vm.goalDefs.first().emoji, collection = vm.goalDefs.first().name, goalKey = vm.goalDefs.first().key, controls = false, paused = !active)
             }
         }

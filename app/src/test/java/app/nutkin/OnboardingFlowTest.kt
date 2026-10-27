@@ -84,7 +84,7 @@ class OnboardingFlowTest {
         assertEquals(1, doneCalls)
         assertTrue(container.prefs.onboardingDone)
         // l'accueil est là (la section « Bibliothèque » est plus bas, hors de l'écran : on vise le champ de recherche du haut)
-        rule.onAllNodesWithText("Cherche dans tes trouvailles…").onFirst().assertExists()
+        rule.onAllNodesWithText("Les dernières").onFirst().assertExists()
         // plus aucun globe à l'écran : le tour est bien arrêté
         assertEquals(0, rule.onAllNodesWithContentDescription("Globe avec tes lieux. Glisse pour le faire tourner.").fetchSemanticsNodes().size)
     }

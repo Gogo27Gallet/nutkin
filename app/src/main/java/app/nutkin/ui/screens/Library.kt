@@ -162,7 +162,7 @@ fun SearchScreen(onOpen: (Long) -> Unit) {
         item {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (selection.active) SelectionTopBar(selection, results?.visible().orEmpty().map { it.id }, Modifier.offset(x = (-8).dp))
-                else RevealText("Rechercher", NkText.title1, NK.ink, Modifier.semantics { heading() })
+                else RevealText("Chercher", NkText.title1, NK.ink, Modifier.semantics { heading() })
                 NkField(
                     value = query, onValueChange = { vm.query.value = it }, placeholder = "Titre, #tag, @compte, lieu:…", icon = "search", label = "Recherche",
                     modifier = Modifier.focusRequester(focus),
@@ -286,7 +286,7 @@ private fun SmallAction(label: String, emoji: String?, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (emoji != null) Text(emoji, style = NkText.small)
-        Text(label, style = NkText.label, color = NK.blue)
+        Text(label, style = NkText.label, color = NK.accent)
     }
 }
 
@@ -297,7 +297,7 @@ private fun Understood(q: ParsedQuery) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Je cherche", style = NkText.small, color = NK.muted, modifier = Modifier.padding(vertical = 4.dp))
         q.understood().forEach {
-            Text(it, Modifier.clip(NkShapes.pill).background(NK.blueSoft).padding(horizontal = 10.dp, vertical = 4.dp), style = NkText.small, color = NK.blue)
+            Text(it, Modifier.clip(NkShapes.pill).background(NK.accentSoft).padding(horizontal = 10.dp, vertical = 4.dp), style = NkText.small, color = NK.accent)
         }
         if (q.text.isNotBlank()) Text("« ${q.text} »", Modifier.padding(vertical = 4.dp), style = NkText.small, color = NK.ink)
     }

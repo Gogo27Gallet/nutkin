@@ -145,7 +145,7 @@ fun PlaylistShareSheet(collectionId: Long, onDismiss: () -> Unit, preview: Share
             return@NkSheet
         }
         if (empty) {
-            NkCard(Modifier.fillMaxWidth(), tone = NK.blueSoft) {
+            NkCard(Modifier.fillMaxWidth(), tone = NK.accentSoft) {
                 Text(
                     "Rien à partager pour l'instant. Les exemples restent sur ton téléphone : range une vraie trouvaille, puis reviens ici.",
                     style = NkText.body, color = NK.ink,
@@ -162,7 +162,7 @@ fun PlaylistShareSheet(collectionId: Long, onDismiss: () -> Unit, preview: Share
                 link = LinkState.Loading
                 scope.launch {
                     link = try {
-                        sync.shareLink(collectionId)?.let { LinkState.Ready(it) } ?: LinkState.Failed("Connecte-toi dans Profil pour créer un lien.")
+                        sync.shareLink(collectionId)?.let { LinkState.Ready(it) } ?: LinkState.Failed("Connecte-toi dans Moi pour créer un lien.")
                     } catch (e: app.nutkin.data.sync.SyncException) {
                         LinkState.Failed("Le lien n'a pas pu être créé (${e.message ?: "erreur du serveur"}). Réessaie.")
                     } catch (e: java.io.IOException) {
@@ -216,7 +216,7 @@ private fun PublicLinkOption(state: LinkState, modifier: Modifier, onCreate: () 
                 Modifier.fillMaxWidth().clip(NkShapes.card).background(NK.surface).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(url, style = NkText.label, color = NK.blue, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(url, style = NkText.label, color = NK.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CopyButton(copied, Modifier.weight(1f)) { onCopy(url); copied = true }
                     NkButton("Partager", { onShare(url) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary, icon = "ios_share", modifier = Modifier.weight(1f))

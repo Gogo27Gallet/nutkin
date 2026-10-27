@@ -126,7 +126,7 @@ fun AddLinkSheet(onDismiss: () -> Unit, onSaved: (Long) -> Unit, onLimit: () -> 
             link, { link = it }, "nike.com ou https://…", icon = "link", label = "Lien", singleLine = !many && !link.contains('\n'), minLines = 1,
             trailing = { NkIconButton("content_paste", "Coller", { clipboardText(context)?.let { link = it } }, style = IconButtonStyle.White) },
         )
-        if (message != null) Text(message!!, style = NkText.small, color = if (message!!.startsWith("Déjà")) NK.blue else NK.red, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        if (message != null) Text(message!!, style = NkText.small, color = if (message!!.startsWith("Déjà")) NK.accent else NK.red, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         val p = progress
         if (busy && many && p != null) BatchProgressBar(p)
         NkButton(
@@ -141,7 +141,7 @@ fun AddLinkSheet(onDismiss: () -> Unit, onSaved: (Long) -> Unit, onLimit: () -> 
 private fun BatchProgressBar(p: BatchProgress) {
     val f by animateFloatAsState(if (p.total == 0) 0f else p.done / p.total.toFloat(), spring(0.8f), label = "batch")
     Box(Modifier.fillMaxWidth().height(8.dp).clip(NkShapes.pill).background(NK.surfaceDeep)) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(f.coerceIn(0.02f, 1f)).clip(NkShapes.pill).background(NK.blue))
+        Box(Modifier.fillMaxHeight().fillMaxWidth(f.coerceIn(0.02f, 1f)).clip(NkShapes.pill).background(NK.accent))
     }
 }
 

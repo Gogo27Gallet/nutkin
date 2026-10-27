@@ -127,7 +127,7 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit) {
         }
 
         Group("Apparence", Modifier.enter(100)) { ThemePicker(ui.themeMode, { ui.themeMode = it }) }
-        Group("Carte", Modifier.enter(110)) {
+        Group("Globe", Modifier.enter(110)) {
             MapLookPicker(ui.mapLook, ui.mapQuality, { ui.mapLook = it })
             MapQualityPicker(ui.mapQuality, { ui.mapQuality = it })
         }
@@ -171,7 +171,7 @@ private fun ThemePicker(current: app.nutkin.ui.theme.ThemeMode, onPick: (app.nut
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             app.nutkin.ui.theme.ThemeMode.entries.forEach { m ->
                 val selected = m == current
-                val border by androidx.compose.animation.animateColorAsState(if (selected) NK.blue else androidx.compose.ui.graphics.Color.Transparent, label = "theme-border")
+                val border by androidx.compose.animation.animateColorAsState(if (selected) NK.accent else androidx.compose.ui.graphics.Color.Transparent, label = "theme-border")
                 val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 Column(
                     Modifier.weight(1f).pressScale(source, 0.96f).clip(NkShapes.tile).background(NK.paper)
@@ -274,7 +274,7 @@ fun MapLookPicker(value: app.nutkin.ui.map.MapLook, quality: app.nutkin.ui.map.M
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             app.nutkin.ui.map.MapLook.entries.forEach { m ->
                 val selected = m == value
-                val border by androidx.compose.animation.animateColorAsState(if (selected) NK.blue else androidx.compose.ui.graphics.Color.Transparent, label = "look-border")
+                val border by androidx.compose.animation.animateColorAsState(if (selected) NK.accent else androidx.compose.ui.graphics.Color.Transparent, label = "look-border")
                 val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 Column(
                     Modifier.weight(1f).pressScale(source, 0.96f).clip(NkShapes.tile).background(NK.paper)
@@ -389,7 +389,7 @@ fun AiSettingsCard(signedIn: Boolean, enabled: Boolean, onToggle: (Boolean) -> U
                 Text("✨", style = NkText.title3)
                 Column(Modifier.weight(1f)) {
                     Text("Tri et lieux par l'IA", style = NkText.bodyStrong, color = NK.ink)
-                    Text(if (signedIn) (if (enabled) "Activé" else "Désactivé") else "Connecte-toi pour activer", style = NkText.small, color = if (signedIn) NK.muted else NK.blue)
+                    Text(if (signedIn) (if (enabled) "Activé" else "Désactivé") else "Connecte-toi pour activer", style = NkText.small, color = if (signedIn) NK.muted else NK.accent)
                 }
                 androidx.compose.material3.Switch(
                     checked = enabled && signedIn, onCheckedChange = onToggle, enabled = signedIn,

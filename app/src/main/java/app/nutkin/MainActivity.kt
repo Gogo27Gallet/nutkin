@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import app.nutkin.ui.components.NavItem
 import app.nutkin.ui.components.NkNavBar
-import app.nutkin.ui.components.bottomInset
 import app.nutkin.ui.container
 import app.nutkin.ui.screens.*
 import app.nutkin.ui.theme.NK
@@ -66,10 +65,10 @@ private object Route {
 }
 
 private val allTabs = listOf(
-    NavItem(Route.HOME, "Bibliothèque", app.nutkin.ui.components.LIBRARY_ICON),
-    NavItem(Route.SEARCH, "Rechercher", "search"),
-    NavItem(Route.MAP_TAB, "Carte", "public"),
-    NavItem(Route.SETTINGS, "Profil", "person"),
+    NavItem(Route.HOME, "Trouvailles", app.nutkin.ui.components.LIBRARY_ICON),
+    NavItem(Route.SEARCH, "Chercher", "search"),
+    NavItem(Route.MAP_TAB, "Globe", "public"),
+    NavItem(Route.SETTINGS, "Moi", "person"),
 )
 
 private val tabs = allTabs.filter { app.nutkin.core.Features.PLACES || it.route != Route.MAP_TAB }
@@ -187,8 +186,8 @@ private fun NutkinNav() {
 
         if (route in tabs.map { it.route }) {
             NkNavBar(
-                tabs, route, onSelect = { nav.tab(it) },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).padding(bottom = bottomInset() - 8.dp),
+                tabs, route, onSelect = { nav.tab(it) }, onAdd = { adding = true },
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
         if (adding) AddLinkSheet(

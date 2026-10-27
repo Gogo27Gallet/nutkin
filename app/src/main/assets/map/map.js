@@ -66,14 +66,14 @@
 
   var C = {
     dark: {
-      ink: '#FFFFFF', muted: '#C3CBDA', halo: '#0B1428', cluster: '#FFFFFF', clusterText: '#0B0B0C',
-      ring: 'rgba(255,255,255,0.25)', blue: '#5B8CFF', flag: '#3D7BFF',
+      ink: '#FFF6EA', muted: '#D2C2AE', halo: '#1A120C', cluster: '#FF7A33', clusterText: '#FFFFFF',
+      ring: 'rgba(255,122,51,0.3)', blue: '#5B8CFF', flag: '#3D7BFF',
       land: '#2C3D5B', water: '#15284C', water2: '#1A2F57', border: 'rgba(205,218,240,0.42)', label: '#E3E8F2', labelHalo: 'rgba(8,16,36,0.85)',
       continent: 'rgba(214,224,242,0.55)', shadow: '#081226', highlight: '#5D7398', accent: '#24406F', bg: '#10234a', nkBorder: 'rgba(205,218,240,0.38)'
     },
     light: {
-      ink: '#0B0B0D', muted: '#5E6472', halo: '#FFFFFF', cluster: '#0B0B0D', clusterText: '#FFFFFF',
-      ring: 'rgba(11,11,13,0.18)', blue: '#2F6BFF', flag: '#2F6BFF',
+      ink: '#231C15', muted: '#7A6C5D', halo: '#FFFDF9', cluster: '#E8590C', clusterText: '#FFFFFF',
+      ring: 'rgba(232,89,12,0.22)', blue: '#2F6BFF', flag: '#2F6BFF',
       land: null, water: '#C6D7EE', continent: 'rgba(60,72,96,0.45)', shadow: '#8C9AB3', highlight: '#FFFFFF', accent: '#9DB6DA',
       label: '#1B2740', labelHalo: 'rgba(255,255,255,0.85)', bg: '#B9CCE8', nkBorder: 'rgba(40,56,92,0.35)'
     }
@@ -99,49 +99,36 @@
   }
 
   var canvases = null;
+  var PIN_ORANGE = '#E8590C';
+  /** Épingle Nutkin : une goutte orange, pointe en bas, l'emoji dans un disque blanc. Image ancrée par sa pointe. */
   function drawPin(emoji) {
-    // image finale <= 64 px (lite : 42 px) : peu de mémoire GPU même avec 60 émojis
+    // image finale <= 66 px de haut (lite : 44 px) : peu de mémoire GPU même avec 60 émojis
     var ratio = quality === 'lite' ? 1 : 1.5;
-    var size = Math.round(30 * ratio), pad = Math.round(6 * ratio), full = size + pad * 2;
-    if (!canvases || canvases.full !== full) {
-      canvases = { full: full, out: document.createElement('canvas'), em: document.createElement('canvas'), sil: document.createElement('canvas') };
-      canvases.out.width = full; canvases.out.height = full;
-      canvases.em.width = size; canvases.em.height = size;
-      canvases.sil.width = size; canvases.sil.height = size;
+    var w = Math.round(34 * ratio), h = Math.round(44 * ratio), pad = Math.round(4 * ratio);
+    var fw = w + pad * 2, fh = h + pad * 2;
+    if (!canvases || canvases.w !== fw) {
+      canvases = { w: fw, out: document.createElement('canvas') };
+      canvases.out.width = fw; canvases.out.height = fh;
     }
-    var g = canvases.out.getContext('2d'), e = canvases.em.getContext('2d'), s = canvases.sil.getContext('2d');
-    g.clearRect(0, 0, full, full); e.clearRect(0, 0, size, size); s.clearRect(0, 0, size, size);
-    var cx = full / 2, cy = full / 2;
-    e.textAlign = 'center'; e.textBaseline = 'middle';
-    e.font = Math.round(size * 0.72) + 'px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif';
-    e.fillText(emoji, size / 2, size / 2 + size * 0.04);
-    s.globalCompositeOperation = 'source-over';
-    s.drawImage(canvases.em, 0, 0);
-    s.globalCompositeOperation = 'source-in';
-    s.fillStyle = '#FFFFFF'; s.fillRect(0, 0, size, size);
+    var g = canvases.out.getContext('2d');
+    g.clearRect(0, 0, fw, fh);
+    var cx = fw / 2, r = w / 2, cy = pad + r, tip = pad + h;
     g.save();
-    g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 5 * ratio; g.shadowOffsetY = 2 * ratio;
-    g.drawImage(canvases.sil, cx - size / 2, cy - size / 2);
-    g.restore();
-    var o = 2 * ratio;
-    for (var k = 0; k < 12; k++) {
-      var a = Math.PI * 2 * k / 12;
-      g.drawImage(canvases.sil, cx - size / 2 + Math.cos(a) * o, cy - size / 2 + Math.sin(a) * o);
-    }
-    g.drawImage(canvases.em, cx - size / 2, cy - size / 2);
-    var fx = cx + size * 0.30, fy = cy - size * 0.50, fw = 9 * ratio, fh = 12 * ratio;
-    g.fillStyle = '#FFFFFF';
-    flag(g, fx - 1.5 * ratio, fy - 1.5 * ratio, fw + 3 * ratio, fh + 3 * ratio, 2 * ratio);
-    g.fillStyle = C.dark.flag;
-    flag(g, fx, fy, fw, fh, 1.5 * ratio);
-    return { data: g.getImageData(0, 0, full, full), ratio: ratio };
-  }
-
-  function flag(g, x, y, w, h, r) {
+    g.shadowColor = 'rgba(35,28,21,0.45)'; g.shadowBlur = 4 * ratio; g.shadowOffsetY = 1.5 * ratio;
     g.beginPath();
-    g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
-    g.lineTo(x + w, y + h); g.lineTo(x + w / 2, y + h * 0.72); g.lineTo(x, y + h);
-    g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath(); g.fill();
+    g.moveTo(cx, tip);
+    g.bezierCurveTo(cx - r * 0.35, tip - r * 0.55, cx - r, cy + r * 0.62, cx - r, cy);
+    g.arc(cx, cy, r, Math.PI, 0, false);
+    g.bezierCurveTo(cx + r, cy + r * 0.62, cx + r * 0.35, tip - r * 0.55, cx, tip);
+    g.closePath();
+    g.fillStyle = PIN_ORANGE; g.fill();
+    g.restore();
+    g.lineWidth = 1.6 * ratio; g.strokeStyle = '#FFFFFF'; g.stroke();
+    g.beginPath(); g.arc(cx, cy, r * 0.74, 0, Math.PI * 2); g.fillStyle = '#FFFDF9'; g.fill();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = Math.round(r * 1.02) + 'px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif';
+    g.fillText(emoji, cx, cy + r * 0.06);
+    return { data: g.getImageData(0, 0, fw, fh), ratio: ratio };
   }
 
   /** Ajoute les images manquantes, retire celles qui ne servent plus (plafond [MAX_IMAGES]). */
@@ -331,10 +318,11 @@
   function onlineNow() { return navigator.onLine !== false; }
 
   function rasterPaint() {
-    // les tuiles embarquées sont en demi-teintes bleues : assombries en sombre, éclaircies en clair
+    // les tuiles embarquées sont en demi-teintes bleues : désaturées (relief gris-bleu, comme une carte papier), plus
+    // claires en clair, assourdies en sombre ; l'orange des épingles reste la seule couleur vive
     return darkLook()
-      ? { 'raster-brightness-min': 0, 'raster-brightness-max': 0.82, 'raster-saturation': 0.05, 'raster-contrast': 0.05 }
-      : { 'raster-brightness-min': 0.3, 'raster-brightness-max': 1, 'raster-saturation': 0.3, 'raster-contrast': 0.2 };
+      ? { 'raster-brightness-min': 0.02, 'raster-brightness-max': 0.72, 'raster-saturation': -0.6, 'raster-contrast': 0.08 }
+      : { 'raster-brightness-min': 0.42, 'raster-brightness-max': 1, 'raster-saturation': -0.62, 'raster-contrast': 0.05 };
   }
 
   function skySpec() {
@@ -342,8 +330,8 @@
     // « lite » garde le halo (c'est le globe), mais plus discret et sur moins de zooms
     var blend = quality === 'lite' ? ['interpolate', ['linear'], ['zoom'], 0, 0.7, 3.5, 0.7, 5, 0] : ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0];
     return light
-      ? { 'sky-color': '#bcd2f2', 'horizon-color': '#ffffff', 'fog-color': '#ffffff', 'atmosphere-blend': blend }
-      : { 'sky-color': '#0a1a3a', 'horizon-color': '#4f8fe6', 'fog-color': '#0d1b38', 'atmosphere-blend': blend };
+      ? { 'sky-color': '#f4dfc4', 'horizon-color': '#fff8ee', 'fog-color': '#fff8ee', 'atmosphere-blend': blend }
+      : { 'sky-color': '#2a1a10', 'horizon-color': '#d98a52', 'fog-color': '#1c130c', 'atmosphere-blend': blend };
   }
 
   function labelLayer(kind, z) {
@@ -464,12 +452,15 @@
         id: id, type: 'symbol', source: 'nk-places',
         filter: ['all', ['!', ['has', 'point_count']], ['==', ['get', 'sel'], sel]],
         layout: {
-          'icon-image': ['get', 'icon'], 'icon-size': sel ? 1.5 : 1.15, 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+          'icon-image': ['get', 'icon'], 'icon-size': sel ? 1.35 : 1, 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
           'text-field': pinTextField(),
-          'text-font': font, 'text-size': sel ? 16 : 14, 'text-anchor': 'left', 'text-justify': 'left',
-          'text-offset': [sel ? 1.9 : 1.55, 0.1], 'text-optional': true, 'text-max-width': 11, 'text-allow-overlap': sel, 'text-padding': 4
+          'text-font': font, 'text-size': sel ? 16 : 13, 'text-anchor': 'top', 'text-justify': 'center',
+          'text-offset': [0, 0.35], 'text-optional': true, 'text-max-width': 10, 'text-allow-overlap': sel, 'text-padding': 4
         },
-        paint: { 'text-color': p.ink, 'text-halo-color': p.halo, 'text-halo-width': 1.8 }
+        paint: {
+          'text-color': p.ink, 'text-halo-color': p.halo, 'text-halo-width': 2,
+          'text-opacity': sel ? 1 : ['interpolate', ['linear'], ['zoom'], 8, 0, 9.5, 1]
+        }
       };
     }
     map.addLayer(pinLayer('nk-pins', false));

@@ -70,7 +70,7 @@ fun SelectionTopBar(state: SelectionState, all: List<Long>, modifier: Modifier =
             if (everything) "Tout désélectionner" else "Tout sélectionner",
             Modifier.heightIn(min = 48.dp).clip(NkShapes.pill).clickable(role = Role.Button) { if (everything) state.clear() else state.setAll(all) }
                 .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 12.dp),
-            style = NkText.label, color = NK.blue,
+            style = NkText.label, color = NK.accent,
         )
     }
 }

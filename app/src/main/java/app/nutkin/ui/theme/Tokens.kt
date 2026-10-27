@@ -23,27 +23,29 @@ object NK {
 
     private fun pick(l: Long, d: Long) = Color(if (light) l else d)
 
-    val canvas get() = pick(0xFFFFFFFF, 0xFF0B0B0C)
-    val surface get() = pick(0xFFF5F5F6, 0xFF1A1A1D)       // cartes, champs, puces
-    val surfaceDeep get() = pick(0xFFEBEBED, 0xFF2A2A2E)   // éléments en creux, pistes
-    val paper get() = pick(0xFFFFFFFF, 0xFF212125)         // feuilles, barre flottante, tuiles posées sur une carte
-    val line get() = pick(0xFFE6E6E9, 0xFF2A2A2E)
-    val ink get() = pick(0xFF0B0B0D, 0xFFFFFFFF)
-    val onInk get() = pick(0xFFFFFFFF, 0xFF0B0B0C)
-    val ink2 get() = pick(0xFF2B2B30, 0xFFE4E4E8)
-    val muted get() = pick(0xFF86868E, 0xFF9C9CA5)
-    val faint get() = pick(0xFFB4B4BB, 0xFF5E5E66)
-    val blue get() = pick(0xFF2F6BFF, 0xFF5B8CFF)
-    val blueSoft get() = pick(0xFFE8EFFF, 0xFF16213B)
-    val greenSoft get() = pick(0xFFE3F7EA, 0xFF14301F)
-    val red get() = pick(0xFFE5483D, 0xFFFF6B5E)
-    val redSoft get() = pick(0xFFFDE9E7, 0xFF3A1C19)
-    val scrim get() = pick(0x990B0B0D, 0xB3000000)
+    // Palette chaude : crème et noisette en clair, brun très sombre en sombre ; une seule couleur vive, l'orange.
+    val canvas get() = pick(0xFFFBF7F0, 0xFF13100D)
+    val surface get() = pick(0xFFF3ECE1, 0xFF201B16)       // cartes, champs, puces
+    val surfaceDeep get() = pick(0xFFE9E0D2, 0xFF2D261F)   // éléments en creux, pistes
+    val paper get() = pick(0xFFFFFDF9, 0xFF27211B)         // feuilles, barre du bas, tuiles posées sur une carte
+    val line get() = pick(0xFFE8DFD1, 0xFF342C24)
+    val ink get() = pick(0xFF231C15, 0xFFF7F0E6)
+    val onInk get() = pick(0xFFFFFDF9, 0xFF13100D)
+    val ink2 get() = pick(0xFF3D342B, 0xFFE6DDD1)
+    val muted get() = pick(0xFF8C8073, 0xFFA69888)
+    val faint get() = pick(0xFFBDB1A2, 0xFF67594B)
+    /** La couleur de Nutkin : boutons principaux, sélection, liens, épingles. */
+    val accent get() = pick(0xFFE8590C, 0xFFFF7A33)
+    val accentSoft get() = pick(0xFFFDE8DA, 0xFF3A2416)
+    val greenSoft get() = pick(0xFFE5F4E3, 0xFF15301B)
+    val red get() = pick(0xFFD83A2E, 0xFFFF6B5E)
+    val redSoft get() = pick(0xFFFBE6E2, 0xFF3A1C19)
+    val scrim get() = pick(0x99231C15, 0xB3000000)
 
     // constantes
     val green = Color(0xFF1FBF5B)
     val white = Color(0xFFFFFFFF)
-    val black = Color(0xFF0B0B0D)
+    val black = Color(0xFF17120E)
     val video = Color(0xFF15151A)         // faux écran de vidéo dans les maquettes
 }
 
@@ -60,7 +62,7 @@ object Mock {
 object Space {
     val gutter = 20.dp
     val touchMin = 48.dp
-    val navBarHeight = 68.dp
+    val navBarHeight = 64.dp
     val topFree = 40.dp
     val bottomFree = 24.dp
 }

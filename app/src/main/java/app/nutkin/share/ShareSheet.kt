@@ -164,10 +164,10 @@ private fun ReadyContent(state: ShareState, vm: ShareViewModel, onClose: () -> U
 fun AutoReason(reason: String, modifier: Modifier = Modifier) {
     val ai = reason.startsWith("l'IA") || reason.startsWith("l’IA")
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (ai) Box(Modifier.size(22.dp).clip(NkShapes.pill).background(NK.blueSoft), contentAlignment = Alignment.Center) {
-            NkIcon("auto_awesome", size = 14.dp, tint = NK.blue)
+        if (ai) Box(Modifier.size(22.dp).clip(NkShapes.pill).background(NK.accentSoft), contentAlignment = Alignment.Center) {
+            NkIcon("auto_awesome", size = 14.dp, tint = NK.accent)
         }
-        Text("Choisie d'après $reason", style = NkText.small, color = NK.blue)
+        Text("Choisie d'après $reason", style = NkText.small, color = NK.accent)
     }
 }
 
@@ -261,14 +261,14 @@ private fun PlacesSection(state: ShareState, vm: ShareViewModel, onAdd: () -> Un
 @Composable
 fun FoundCard(n: Int, loading: Boolean, modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxWidth().clip(NkShapes.card).background(NK.blueSoft).border(2.dp, NK.blue, NkShapes.card).padding(16.dp)
+        modifier.fillMaxWidth().clip(NkShapes.card).background(NK.accentSoft).border(2.dp, NK.accent, NkShapes.card).padding(16.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
                 append("On a trouvé ")
-                pushStyle(androidx.compose.ui.text.SpanStyle(color = NK.blue))
+                pushStyle(androidx.compose.ui.text.SpanStyle(color = NK.accent))
                 append(if (n > 1) "$n lieux" else "1 lieu")
                 pop()
                 append(" !")
@@ -354,8 +354,8 @@ private fun Checkbox(on: Boolean, onToggle: () -> Unit, name: String) {
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(26.dp).clip(NkShapes.pill).background(if (on) NK.blue else androidx.compose.ui.graphics.Color.Transparent)
-                .border(2.dp, if (on) NK.blue else NK.faint, NkShapes.pill),
+            Modifier.size(26.dp).clip(NkShapes.pill).background(if (on) NK.accent else androidx.compose.ui.graphics.Color.Transparent)
+                .border(2.dp, if (on) NK.accent else NK.faint, NkShapes.pill),
             contentAlignment = Alignment.Center,
         ) { if (on) NkIcon("check", size = 18.dp, tint = NK.white) }
     }
@@ -427,14 +427,14 @@ private fun Skeleton() {
 @Composable
 fun PlaceTag(name: String, located: Boolean, onRemove: (() -> Unit)? = null) {
     Row(
-        Modifier.clip(NkShapes.pill).background(NK.blueSoft).padding(start = 10.dp, end = if (onRemove != null) 4.dp else 10.dp),
+        Modifier.clip(NkShapes.pill).background(NK.accentSoft).padding(start = 10.dp, end = if (onRemove != null) 4.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text("📍", style = NkText.small)
-        Text(name, style = NkText.label, color = NK.blue, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 7.dp).widthIn(max = 150.dp))
+        Text(name, style = NkText.label, color = NK.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 7.dp).widthIn(max = 150.dp))
         if (onRemove != null) Box(Modifier.size(32.dp).clickable(onClick = onRemove), contentAlignment = Alignment.Center) {
-            NkIcon("close", size = 16.dp, tint = NK.blue)
+            NkIcon("close", size = 16.dp, tint = NK.accent)
         }
     }
 }

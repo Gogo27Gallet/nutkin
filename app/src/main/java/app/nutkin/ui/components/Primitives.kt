@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -70,7 +71,7 @@ fun Modifier.focusRing(visible: Boolean, radius: Dp): Modifier = drawBehind {
     if (!visible) return@drawBehind
     val grow = 4.dp.toPx()
     drawRoundRect(
-        NK.blue, Offset(-grow, -grow), Size(size.width + grow * 2, size.height + grow * 2),
+        NK.accent, Offset(-grow, -grow), Size(size.width + grow * 2, size.height + grow * 2),
         CornerRadius(radius.toPx() + grow), style = Stroke(2.dp.toPx()),
     )
 }
@@ -112,13 +113,13 @@ fun NkIcon(name: String, modifier: Modifier = Modifier, size: Dp = 24.dp, tint: 
 
 // ---------- boutons ----------
 
-enum class ButtonVariant { Primary, Secondary, Blue, Ghost, Danger, Light, Black }
+enum class ButtonVariant { Primary, Secondary, Accent, Ghost, Danger, Light, Black }
 enum class ButtonSize(val height: Dp) { Lg(58.dp), Md(48.dp) }
 
 private fun bg(v: ButtonVariant) = when (v) {
-    ButtonVariant.Primary -> NK.ink
+    ButtonVariant.Primary -> NK.accent
     ButtonVariant.Secondary -> NK.surface
-    ButtonVariant.Blue -> NK.blue
+    ButtonVariant.Accent -> NK.accent
     ButtonVariant.Ghost -> Color.Transparent
     ButtonVariant.Danger -> NK.redSoft
     ButtonVariant.Light -> NK.white
@@ -126,8 +127,7 @@ private fun bg(v: ButtonVariant) = when (v) {
 }
 
 private fun fg(v: ButtonVariant) = when (v) {
-    ButtonVariant.Blue, ButtonVariant.Black -> NK.white
-    ButtonVariant.Primary -> NK.onInk
+    ButtonVariant.Accent, ButtonVariant.Black, ButtonVariant.Primary -> NK.white
     ButtonVariant.Light -> NK.black
     ButtonVariant.Secondary, ButtonVariant.Ghost -> NK.ink
     ButtonVariant.Danger -> NK.red
@@ -299,8 +299,8 @@ fun OptionCard(
 ) {
     val source = remember { MutableInteractionSource() }
     val haptics = rememberHaptics()
-    val borderColor by animateColorAsState(if (selected) NK.blue else Color.Transparent, tween(180), label = "opt-border")
-    val tone by animateColorAsState(if (selected) NK.blueSoft.copy(alpha = 0.55f) else if (NK.light) NK.white else NK.surface, tween(180), label = "opt-tone")
+    val borderColor by animateColorAsState(if (selected) NK.accent else Color.Transparent, tween(180), label = "opt-border")
+    val tone by animateColorAsState(if (selected) NK.accentSoft.copy(alpha = 0.55f) else if (NK.light) NK.white else NK.surface, tween(180), label = "opt-tone")
     val check by animateFloatAsState(if (selected) 1f else 0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "opt-check")
     Row(
         modifier
@@ -333,7 +333,7 @@ fun OptionCard(
             if (subtitle != null) Text(subtitle, style = NkText.small, color = NK.muted)
         }
         Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(26.dp).graphicsLayer { scaleX = check; scaleY = check; alpha = check }.clip(NkShapes.pill).background(NK.blue), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(26.dp).graphicsLayer { scaleX = check; scaleY = check; alpha = check }.clip(NkShapes.pill).background(NK.accent), contentAlignment = Alignment.Center) {
                 NkIcon("check", size = 16.dp, tint = NK.white)
             }
         }
@@ -369,7 +369,7 @@ fun NkField(
         minLines = minLines,
         interactionSource = source,
         textStyle = NkText.bodyLg.copy(color = NK.ink),
-        cursorBrush = SolidColor(NK.blue),
+        cursorBrush = SolidColor(NK.accent),
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         decorationBox = { inner ->
@@ -430,59 +430,84 @@ const val LIBRARY_ICON = "nk_library"
  */
 @Composable
 fun LibraryIcon(modifier: Modifier = Modifier, size: Dp = 24.dp, tint: Color = NK.ink, filled: Boolean = false) {
+    // les trouvailles : une petite pile de cartes en éventail, celle du dessus avec un coin de photo
     androidx.compose.foundation.Canvas(modifier.size(size)) {
         val u = this.size.width / 24f
         val stroke = Stroke(width = 1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
-        val r = CornerRadius(1.6f * u)
-        fun book(x: Float, top: Float, w: Float) {
-            val tl = Offset(x * u, top * u); val sz = Size(w * u, (19.5f - top) * u)
-            if (filled) drawRoundRect(tint, tl, sz, r) else drawRoundRect(tint, tl, sz, r, style = stroke)
-            // bande sur le dos du livre
-            val band = top + 3.2f
-            drawLine(if (filled) Color.Black.copy(alpha = 0.28f) else tint, Offset((x + 0.9f) * u, band * u), Offset((x + w - 0.9f) * u, band * u), strokeWidth = 1.4f * u)
+        val r = CornerRadius(3f * u)
+        rotate(-12f, pivot = Offset(12f * u, 20f * u)) { drawRoundRect(tint.copy(alpha = 0.55f), Offset(5f * u, 4.5f * u), Size(11f * u, 14f * u), r, style = stroke) }
+        val tl = Offset(8f * u, 5.5f * u); val sz = Size(11.5f * u, 15f * u)
+        if (filled) {
+            drawRoundRect(tint, tl, sz, r)
+            drawCircle(Color.White.copy(alpha = 0.9f), 1.7f * u, Offset(12.2f * u, 10f * u))
+        } else {
+            drawRoundRect(tint, tl, sz, r, style = stroke)
+            drawCircle(tint, 1.5f * u, Offset(12.2f * u, 10f * u))
         }
-        book(3.2f, 4.2f, 4.4f)
-        book(8.9f, 6.4f, 4.4f)
-        // le troisième livre, penché contre les autres
-        rotate(-20f, pivot = Offset(14.6f * u, 19.5f * u)) { book(14.6f, 6.0f, 4.4f) }
-        // l'étagère
-        drawLine(tint, Offset(2f * u, 21.2f * u), Offset(22f * u, 21.2f * u), strokeWidth = 1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
     }
 }
 
-/** Barre flottante sombre : icône + libellé par onglet, pastille grise derrière l'onglet actif. */
+/**
+ * Barre du bas, posée sur toute la largeur : onglets à gauche et à droite, et au milieu le bouton « + » orange
+ * ([onAdd]) pour ranger un lien. L'onglet actif passe à l'orange.
+ */
 @Composable
-fun NkNavBar(items: List<NavItem>, selectedRoute: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().height(Space.navBarHeight).floatShadow().clip(NkShapes.pill).background(NK.paper)
-            .border(1.dp, NK.line, NkShapes.pill).padding(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        items.forEach { item ->
-            val selected = item.route == selectedRoute
-            val bgc by animateColorAsState(if (selected) NK.surfaceDeep else Color.Transparent, tween(220), label = "nav-bg")
-            val fgc by animateColorAsState(if (selected) NK.ink else NK.muted, tween(220), label = "nav-fg")
-            val lift by animateFloatAsState(if (selected) 1f else 0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "nav-lift")
-            val source = remember { MutableInteractionSource() }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .pressScale(source, 0.94f)
-                    .clip(NkShapes.pill)
-                    .background(bgc)
-                    .clickable(source, null, role = Role.Tab) { onSelect(item.route) }
-                    .semantics { this.selected = selected; contentDescription = item.label },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                val iconMod = Modifier.graphicsLayer { translationY = -3.dp.toPx() * lift }
-                if (item.icon == LIBRARY_ICON) LibraryIcon(iconMod, size = 24.dp, tint = fgc, filled = selected)
-                else NkIcon(item.icon, iconMod, size = 24.dp, tint = fgc)
-                Spacer(Modifier.height(2.dp))
-                Text(item.label, style = NkText.caption.copy(fontSize = 10.sp), color = fgc, maxLines = 1)
+fun NkNavBar(items: List<NavItem>, selectedRoute: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier, onAdd: (() -> Unit)? = null) {
+    val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Column(modifier.fillMaxWidth().background(NK.paper)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(NK.line))
+        Row(
+            Modifier.fillMaxWidth().height(Space.navBarHeight).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val half = (items.size + 1) / 2
+            items.forEachIndexed { i, item ->
+                if (onAdd != null && i == half) AddButton(onAdd, Modifier.weight(1f))
+                NavTab(item, item.route == selectedRoute, { onSelect(item.route) }, Modifier.weight(1f))
             }
         }
+        Spacer(Modifier.height(nav))
+    }
+}
+
+@Composable
+private fun NavTab(item: NavItem, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val fgc by animateColorAsState(if (selected) NK.accent else NK.muted, tween(200), label = "nav-fg")
+    val lift by animateFloatAsState(if (selected) 1f else 0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "nav-lift")
+    val source = remember { MutableInteractionSource() }
+    Column(
+        modifier
+            .fillMaxHeight()
+            .pressScale(source, 0.92f)
+            .clickable(source, null, role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected; contentDescription = item.label },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        val iconMod = Modifier.graphicsLayer { val s = 1f + 0.08f * lift; scaleX = s; scaleY = s }
+        if (item.icon == LIBRARY_ICON) LibraryIcon(iconMod, size = 25.dp, tint = fgc, filled = selected)
+        else NkIcon(item.icon, iconMod, size = 25.dp, tint = fgc)
+        Spacer(Modifier.height(3.dp))
+        Text(item.label, style = NkText.caption.copy(fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold), color = fgc, maxLines = 1)
+    }
+}
+
+@Composable
+private fun AddButton(onAdd: () -> Unit, modifier: Modifier) {
+    val source = remember { MutableInteractionSource() }
+    val haptics = rememberHaptics()
+    Box(modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(52.dp)
+                .pressScale(source, 0.9f)
+                .softShadow(NkShapes.pill, 8.dp)
+                .clip(NkShapes.pill)
+                .background(NK.accent)
+                .clickable(source, null, role = Role.Button) { haptics.tick(); onAdd() }
+                .semantics { contentDescription = "Ajouter un lien" },
+            contentAlignment = Alignment.Center,
+        ) { NkIcon("add", size = 28.dp, tint = NK.white) }
     }
 }
 

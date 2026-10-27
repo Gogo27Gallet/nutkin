@@ -23,14 +23,14 @@ private fun family(name: String, fallback: String, vararg weights: FontWeight): 
 }
 
 val Figtree = family("Figtree", "sans-serif", FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold)
-/** Le serif n'apparaît qu'une fois : le titre de l'offre. */
+/** Le serif fait la voix de Nutkin : tous les grands titres (hero, titre 1 et 2). Le texte courant reste en Figtree. */
 val Fraunces = family("Fraunces", "serif", FontWeight.Bold)
 val SymbolsRounded = FontFamily(Font(R.font.material_symbols_rounded))
 
 object NkText {
-    val hero = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.ExtraBold, fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-1.1).sp)
-    val title1 = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, lineHeight = 33.sp, letterSpacing = (-0.8).sp)
-    val title2 = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, lineHeight = 27.sp, letterSpacing = (-0.5).sp)
+    val hero = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight.Bold, fontSize = 38.sp, lineHeight = 42.sp, letterSpacing = (-0.9).sp)
+    val title1 = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 35.sp, letterSpacing = (-0.6).sp)
+    val title2 = TextStyle(fontFamily = Fraunces, fontWeight = FontWeight.Bold, fontSize = 23.sp, lineHeight = 28.sp, letterSpacing = (-0.3).sp)
     val title3 = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 23.sp, letterSpacing = (-0.3).sp)
     val bodyStrong = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp, letterSpacing = (-0.15).sp)
     val bodyLg = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Normal, fontSize = 17.sp, lineHeight = 24.sp)

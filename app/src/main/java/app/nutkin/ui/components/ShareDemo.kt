@@ -333,7 +333,7 @@ private fun SystemSheet(t: Float, video: DemoVideo, target: (String) -> Modifier
                     if (t > Tl.NUT_POP && t < Tl.NUT_TAP + 200) {
                         val r = ((t - Tl.NUT_POP) % 900f) / 900f
                         Canvas(Modifier.size(36.dp).graphicsLayer { clip = false }) {
-                            drawCircle(NK.blue.copy(alpha = (1f - r) * 0.6f), size.minDimension / 2 * (1f + 0.45f * r), style = Stroke(2.dp.toPx()))
+                            drawCircle(NK.accent.copy(alpha = (1f - r) * 0.6f), size.minDimension / 2 * (1f + 0.45f * r), style = Stroke(2.dp.toPx()))
                         }
                     }
                     Box(Modifier.size(36.dp).clip(NkShapes.pill).background(Mock.deep).graphicsLayer { alpha = 1f - clamp01(pop) })

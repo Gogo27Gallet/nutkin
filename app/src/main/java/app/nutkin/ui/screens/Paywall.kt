@@ -204,7 +204,7 @@ fun PaywallScreen(vm: PaywallViewModel, onClose: () -> Unit, onUnlocked: () -> U
 @Composable
 private fun Perk(text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(24.dp).clip(NkShapes.pill).background(NK.blue), contentAlignment = Alignment.Center) { NkIcon("check", size = 15.dp, tint = NK.white) }
+        Box(Modifier.size(24.dp).clip(NkShapes.pill).background(NK.accent), contentAlignment = Alignment.Center) { NkIcon("check", size = 15.dp, tint = NK.white) }
         Text(text, style = NkText.bodyStrong, color = NK.ink)
     }
 }
@@ -252,8 +252,8 @@ private fun Timeline(annualPrice: String, monthlyPrice: String, isAnnual: Boolea
                     .clickable(role = Role.Button) { addTrialReminder(context, end.minusDays(1)) }.padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                NkIcon("add", size = 18.dp, tint = NK.blue)
-                Text("Me le rappeler dans mon agenda", style = NkText.label, color = NK.blue)
+                NkIcon("add", size = 18.dp, tint = NK.accent)
+                Text("Me le rappeler dans mon agenda", style = NkText.label, color = NK.accent)
             }
         }
     }
@@ -324,8 +324,8 @@ private fun FeatureTile(title: String, body: String, modifier: Modifier = Modifi
 @Composable
 private fun PlanCard(modifier: Modifier, title: String, price: String, period: String, detail: String, badge: String?, selected: Boolean, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
-    val border by animateColorAsState(if (selected) NK.blue else Color.Transparent, tween(180), label = "plan")
-    val tone by animateColorAsState(if (selected) NK.blueSoft.copy(alpha = 0.5f) else NK.surface, tween(180), label = "plan-tone")
+    val border by animateColorAsState(if (selected) NK.accent else Color.Transparent, tween(180), label = "plan")
+    val tone by animateColorAsState(if (selected) NK.accentSoft.copy(alpha = 0.5f) else NK.surface, tween(180), label = "plan-tone")
     Box(modifier) {
         Column(
             Modifier.padding(top = 10.dp).fillMaxWidth().pressScale(source, 0.97f).clip(NkShapes.card).background(tone)
@@ -338,7 +338,7 @@ private fun PlanCard(modifier: Modifier, title: String, price: String, period: S
             Text(price, style = NkText.title2, color = NK.ink)
             Text(period, style = NkText.small, color = NK.muted)
             Spacer(Modifier.height(6.dp))
-            Text(detail, style = NkText.caption, color = if (selected) NK.blue else NK.muted)
+            Text(detail, style = NkText.caption, color = if (selected) NK.accent else NK.muted)
         }
         if (badge != null) Text(
             badge, Modifier.align(Alignment.TopEnd).padding(end = 12.dp).clip(NkShapes.pill).background(NK.ink).padding(horizontal = 10.dp, vertical = 3.dp),

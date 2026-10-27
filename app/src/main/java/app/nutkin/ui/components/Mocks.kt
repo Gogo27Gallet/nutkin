@@ -177,9 +177,9 @@ fun ScanDemo(modifier: Modifier = Modifier, emoji: String = "🍝", playlist: St
                 Box(Modifier.padding(horizontal = 4.dp).width(70.dp).height(8.dp).clip(NkShapes.pill).background(Mock.deep))
                 androidx.compose.animation.AnimatedVisibility(pct >= 70, enter = fadeIn() + slideInVertically { it }) {
                     Row(
-                        Modifier.padding(horizontal = 2.dp).clip(NkShapes.pill).background(NK.blueSoft).padding(horizontal = 9.dp, vertical = 4.dp),
+                        Modifier.padding(horizontal = 2.dp).clip(NkShapes.pill).background(NK.accentSoft).padding(horizontal = 9.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
-                    ) { Text(emoji, fontSize = 11.sp); Text(playlist, style = NkText.caption, color = NK.blue) }
+                    ) { Text(emoji, fontSize = 11.sp); Text(playlist, style = NkText.caption, color = NK.accent) }
                 }
             }
             // les angles + le faisceau
@@ -192,8 +192,8 @@ fun ScanDemo(modifier: Modifier = Modifier, emoji: String = "🍝", playlist: St
                 }
                 corner(l, tp, 1f, 1f); corner(r, tp, -1f, 1f); corner(l, b, 1f, -1f); corner(r, b, -1f, -1f)
                 val y = tp + (b - tp) * beam.value
-                drawLine(NK.blue.copy(alpha = 0.25f), Offset(l, y), Offset(r, y), 14.dp.toPx(), StrokeCap.Round)
-                drawLine(NK.blue, Offset(l, y), Offset(r, y), 3.dp.toPx(), StrokeCap.Round)
+                drawLine(NK.accent.copy(alpha = 0.25f), Offset(l, y), Offset(r, y), 14.dp.toPx(), StrokeCap.Round)
+                drawLine(NK.accent, Offset(l, y), Offset(r, y), 3.dp.toPx(), StrokeCap.Round)
             }
         }
         Text("Analyse de ta vidéo", style = NkText.title2, color = Mock.ink)
@@ -203,10 +203,10 @@ fun ScanDemo(modifier: Modifier = Modifier, emoji: String = "🍝", playlist: St
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth()) {
                 Text("Rangement", style = NkText.small, color = Mock.muted, modifier = Modifier.weight(1f))
-                Text("$pct %", style = NkText.small, color = NK.blue)
+                Text("$pct %", style = NkText.small, color = NK.accent)
             }
             Box(Modifier.fillMaxWidth().height(10.dp).clip(NkShapes.pill).background(Mock.deep)) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(progress.value).clip(NkShapes.pill).background(NK.blue))
+                Box(Modifier.fillMaxHeight().fillMaxWidth(progress.value).clip(NkShapes.pill).background(NK.accent))
             }
         }
     }
@@ -260,7 +260,7 @@ fun MapMock(modifier: Modifier = Modifier, height: Dp = 300.dp) {
             }
             val m = PathMeasure().apply { setPath(trail, false) }
             val seg = Path(); m.getSegment(0f, m.length * route.value, seg, true)
-            drawPath(seg, NK.blue, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 14f))))
+            drawPath(seg, NK.accent, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 14f))))
         }
         pins.forEachIndexed { i, (x, y, e) ->
             val a = drop[i].value
@@ -371,15 +371,15 @@ fun AutoSortDemo(emoji: String, playlist: String, modifier: Modifier = Modifier,
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         video.title.split(" ").forEach { Text(it, style = NkText.label, color = NK.ink) }
                         Token(video.tag, step >= 1, NK.ink, NK.onInk)
-                        Token("📍 ${video.place}", step >= 2, NK.blue, NK.white)
+                        Token("📍 ${video.place}", step >= 2, NK.accent, NK.white)
                     }
                 }
                 // balayage de lecture
                 Canvas(Modifier.matchParentSize()) {
                     if (sweep.value <= 0f || sweep.value >= 1f) return@Canvas
                     val x = size.width * sweep.value
-                    drawRect(NK.blue.copy(alpha = 0.10f), Offset(0f, 0f), Size(x, size.height))
-                    drawLine(NK.blue, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx(), StrokeCap.Round)
+                    drawRect(NK.accent.copy(alpha = 0.10f), Offset(0f, 0f), Size(x, size.height))
+                    drawLine(NK.accent, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx(), StrokeCap.Round)
                 }
             }
         }
@@ -429,7 +429,7 @@ private fun Result(visible: Boolean, photo: Int?, emoji: String, title: String, 
             if (photo != null) Box(Modifier.size(44.dp).clip(NkShapes.tile)) {
                 DemoPhoto(photo, Modifier.fillMaxSize())
                 Text(emoji, fontSize = 13.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp).clip(NkShapes.pill).background(Mock.white).padding(horizontal = 3.dp))
-            } else Box(Modifier.size(44.dp).clip(NkShapes.tile).background(NK.blueSoft), contentAlignment = Alignment.Center) {
+            } else Box(Modifier.size(44.dp).clip(NkShapes.tile).background(NK.accentSoft), contentAlignment = Alignment.Center) {
                 Text(emoji, fontSize = 22.sp, modifier = Modifier.graphicsLayer { translationY = -(1f - n.value) * 18.dp.toPx(); alpha = n.value.coerceIn(0f, 1f) })
             }
             Column(Modifier.weight(1f)) {

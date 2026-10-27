@@ -459,7 +459,7 @@ internal fun WebMap(
     }
 }
 
-/** Fond provisoire : dégradé « espace » et globe en points (Canvas) avec les épingles, pendant que la WebView démarre. */
+/** Fond provisoire : dégradé du ciel et globe en points (Canvas) avec les épingles, pendant que la WebView démarre. */
 @Composable
 private fun Placeholder(pins: List<MapPin>, dotted: Boolean = true) {
     val light = NK.light
@@ -470,8 +470,9 @@ private fun Placeholder(pins: List<MapPin>, dotted: Boolean = true) {
     Box(
         Modifier.fillMaxSize().background(
             Brush.radialGradient(
-                if (light) listOf(androidx.compose.ui.graphics.Color(0xFFF4F7FC), androidx.compose.ui.graphics.Color(0xFFD9E1EE))
-                else listOf(androidx.compose.ui.graphics.Color(0xFF13213F), androidx.compose.ui.graphics.Color(0xFF05070D)),
+                // les mêmes ciels que la page de la carte (map.css) : crème de jour, crépuscule en sombre
+                if (light) listOf(androidx.compose.ui.graphics.Color(0xFFFFFAF2), androidx.compose.ui.graphics.Color(0xFFEAD9C1))
+                else listOf(androidx.compose.ui.graphics.Color(0xFF3B2617), androidx.compose.ui.graphics.Color(0xFF0F0B08)),
             ),
         ),
     ) {

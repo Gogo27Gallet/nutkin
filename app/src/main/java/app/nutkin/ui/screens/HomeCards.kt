@@ -157,7 +157,7 @@ fun RediscoverCard(save: SaveEntity, collections: CollectionIndex, onReview: () 
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Thumbnail(save, Modifier.size(width = 76.dp, height = 96.dp).clip(NkShapes.tile), col?.emoji, 26.dp, tone = NK.surfaceDeep)
             Column(Modifier.weight(1f).padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Tu avais gardé ça", style = NkText.label, color = NK.blue, modifier = Modifier.semantics { heading() })
+                Text("Tu avais gardé ça", style = NkText.label, color = NK.accent, modifier = Modifier.semantics { heading() })
                 Text(save.displayTitle(), style = NkText.bodyStrong, color = NK.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     listOfNotNull("Rangé ${ageLabel(save.createdAt, now)}", col?.let { "${it.emoji} ${it.name}" }).joinToString(" · "),
@@ -220,7 +220,7 @@ private fun Stat(n: Int, label: String) {
 @Composable
 fun ExamplesBanner(onRemove: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.fillMaxWidth().clip(NkShapes.card).background(NK.blueSoft).padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        modifier.fillMaxWidth().clip(NkShapes.card).background(NK.accentSoft).padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("👀", style = NkText.title3, modifier = Modifier.clearAndSetSemantics { })

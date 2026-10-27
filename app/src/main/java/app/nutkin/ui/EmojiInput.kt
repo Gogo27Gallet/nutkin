@@ -94,7 +94,7 @@ fun EmojiChooser(selected: String, onSelect: (String) -> Unit, modifier: Modifie
                 val on = typing || custom != null
                 Box(
                     Modifier.size(52.dp).clip(NkShapes.tile).background(if (custom != null) NK.ink else tone)
-                        .border(1.5.dp, if (on) NK.blue else NK.line, NkShapes.tile)
+                        .border(1.5.dp, if (on) NK.accent else NK.line, NkShapes.tile)
                         .clickable(role = Role.Button, onClickLabel = "Taper ton emoji") { typing = true }
                         .semantics { contentDescription = if (custom != null) "Ton emoji : $custom" else "Ton emoji" },
                     contentAlignment = Alignment.Center,
@@ -130,7 +130,7 @@ fun EmojiChooser(selected: String, onSelect: (String) -> Unit, modifier: Modifie
                     Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Tape ou colle un emoji" },
                     singleLine = true,
                     textStyle = TextStyle(fontSize = 24.sp, color = NK.ink, textAlign = TextAlign.Start),
-                    cursorBrush = SolidColor(NK.blue),
+                    cursorBrush = SolidColor(NK.accent),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     decorationBox = { inner -> Box { if (raw.isEmpty()) Text("Tape ou colle un emoji", style = NkText.body, color = NK.faint); inner() } },
                 )

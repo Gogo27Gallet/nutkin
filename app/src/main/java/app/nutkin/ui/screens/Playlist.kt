@@ -137,7 +137,7 @@ fun CollectionDetailScreen(
     val ui = LocalContext.current.uiPrefs
     val slug = collection?.slug.orEmpty()
     val words = app.nutkin.core.Playlists.keywords[slug].orEmpty()
-    val name = if (id == 0L) "Tout ce que j'ai rangé" else collection?.name.orEmpty()
+    val name = if (id == 0L) "Toutes mes trouvailles" else collection?.name.orEmpty()
     val emoji = if (id == 0L) "🔖" else collection?.emoji ?: "📁"
     val doneCount = full.count { flags.done(it) }
 
@@ -210,7 +210,7 @@ fun CollectionDetailScreen(
                         Text(
                             "Tout effacer", Modifier.heightIn(min = 48.dp).clip(NkShapes.pill).clickable(role = Role.Button) { filter = PlaylistFilter() }
                                 .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 10.dp),
-                            style = NkText.label, color = NK.blue,
+                            style = NkText.label, color = NK.accent,
                         )
                     }
                 }
@@ -374,12 +374,12 @@ fun RichSaveCard(
             .combinedClickable(source, null, role = Role.Button, onClick = onClick, onLongClick = { haptics.success(); onLongClick() }, onLongClickLabel = "Sélectionner"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(0.8f).clip(NkShapes.card).then(if (selected == true) Modifier.border(3.dp, NK.blue, NkShapes.card) else Modifier)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(0.8f).clip(NkShapes.card).then(if (selected == true) Modifier.border(3.dp, NK.accent, NkShapes.card) else Modifier)) {
             Thumbnail(s, Modifier.fillMaxSize().graphicsLayer { alpha = if (done) 0.55f else 1f }, col?.emoji, 40.dp)
             Text(
                 if (s.isExample) "Exemple" else s.platformEnum().label,
                 Modifier.align(Alignment.TopStart).padding(10.dp).clip(NkShapes.pill)
-                    .background(if (s.isExample) NK.blue else NK.black.copy(alpha = 0.6f)).padding(horizontal = 9.dp, vertical = 4.dp),
+                    .background(if (s.isExample) NK.accent else NK.black.copy(alpha = 0.6f)).padding(horizontal = 9.dp, vertical = 4.dp),
                 style = NkText.caption, color = NK.white,
             )
             StarButton(favorite, onFavorite, Modifier.align(Alignment.TopEnd))
@@ -408,7 +408,7 @@ fun RichSaveRow(
     val source = remember { MutableInteractionSource() }
     val col = collections[s.collectionId]
     Row(
-        modifier.fillMaxWidth().pressScale(source, 0.98f).clip(NkShapes.card).background(if (selected == true) NK.blueSoft else NK.surface)
+        modifier.fillMaxWidth().pressScale(source, 0.98f).clip(NkShapes.card).background(if (selected == true) NK.accentSoft else NK.surface)
             .combinedClickable(source, null, role = Role.Button, onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Sélectionner")
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,

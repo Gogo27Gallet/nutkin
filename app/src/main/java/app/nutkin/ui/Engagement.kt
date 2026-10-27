@@ -116,7 +116,7 @@ class UiPrefs private constructor(val app: Context) {
             Theming.applyNightMode(app, v)
         }
     private val themeState = mutableStateOf(
-        ThemeMode.entries.firstOrNull { it.name == sp.getString("theme_mode", null) } ?: ThemeMode.System,
+        ThemeMode.entries.firstOrNull { it.name == sp.getString("theme_mode", null) } ?: ThemeMode.Light, // clair par défaut : crème et noisette, c'est l'identité de Nutkin
     )
 
     fun addRecentSearch(q: String) {

@@ -136,7 +136,7 @@ fun DetailScreen(id: Long, onBack: () -> Unit, onMap: (Long) -> Unit, onOpenSave
                         style = NkText.small, color = NK.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     BasicTextField(
-                        title, { title = it }, textStyle = NkText.title1.copy(color = NK.ink), cursorBrush = SolidColor(NK.blue),
+                        title, { title = it }, textStyle = NkText.title1.copy(color = NK.ink), cursorBrush = SolidColor(NK.accent),
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Titre" },
                         decorationBox = { inner -> Box { if (title.isEmpty()) Text("Ajoute un titre", style = NkText.title1, color = NK.faint); inner() } },
                     )
@@ -169,7 +169,7 @@ fun DetailScreen(id: Long, onBack: () -> Unit, onMap: (Long) -> Unit, onOpenSave
                             Label("Playlist")
                             Text(col?.name ?: "En vrac", style = NkText.bodyStrong, color = NK.ink)
                         }
-                        Text("Changer", style = NkText.label, color = NK.blue)
+                        Text("Changer", style = NkText.label, color = NK.accent)
                     }
                 }
 
@@ -180,7 +180,7 @@ fun DetailScreen(id: Long, onBack: () -> Unit, onMap: (Long) -> Unit, onOpenSave
                         if (places.any { it.located }) Text(
                             "Voir sur la carte", Modifier.heightIn(min = 48.dp).clip(NkShapes.pill).clickable(role = Role.Button) { onMap(s.id) }
                                 .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 8.dp),
-                            style = NkText.label, color = NK.blue,
+                            style = NkText.label, color = NK.accent,
                         )
                     }
                     places.forEachIndexed { i, p ->
@@ -337,7 +337,7 @@ private fun KeptCopyCard(s: SaveEntity, onOpen: () -> Unit) {
         Text(
             "Ouvrir l'original", Modifier.heightIn(min = 48.dp).clip(NkShapes.pill).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
                 .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 8.dp),
-            style = NkText.label, color = NK.blue,
+            style = NkText.label, color = NK.accent,
         )
     }
 }
@@ -345,10 +345,10 @@ private fun KeptCopyCard(s: SaveEntity, onOpen: () -> Unit) {
 @Composable
 private fun ExampleNote() {
     Row(
-        Modifier.padding(top = 4.dp).clip(NkShapes.card).background(NK.blueSoft).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.padding(top = 4.dp).clip(NkShapes.card).background(NK.accentSoft).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        NkIcon("info", size = 20.dp, tint = NK.blue)
+        NkIcon("info", size = 20.dp, tint = NK.accent)
         Text("C'est un exemple : cette vidéo n'existe pas. Il disparaît dès ta première vraie trouvaille.", style = NkText.small, color = NK.ink)
     }
 }

@@ -1,5 +1,12 @@
 package app.nutkin.ui.screens
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -66,10 +73,10 @@ class HomeViewModel(private val repo: SaveRepository, prefs: Prefs) : ViewModel(
 
 /** Outils de l'accueil (ronds) : chacun ouvre un écran dédié. */
 enum class HomeTool(val label: String, val emoji: String) {
-    Decide("Décider", "🎲"), Clean("Nettoyer", "🧹"), Trips("Voyages", "🧳"), Todo("À faire", "✅"), Random("Au hasard", "🔀"),
+    Decide("Décider", "🎲"), Clean("Nettoyer", "🧹"), Trips("Itinéraires", "🗺️"), Todo("À faire", "✅"), Random("Au hasard", "🔀"),
 }
 
-private enum class LibTab(val label: String) { Lists("Listes"), Places("Lieux"), Favorites("Favoris"), Recent("Récents") }
+private enum class LibTab(val label: String) { Lists("Playlists"), Places("Lieux"), Favorites("Favoris"), Recent("Récents") }
 private enum class ListOrder(val label: String) { Default("Ordre de la bibliothèque"), Fullest("Les plus remplies"), Az("De A à Z") }
 
 /** « 12 trouvailles · 5 lieux » */
@@ -118,6 +125,8 @@ fun HomeScreen(
     val hasExamples = saves.size != real.size
     val places: List<PlaceUi> = state.placeList.filterNot { it.saveId in UndoDeletes.hidden }
     val placesBySave = remember(places) { places.groupBy { it.collectionId } }
+    val savesByCollection = remember(saves) { saves.groupBy { it.collectionId } }
+    val firstName = LocalContext.current.container.prefs.firstName.trim()
     val favorites = saves.filter { flags.favorite(it) }
     val todo = saves.count { !flags.done(it) }
 
@@ -155,21 +164,24 @@ fun HomeScreen(
             contentPadding = PaddingValues(top = topInset(), bottom = navBarClearance() + 64.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            // en-tête : logo, nom, « + »
+            // en-tête : un grand titre, les comptes, la recherche
             item {
-                Row(Modifier.padding(start = 20.dp, end = 8.dp).enter(0, 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LogoMark(36.dp, tone = NK.ink, ink = NK.onInk)
-                    Spacer(Modifier.width(10.dp))
-                    Text("Nutkin", Modifier.weight(1f).semantics { heading() }, style = NkText.title1, color = NK.ink)
-                    NkIconButton("add", "Ajouter un lien", onAdd, style = IconButtonStyle.Plain)
-                }
-            }
-            item { FakeSearch(onSearch, Modifier.padding(horizontal = 20.dp).enter(60, 12.dp)) }
-            if (state.collections.isNotEmpty()) item {
-                LazyRow(Modifier.enter(120, 12.dp), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(state.collections.filter { it.count > 0 }.ifEmpty { state.collections }, key = { it.id }) { c ->
-                        StickerPill(c.emoji, c.name, { onCollection(c.id) })
+                Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 8.dp).enter(0, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            firstName.ifBlank { null }?.let { "Salut $it" } ?: "Tes trouvailles",
+                            Modifier.semantics { heading() }, style = NkText.title1, color = NK.ink,
+                        )
+                        Text(
+                            if (real.isEmpty()) "Ta réserve t'attend" else countsLine(real.size, real.count { it.hasPlace }),
+                            style = NkText.body, color = NK.muted,
+                        )
                     }
+                    Box(
+                        Modifier.size(48.dp).clip(NkShapes.pill).background(NK.surface).clickable(role = Role.Button, onClick = onSearch)
+                            .semantics { contentDescription = "Chercher" },
+                        contentAlignment = Alignment.Center,
+                    ) { NkIcon("search", size = 24.dp, tint = NK.ink) }
                 }
             }
 
@@ -196,80 +208,73 @@ fun HomeScreen(
                 WeekRecapCard(recap, onAll, Modifier.padding(horizontal = 20.dp).animateItem().enter(180, 14.dp))
             }
 
-            // enregistré récemment
-            item {
-                Row(Modifier.padding(horizontal = 20.dp).enter(180, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SectionLink("Enregistré récemment", Modifier.weight(1f), onClick = if (saves.isNotEmpty()) onAll else null)
-                    if (state.loaded && saves.isEmpty()) Box {
-                        Text(
-                            "Commencer", Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).clip(NkShapes.pill)
-                                .clickable(role = Role.Button) { onAdd() }.background(NK.ink).padding(horizontal = 18.dp, vertical = 11.dp),
-                            style = NkText.label, color = NK.onInk,
+            // envies : les outils en pilules orangées
+            if (saves.isNotEmpty()) item {
+                LazyRow(Modifier.enter(140, 12.dp), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(HomeTool.entries) { t ->
+                        MoodPill(
+                            t.emoji, t.label, { haptics.tick(); onTool(t) },
+                            badge = if (t == HomeTool.Todo && todo > 0) frNumber(todo).take(3) else null,
                         )
-                        RedBadge("!", Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = 0.dp))
                     }
                 }
+            }
+
+            // les dernières, en polaroïds
+            item {
+                SectionTitle("Les dernières", Modifier.padding(horizontal = 20.dp).enter(180, 12.dp), action = if (saves.isNotEmpty()) "Tout voir" else null, onAction = onAll)
             }
             item {
                 if (!state.loaded) Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     repeat(3) { SkeletonCard(Modifier.width(150.dp), aspect = 0.74f) }
                 }
                 else if (saves.isEmpty()) EmptyRecent({ onAdd() }, { showHow = true }, vm::addExamples, Modifier.padding(horizontal = 20.dp).enter(240, 14.dp))
-                else LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(saves.take(10), key = { it.id }) { s ->
-                        SaveCard(s, index, { onOpen(s.id) }, Modifier.width(150.dp).animateItem(), onLongClick = { actions.open(s) }, aspect = 0.74f, delayMs = 240 + saves.indexOf(s) * 60)
+                else LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    itemsIndexed(saves.take(10), key = { _, it -> it.id }) { i, s ->
+                        Polaroid(i, Modifier.width(148.dp).animateItem()) {
+                            SaveCard(s, index, { onOpen(s.id) }, Modifier.fillMaxWidth(), onLongClick = { actions.open(s) }, aspect = 0.8f, delayMs = 240 + i * 60)
+                        }
                     }
                 }
             }
 
-            // outils
-            item { Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(1.dp).background(NK.line)) }
+            // la bibliothèque : onglets en segments, playlists en grille de collages
             item {
-                LazyRow(Modifier.enter(260, 12.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(HomeTool.entries) { t ->
-                        ToolTile(
-                            t.emoji, t.label, { haptics.tick(); onTool(t) },
-                            badge = if (t == HomeTool.Todo && todo > 0 && saves.isNotEmpty()) frNumber(todo).take(3) else null,
-                        )
-                    }
-                }
-            }
-            item { Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(1.dp).background(NK.line)) }
-
-            // bibliothèque
-            item { SectionLink("Bibliothèque", Modifier.padding(horizontal = 20.dp).enter(300, 12.dp), onClick = onAll) }
-            item {
-                LazyRow(Modifier.enter(340, 12.dp), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { OutlineChip("", order != ListOrder.Default, { ordering = true }, icon = "tune") }
-                    items(LibTab.entries.filter { app.nutkin.core.Features.PLACES || it != LibTab.Places }) { t ->
-                        OutlineChip(
-                            t.label, tab == t, { tab = t },
-                            count = when (t) { LibTab.Places -> places.size; LibTab.Favorites -> favorites.size; else -> null }?.takeIf { it > 0 },
-                        )
-                    }
+                Row(Modifier.padding(start = 20.dp, end = 12.dp).enter(300, 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Segments(
+                        LibTab.entries.filter { app.nutkin.core.Features.PLACES || it != LibTab.Places }, tab, { tab = it },
+                        label = { t -> t.label + when (t) { LibTab.Places -> places.size; LibTab.Favorites -> favorites.size; else -> 0 }.let { if (it > 0) " $it" else "" } },
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (tab == LibTab.Lists) Box(
+                        Modifier.size(44.dp).clip(NkShapes.pill).clickable(role = Role.Button) { ordering = true }.semantics { contentDescription = "Ordre des listes" },
+                        contentAlignment = Alignment.Center,
+                    ) { NkIcon("tune", size = 22.dp, tint = if (order != ListOrder.Default) NK.accent else NK.muted) }
                 }
             }
             if (!state.loaded) items(4) { RichRowSkeleton() }
             else when (tab) {
                 LibTab.Lists -> {
-                    item {
-                        RichRow(
-                            "🔖", "Tout ce que j'ai rangé", if (saves.isEmpty()) "Ton contenu enregistré apparaît ici" else countsLine(saves.size, places.size),
-                            onAll, Modifier.enter(380, 14.dp), onMenu = { sharing = 0L }, menuLabel = "Partager la bibliothèque",
-                        )
-                    }
-                    items(lists, key = { "c${it.id}" }) { c ->
-                        RichRow(
-                            c.emoji, c.name, countsLine(c.count, placesBySave[c.id]?.size ?: 0), { onCollection(c.id) },
-                            Modifier.animateItem().enter(420 + lists.indexOf(c).coerceAtMost(8) * 50, 14.dp), onMenu = { menuFor = c },
-                            menuLabel = "Options de ${c.name}",
-                        )
-                    }
-                    item {
-                        RichRow(
-                            "", "Nouvelle playlist", "Un voyage, un menu, un projet", { creating = true }, Modifier.enter(600, 14.dp),
-                            leading = { DashedAddTile(Modifier.size(64.dp)) { creating = true } },
-                        )
+                    val cells: List<GridCell> = listOf(GridCell.All) + lists.map { GridCell.Playlist(it) } + GridCell.New
+                    items(cells.chunked(2), key = { row -> row.joinToString { it.key } }) { row ->
+                        Row(Modifier.padding(horizontal = 20.dp).animateItem(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            row.forEach { cell ->
+                                val m = Modifier.weight(1f)
+                                when (cell) {
+                                    GridCell.All -> PlaylistCard(
+                                        "Tout", "🗂️", countsLine(saves.size, places.size), saves.take(4), index, onAll, m,
+                                        onMenu = { sharing = 0L }, menuLabel = "Partager la bibliothèque",
+                                    )
+                                    is GridCell.Playlist -> PlaylistCard(
+                                        cell.c.name, cell.c.emoji, countsLine(cell.c.count, placesBySave[cell.c.id]?.size ?: 0),
+                                        savesByCollection[cell.c.id].orEmpty().take(4), index, { onCollection(cell.c.id) }, m,
+                                        onMenu = { menuFor = cell.c }, menuLabel = "Options de ${cell.c.name}",
+                                    )
+                                    GridCell.New -> NewPlaylistCard({ creating = true }, m)
+                                }
+                            }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
                 LibTab.Places -> {
@@ -302,7 +307,6 @@ fun HomeScreen(
                 }
             }
         }
-        Fab("add", "Ajouter un lien", onAdd, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = navBarClearance() - 8.dp))
     }
     MilestoneToast(
         milestone, { milestone = null },
@@ -338,29 +342,16 @@ fun HomeScreen(
     sharing?.let { id -> PlaylistShareSheet(id, onDismiss = { sharing = null }) }
 }
 
-@Composable
-private fun FakeSearch(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val source = remember { MutableInteractionSource() }
-    Row(
-        modifier.fillMaxWidth().height(56.dp).pressScale(source, 0.98f).clip(NkShapes.pill).background(NK.surface)
-            .clickable(source, null, role = Role.Button, onClick = onClick).padding(horizontal = 20.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        NkIcon("search", size = 24.dp, tint = NK.muted)
-        Text("Cherche dans tes trouvailles…", style = NkText.bodyLg, color = NK.muted)
-    }
-}
-
 /** État vide du « enregistré récemment » : tuile en pointillés avec un « + », texte, deux pistes. */
 @Composable
 private fun EmptyRecent(onAdd: () -> Unit, onHow: () -> Unit, onExamples: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
         DashedAddTile(Modifier.size(width = 112.dp, height = 150.dp), size = 64.dp, onClick = onAdd)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Tu n'as rien enregistré", style = NkText.title3, color = NK.ink)
+            Text("Rien de rangé pour l'instant", style = NkText.title3, color = NK.ink)
             Text("Ce que tu partages vers Nutkin apparaît ici.", style = NkText.body, color = NK.muted)
             PillLink("Montre-moi comment", onHow, Modifier.padding(top = 6.dp), outlined = true)
-            PillLink("Voir avec des exemples", onExamples, tone = NK.blueSoft)
+            PillLink("Voir avec des exemples", onExamples, tone = NK.accentSoft)
         }
     }
 }
@@ -377,5 +368,116 @@ private fun PillLink(text: String, onClick: () -> Unit, modifier: Modifier = Mod
             ).padding(horizontal = 16.dp, vertical = 10.dp),
             style = NkText.label, color = NK.ink,
         )
+    }
+}
+
+/** Case de la grille des playlists : « Tout », une playlist, ou « Nouvelle playlist ». */
+private sealed class GridCell(val key: String) {
+    data object All : GridCell("all")
+    data class Playlist(val c: CollectionWithCount) : GridCell("c${c.id}")
+    data object New : GridCell("new")
+}
+
+/** Envie du moment (Décider, Au hasard…) : pilule orangée, emoji + libellé. */
+@Composable
+private fun MoodPill(emoji: String, label: String, onClick: () -> Unit, badge: String? = null) {
+    val source = remember { MutableInteractionSource() }
+    Row(
+        Modifier.height(44.dp).pressScale(source, 0.94f).clip(NkShapes.pill).background(NK.accentSoft)
+            .clickable(source, null, role = Role.Button, onClick = onClick).padding(start = 12.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Text(emoji, fontSize = 18.sp)
+        Text(label, style = NkText.label, color = NK.ink, maxLines = 1)
+        if (badge != null) Text(badge, Modifier.clip(NkShapes.pill).background(NK.accent).padding(horizontal = 7.dp, vertical = 1.dp), style = NkText.caption, color = NK.white)
+    }
+}
+
+/** Titre de section en serif, avec un lien texte orange à droite. */
+@Composable
+private fun SectionTitle(title: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
+    Row(modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f).semantics { heading() }, style = NkText.title2, color = NK.ink)
+        if (action != null) Text(
+            action, Modifier.heightIn(min = 44.dp).clip(NkShapes.pill).clickable(role = Role.Button, onClick = onAction)
+                .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 8.dp),
+            style = NkText.label, color = NK.accent,
+        )
+    }
+}
+
+/** Cadre de polaroïd, un peu penché (un coup à gauche, un coup à droite). */
+@Composable
+private fun Polaroid(i: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(
+        modifier.graphicsLayer { rotationZ = if (i % 2 == 0) -1.6f else 1.4f }
+            .softShadow(NkShapes.tile, 8.dp).clip(NkShapes.tile).background(NK.paper).padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 2.dp),
+    ) { content() }
+}
+
+/** Onglets en segments : une piste crème, le segment choisi en blanc. */
+@Composable
+private fun <T> Segments(entries: List<T>, selected: T, onSelect: (T) -> Unit, label: (T) -> String, modifier: Modifier = Modifier) {
+    Row(
+        modifier.horizontalScroll(rememberScrollState()).clip(NkShapes.pill).background(NK.surface).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        entries.forEach { e ->
+            val on = e == selected
+            val bgc by androidx.compose.animation.animateColorAsState(if (on) NK.paper else androidx.compose.ui.graphics.Color.Transparent, label = "seg")
+            Text(
+                label(e),
+                Modifier.heightIn(min = 40.dp).clip(NkShapes.pill).background(bgc).clickable(role = Role.Tab) { onSelect(e) }
+                    .semantics { this.selected = on }.wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 14.dp),
+                style = NkText.label, color = if (on) NK.ink else NK.muted, maxLines = 1,
+            )
+        }
+    }
+}
+
+/** Playlist en carte : collage de ses dernières vidéos (ou son emoji en grand), nom, comptes, menu. */
+@Composable
+private fun PlaylistCard(
+    name: String, emoji: String, counts: String, thumbs: List<SaveEntity>, index: CollectionIndex, onClick: () -> Unit,
+    modifier: Modifier = Modifier, onMenu: () -> Unit, menuLabel: String,
+) {
+    val source = remember { MutableInteractionSource() }
+    Column(modifier.pressScale(source, 0.97f).clickable(source, null, role = Role.Button, onClick = onClick), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(NkShapes.card).background(NK.surface)) {
+            when {
+                thumbs.size >= 4 -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    thumbs.take(4).chunked(2).forEach { pair ->
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            pair.forEach { t -> Thumbnail(t, Modifier.weight(1f).fillMaxHeight(), emoji = index[t.collectionId]?.emoji, emojiSize = 22.dp) }
+                        }
+                    }
+                }
+                thumbs.isNotEmpty() -> Thumbnail(thumbs.first(), Modifier.fillMaxSize(), emoji = emoji)
+                else -> Box(Modifier.fillMaxSize().background(NK.accentSoft), contentAlignment = Alignment.Center) { Text(emoji, fontSize = 44.sp) }
+            }
+            if (thumbs.isNotEmpty()) Box(
+                Modifier.align(Alignment.BottomStart).padding(8.dp).size(32.dp).clip(NkShapes.pill).background(NK.paper),
+                contentAlignment = Alignment.Center,
+            ) { Text(emoji, fontSize = 17.sp) }
+        }
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(name, style = NkText.bodyStrong, color = NK.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(counts, style = NkText.small, color = NK.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(
+                Modifier.size(36.dp).clip(NkShapes.pill).clickable(role = Role.Button, onClick = onMenu).semantics { contentDescription = menuLabel },
+                contentAlignment = Alignment.Center,
+            ) { NkIcon("more_horiz", size = 20.dp, tint = NK.muted) }
+        }
+    }
+}
+
+@Composable
+private fun NewPlaylistCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        DashedAddTile(Modifier.fillMaxWidth().aspectRatio(1f), size = 64.dp, onClick = onClick)
+        Text("Nouvelle playlist", style = NkText.bodyStrong, color = NK.ink)
+        Text("Un voyage, un menu, un projet", style = NkText.small, color = NK.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

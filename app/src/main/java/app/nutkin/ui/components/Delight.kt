@@ -164,12 +164,12 @@ fun Modifier.clickableRole(label: String, onClick: () -> Unit): Modifier =
 fun CoachMark(title: String, body: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, emoji: String = "💡", visual: (@Composable () -> Unit)? = null) {
     Column(
         modifier.fillMaxWidth().enter(200, 14.dp).softShadow(NkShapes.card, 10.dp).clip(NkShapes.card).background(NK.paper)
-            .border(1.dp, NK.blue.copy(alpha = 0.45f), NkShapes.card).padding(start = 16.dp, top = 14.dp, end = 6.dp, bottom = 10.dp)
+            .border(1.dp, NK.accent.copy(alpha = 0.45f), NkShapes.card).padding(start = 16.dp, top = 14.dp, end = 6.dp, bottom = 10.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            EmojiTile(emoji, 40.dp, NK.blueSoft)
+            EmojiTile(emoji, 40.dp, NK.accentSoft)
             Column(Modifier.weight(1f).padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title, style = NkText.bodyStrong, color = NK.ink)
                 Text(body, style = NkText.small, color = NK.muted)
@@ -225,7 +225,7 @@ fun MilestoneToast(m: Milestone?, onDismiss: () -> Unit, modifier: Modifier = Mo
                     if (cur.action != null && onAction != null) Text(
                         cur.action, Modifier.padding(top = 4.dp).heightIn(min = 40.dp).clip(NkShapes.pill).clickableRole(cur.action) { onAction() }
                             .wrapContentHeight(Alignment.CenterVertically).padding(vertical = 4.dp),
-                        style = NkText.label, color = NK.blue,
+                        style = NkText.label, color = NK.accent,
                     )
                 }
                 NkIconButton("close", "Fermer", onDismiss, style = IconButtonStyle.Plain, tint = NK.muted)

@@ -119,7 +119,7 @@ fun SelectionDot(selected: Boolean, modifier: Modifier = Modifier) {
             .border(2.dp, NK.white, NkShapes.pill),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.fillMaxSize().graphicsLayer { scaleX = s; scaleY = s; alpha = s }.clip(NkShapes.pill).background(NK.blue), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().graphicsLayer { scaleX = s; scaleY = s; alpha = s }.clip(NkShapes.pill).background(NK.accent), contentAlignment = Alignment.Center) {
             if (selected) NkIcon("check", size = 18.dp, tint = NK.white)
         }
     }
@@ -160,13 +160,13 @@ fun SaveCard(
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(aspect).graphicsLayer { scaleX = inset; scaleY = inset }.clip(NkShapes.card)
-            .then(if (selected == true) Modifier.border(3.dp, NK.blue, NkShapes.card) else Modifier)) {
+            .then(if (selected == true) Modifier.border(3.dp, NK.accent, NkShapes.card) else Modifier)) {
             Thumbnail(save, Modifier.fillMaxSize(), col?.emoji, 40.dp)
             if (selected != null) SelectionDot(selected, Modifier.align(Alignment.BottomEnd).padding(10.dp))
             Text(
                 if (save.isExample) "Exemple" else save.platformEnum().label,
                 Modifier.align(Alignment.TopStart).padding(10.dp).clip(NkShapes.pill)
-                    .background(if (save.isExample) NK.blue else NK.black.copy(alpha = 0.6f)).padding(horizontal = 9.dp, vertical = 4.dp),
+                    .background(if (save.isExample) NK.accent else NK.black.copy(alpha = 0.6f)).padding(horizontal = 9.dp, vertical = 4.dp),
                 style = NkText.caption, color = NK.white,
             )
             if (save.hasPlace) Text(
@@ -209,7 +209,7 @@ fun SaveRow(
             .enter(delayMs, 16.dp)
             .pressScale(source, 0.98f)
             .clip(NkShapes.card)
-            .then(if (selected == true) Modifier.background(NK.blueSoft) else Modifier)
+            .then(if (selected == true) Modifier.background(NK.accentSoft) else Modifier)
             .combinedClickable(
                 source, null, role = Role.Button, onClick = onClick, onLongClickLabel = longClickLabel,
                 onLongClick = onLongClick?.let { l -> { haptics.success(); l() } },
@@ -224,7 +224,7 @@ fun SaveRow(
             if (selected != null) SelectionDot(selected, Modifier.align(Alignment.BottomEnd).padding(4.dp).size(24.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(highlight(save.displayTitle(), highlight, NK.blue), style = NkText.bodyStrong, color = NK.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(highlight(save.displayTitle(), highlight, NK.accent), style = NkText.bodyStrong, color = NK.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(
                     if (save.isExample) "Exemple" else null,
@@ -233,7 +233,7 @@ fun SaveRow(
                 ).joinToString(" · "),
                 style = NkText.small, color = NK.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            if (save.hasPlace) Text(highlight("📍 ${save.placeName}", highlight, NK.blue), style = NkText.small, color = NK.blue, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (save.hasPlace) Text(highlight("📍 ${save.placeName}", highlight, NK.accent), style = NkText.small, color = NK.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -280,8 +280,9 @@ fun <T> ChipRow(
     }
 }
 
+/** Place à laisser sous le contenu d'un onglet : la barre du bas (posée sur la barre système) et un peu d'air. */
 @Composable
-fun navBarClearance(): Dp = Space.navBarHeight + bottomInset() + 28.dp
+fun navBarClearance(): Dp = Space.navBarHeight + androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
 
 // ---------- feuilles ----------
 
@@ -414,7 +415,7 @@ fun SwipeSaveRow(
             val toStart = dir == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart
             val active = dir != androidx.compose.material3.SwipeToDismissBoxValue.Settled
             Row(
-                Modifier.fillMaxSize().clip(NkShapes.card).background(if (!active) androidx.compose.ui.graphics.Color.Transparent else if (toStart) NK.redSoft else NK.blueSoft)
+                Modifier.fillMaxSize().clip(NkShapes.card).background(if (!active) androidx.compose.ui.graphics.Color.Transparent else if (toStart) NK.redSoft else NK.accentSoft)
                     .padding(horizontal = 22.dp),
                 horizontalArrangement = if (toStart) Arrangement.End else Arrangement.Start,
                 verticalAlignment = Alignment.CenterVertically,
@@ -425,8 +426,8 @@ fun SwipeSaveRow(
                         Modifier.graphicsLayerScale(0.8f + 0.2f * (p / 0.32f).coerceAtMost(1f)),
                         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        NkIcon(if (toStart) "delete" else "folder", size = 22.dp, tint = if (toStart) NK.red else NK.blue)
-                        Text(if (toStart) "Supprimer" else "Changer de playlist", style = NkText.label, color = if (toStart) NK.red else NK.blue)
+                        NkIcon(if (toStart) "delete" else "folder", size = 22.dp, tint = if (toStart) NK.red else NK.accent)
+                        Text(if (toStart) "Supprimer" else "Changer de playlist", style = NkText.label, color = if (toStart) NK.red else NK.accent)
                     }
                 }
             }

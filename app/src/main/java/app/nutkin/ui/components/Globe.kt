@@ -258,7 +258,7 @@ fun Globe(
         // océan + liseré
         drawCircle(NK.surface, r, c)
         drawCircle(NK.line.copy(alpha = 0.9f), r, c, style = Stroke(1.2f))
-        drawCircle(NK.blue.copy(alpha = 0.07f), r * 1.035f, c)
+        drawCircle(NK.accent.copy(alpha = 0.07f), r * 1.035f, c)
 
         // terres : deux appels de dessin pour ~7 500 points, sans allocation
         projector.project(lat0, lon0, c.x, c.y, r)

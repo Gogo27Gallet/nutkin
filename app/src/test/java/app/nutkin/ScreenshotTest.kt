@@ -335,7 +335,7 @@ class ScreenshotTest {
     @Test fun nav() = shot("nav") {
         Box(Modifier.fillMaxSize()) {
             NkNavBar(
-                listOf(NavItem("a", "Bibliothèque", app.nutkin.ui.components.LIBRARY_ICON), NavItem("b", "Rechercher", "search"), NavItem("c", "Carte", "public"), NavItem("d", "Profil", "person")),
+                listOf(NavItem("a", "Trouvailles", app.nutkin.ui.components.LIBRARY_ICON), NavItem("b", "Chercher", "search"), NavItem("c", "Globe", "public"), NavItem("d", "Moi", "person")),
                 "a", {}, Modifier.align(androidx.compose.ui.Alignment.Center).padding(16.dp),
             )
         }
@@ -372,7 +372,7 @@ class ScreenshotTest {
     @Test fun t_nav_clair() = themed("nav", true) {
         Box(Modifier.fillMaxSize()) {
             NkNavBar(
-                listOf(NavItem("a", "Bibliothèque", app.nutkin.ui.components.LIBRARY_ICON), NavItem("b", "Rechercher", "search"), NavItem("c", "Carte", "public"), NavItem("d", "Profil", "person")),
+                listOf(NavItem("a", "Trouvailles", app.nutkin.ui.components.LIBRARY_ICON), NavItem("b", "Chercher", "search"), NavItem("c", "Globe", "public"), NavItem("d", "Moi", "person")),
                 "a", {}, Modifier.align(androidx.compose.ui.Alignment.Center).padding(16.dp),
             )
         }
