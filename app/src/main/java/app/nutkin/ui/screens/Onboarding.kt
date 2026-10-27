@@ -334,7 +334,9 @@ private fun AddOwn(
 @Composable
 private fun Welcome(onNext: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(top = topInset())) {
-        OrbitWelcome(Modifier.padding(horizontal = 28.dp))
+        // les polaroïds au milieu de l'espace libre, pas collés en haut
+        Spacer(Modifier.weight(1f))
+        WelcomeStack(Modifier.padding(horizontal = 20.dp))
         Spacer(Modifier.weight(1f))
         Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             RevealText("Partage. Nutkin range.", NkText.hero, NK.ink, center = true, delayMs = 250, stepMs = 120)

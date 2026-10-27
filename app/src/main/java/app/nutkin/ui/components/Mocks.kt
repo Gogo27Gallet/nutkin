@@ -9,6 +9,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -96,51 +100,61 @@ fun logoPath(style: LogoStyle, w: Float): Path {
 }
 
 /**
- * Accueil : de vraies trouvailles (photos) sur l'orbite intérieure, des emojis de collections sur l'extérieure.
- * L'orbite est vue légèrement de biais : ce qui passe devant grossit un peu, ce qui passe derrière pâlit.
+ * Accueil : trois trouvailles en polaroïds, posées en éventail l'une après l'autre ; une étiquette orange (playlist,
+ * lieu) vient se coller sur chacune, puis le tout flotte doucement. Ce que fait l'app, en une image.
  */
 @Composable
-fun OrbitWelcome(modifier: Modifier = Modifier) {
-    val t = remember { Animatable(0f) }
+fun WelcomeStack(modifier: Modifier = Modifier) {
+    // les cartes des côtés gardent leur étiquette en haut, côté extérieur : la carte du milieu ne la cache jamais
+    class Card(val photo: Int, val title: String, val tag: String, val angle: Float, val dx: Float, val dy: Float, val width: Float, val tagAt: Alignment)
+    val cards = listOf(
+        Card(app.nutkin.R.drawable.nk_photo_pasta, "Pâtes au citron", "🍝 À cuisiner", -11f, -0.29f, 0.14f, 0.40f, Alignment.TopStart),
+        Card(app.nutkin.R.drawable.nk_photo_coffee, "Le café caché", "☕ Café", 10f, 0.29f, 0.16f, 0.40f, Alignment.TopEnd),
+        Card(app.nutkin.R.drawable.nk_photo_lisbon, "Lisbonne en 3 jours", "📍 Lisbonne", -1.5f, 0f, -0.05f, 0.46f, Alignment.BottomStart),
+    )
     val reduced = LocalReducedMotion.current
-    LaunchedEffect(Unit) { if (!reduced) while (true) { t.snapTo(0f); t.animateTo(1f, tween(48_000, easing = LinearEasing)) } }
-    val entry = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { entry.animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessVeryLow)) }
-    val logo = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { delay(150); logo.animateTo(1f, spring(0.45f, Spring.StiffnessLow)) }
-    val inner = listOf(Demo.photoFor("cuisine"), Demo.photoFor("escapades"), Demo.photoFor("inspirations"), Demo.photoFor("mouvement"))
-    val outer = listOf("🍝", "📍", "🍷", "💡", "👗", "🧳")
-    BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(1f).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-        val side = maxWidth
-        Canvas(Modifier.fillMaxSize()) {
-            val c = center
-            drawCircle(Mock.line, size.minDimension * 0.31f * entry.value, c, style = Stroke(1.5.dp.toPx()))
-            drawCircle(Mock.line, size.minDimension * 0.47f * entry.value, c, style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 10f))))
-            // halo du logo
-            drawCircle(Mock.surface, size.minDimension * 0.17f * logo.value, c)
-        }
-        @Composable fun orbiting(ang: Double, radius: Float, size: Dp, content: @Composable BoxScope.() -> Unit) {
-            val e = entry.value
-            val x = (cos(ang) * radius * e).toFloat()
-            val y = (sin(ang) * radius * e).toFloat()
-            val depth = sin(ang).toFloat() // -1 derrière (haut), +1 devant (bas)
-            Box(
+    val drops = remember { cards.map { Animatable(if (reduced) 1f else 0f) } }
+    val tags = remember { cards.map { Animatable(if (reduced) 1f else 0f) } }
+    LaunchedEffect(Unit) {
+        if (reduced) return@LaunchedEffect
+        cards.indices.forEach { i -> launch { delay(120L + i * 170L); drops[i].animateTo(1f, spring(0.62f, Spring.StiffnessLow)) } }
+        cards.indices.forEach { i -> launch { delay(900L + i * 260L); tags[i].animateTo(1f, spring(0.45f, Spring.StiffnessMediumLow)) } }
+    }
+    val float = rememberInfiniteTransition(label = "float")
+    val bob by float.animateFloat(0f, 1f, infiniteRepeatable(tween(3_600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob")
+    BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(1.15f).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+        val w = maxWidth
+        cards.forEachIndexed { i, c ->
+            val d = drops[i].value
+            val wobble = if (reduced) 0f else (bob - 0.5f) * (if (i % 2 == 0) 1.2f else -1.2f)
+            Column(
                 Modifier
-                    .offset(side * x, side * y)
-                    .graphicsLayer { val s = 0.9f + 0.12f * (depth + 1f) / 2f; scaleX = s; scaleY = s; alpha = (0.75f + 0.25f * (depth + 1f) / 2f) * e.coerceIn(0f, 1f) }
-                    .size(size).softShadow(NkShapes.pill, 10.dp).clip(NkShapes.pill).background(Mock.white),
-                contentAlignment = Alignment.Center, content = content,
-            )
-        }
-        inner.forEachIndexed { i, res ->
-            orbiting((i / inner.size.toFloat() + t.value * 3f) * 2 * PI, 0.31f, 58.dp) {
-                DemoPhoto(res, Modifier.fillMaxSize().padding(2.5.dp).clip(NkShapes.pill))
+                    .offset(w * c.dx, w * c.dy)
+                    .graphicsLayer {
+                        translationY = (1f - d) * 140.dp.toPx() + wobble * 4.dp.toPx()
+                        rotationZ = c.angle * d + wobble
+                        alpha = d.coerceIn(0f, 1f)
+                        val s = 0.9f + 0.1f * d; scaleX = s; scaleY = s
+                    }
+                    .width(w * c.width)
+                    .softShadow(NkShapes.tile, 14.dp).clip(NkShapes.tile).background(Mock.white)
+                    .padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(Modifier.fillMaxWidth().aspectRatio(0.86f).clip(RoundedCornerShape(10.dp))) {
+                    DemoPhoto(c.photo, Modifier.fillMaxSize())
+                    val t = tags[i].value
+                    Text(
+                        c.tag,
+                        Modifier.align(c.tagAt).padding(7.dp)
+                            .graphicsLayer { scaleX = t; scaleY = t; alpha = t.coerceIn(0f, 1f) }
+                            .clip(NkShapes.pill).background(NK.accent).padding(horizontal = 9.dp, vertical = 4.dp),
+                        style = NkText.caption.copy(fontSize = 11.sp), color = Mock.white, maxLines = 1,
+                    )
+                }
+                Text(c.title, Modifier.padding(horizontal = 3.dp), style = NkText.label, color = Mock.ink, maxLines = 1)
             }
         }
-        outer.forEachIndexed { i, e ->
-            orbiting((i / outer.size.toFloat() - t.value * 2f + 0.08f) * 2 * PI, 0.47f, 44.dp) { Text(e, fontSize = 22.sp) }
-        }
-        LogoMark(84.dp, Modifier.graphicsLayer { scaleX = 0.5f + 0.5f * logo.value; scaleY = scaleX; alpha = logo.value.coerceIn(0f, 1f); rotationZ = (1f - logo.value) * -14f })
     }
 }
 
