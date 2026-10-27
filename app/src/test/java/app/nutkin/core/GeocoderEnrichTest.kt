@@ -70,6 +70,10 @@ class GeocoderEnrichTest {
         assertEquals(1.0, Geocoder.nameSimilarity("Café de Flore", "cafe de flore"), 1e-9)
         assertTrue(Geocoder.nameSimilarity("Da Michele", "L'Antica Pizzeria da Michele") >= 0.85)
         assertTrue(Geocoder.nameSimilarity("Tonnarello", "Gino Sorbillo") < 0.5)
+        // le type de lieu ne suffit pas à confondre deux restaurants
+        assertTrue(Geocoder.nameSimilarity("Karv Steakhouse", "London Steakhouse Co") < 0.5)
+        assertTrue(Geocoder.nameSimilarity("Karv Steakhouse", "MR PORTER Steakhouse, Bar & Lounge London") < 0.5)
+        assertTrue(Geocoder.nameSimilarity("Karv Steakhouse", "KARV Steakhouse London") >= 0.85)
     }
 
     @Test fun wikipedia_thumbnail() {

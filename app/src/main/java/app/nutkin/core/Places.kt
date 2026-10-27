@@ -143,10 +143,13 @@ object PlaceExtractor {
      * Tous les lieux d'un texte (titre + légende + texte partagé), dans l'ordre du texte et sans doublons.
      * [poi] : lieu donné par la plateforme (balise TikTok, balises « place » d'une page), placé en tête.
      * Prudent : une liste n'est lue comme une liste de lieux que si le texte parle de lieux (restos, spots, une ville…),
-     * jamais pour une recette (« 1. 200 g de farine »). Voir [PlaceExtraction].
+     * jamais pour une recette (« 1. 200 g de farine »). [author] : compte de l'auteur, lu comme le lieu quand c'est lui
+     * (« karv_london » sous « The best steakhouse in london »). Voir [PlaceExtraction].
      */
-    fun extractAll(text: String?, gazetteer: Gazetteer? = Gazetteer.default, poi: Place? = null, poiSource: PlaceSource = PlaceSource.TIKTOK_POI): List<PlaceCandidate> =
-        PlaceExtraction.extract(text, gazetteer, poi, poiSource)
+    fun extractAll(
+        text: String?, gazetteer: Gazetteer? = Gazetteer.default, poi: Place? = null, poiSource: PlaceSource = PlaceSource.TIKTOK_POI,
+        author: String? = null,
+    ): List<PlaceCandidate> = PlaceExtraction.extract(text, gazetteer, poi, poiSource, author)
 
     /**
      * Sélection proposée par défaut, alignée sur [candidates] : les lieux précis assez sûrs (≥ 0,5) ; les villes et

@@ -477,7 +477,7 @@ class SaveRepository(
      */
     suspend fun extractPlaces(saveId: Long, poi: Place? = null): Int {
         val s = saves.get(saveId) ?: return 0
-        val found = PlaceExtractor.extractAll("${s.title}\n${s.caption}", gazetteer(), poi)
+        val found = PlaceExtractor.extractAll("${s.title}\n${s.caption}", gazetteer(), poi, author = s.author)
         if (found.isEmpty()) return 0
         val sel = PlaceExtractor.defaultSelection(found)
         val existing = places.getOf(saveId)

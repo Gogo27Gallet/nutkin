@@ -299,7 +299,9 @@ fun PlaceChoiceCard(
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(Modifier.size(60.dp).clip(NkShapes.tile).background(NK.paper), contentAlignment = Alignment.Center) {
-                if (c.photoUrl != null) AsyncImage(c.photoUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                // photo qui ne charge pas (lien mort, hors ligne) : l'emoji du genre, jamais un carré vide
+                val photo = c.photoUrl
+                if (photo != null) app.nutkin.ui.PreviewImage(photo, Modifier.fillMaxSize(), fallback = { Sticker(c.emoji, 44.dp) })
                 else Sticker(c.emoji, 44.dp)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

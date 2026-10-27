@@ -141,7 +141,7 @@ class ShareViewModel(
                     // tous les lieux du titre, de la légende, du texte partagé et de la balise de lieu de la page
                     val text = listOfNotNull(md.title, md.caption, sharedCaption).filter { it.isNotBlank() }.distinct().joinToString("\n")
                     val source = if (platform == Platform.TikTok) PlaceSource.TIKTOK_POI else PlaceSource.PAGE
-                    val found = PlaceExtractor.extractAll(text, poi = md.place, poiSource = source)
+                    val found = PlaceExtractor.extractAll(text, poi = md.place, poiSource = source, author = md.author)
                     setPlaces { PlaceChoices.merge(it, found, removedKeys) }
                 }
                 is FetchResult.Failure -> _state.update { it.copy(fetch = if (result.offline) Fetch.Offline else Fetch.Failed) }

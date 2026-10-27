@@ -291,7 +291,9 @@ private fun AddOwn(
         val typed = firstEmoji(text)
         val name = (if (typed != null) text.replace(typed, "") else text).trim()
         if (name.isEmpty()) { haptics.tick(); open = false; return }
-        haptics.success(); onAdd(name, typed ?: emoji)
+        // emoji tapé dans le nom, sinon celui choisi, sinon deviné d'après le nom (« Mangas » → 📚)
+        val chosen = typed ?: emoji.takeIf { it != "✨" } ?: app.nutkin.core.EmojiGuess.forName(name) ?: emoji
+        haptics.success(); onAdd(name, chosen)
         text = ""; emoji = "✨"; open = false
     }
     AnimatedContent(open, modifier.fillMaxWidth(), label = "add-own") { editing ->

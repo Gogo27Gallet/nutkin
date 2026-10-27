@@ -38,7 +38,7 @@ class LinkSaver(private val repo: SaveRepository, private val fetcher: MetadataF
 
         // tous les lieux de la vidéo ; ceux qui ne sont pas géocodés à temps le seront en arrière-plan
         val allText = listOfNotNull(md?.title, md?.caption, caption).filter { it.isNotBlank() }.distinct().joinToString("\n")
-        val found = PlaceExtractor.extractAll(allText, poi = md?.place, poiSource = if (platform == Platform.TikTok) PlaceSource.TIKTOK_POI else PlaceSource.PAGE)
+        val found = PlaceExtractor.extractAll(allText, poi = md?.place, poiSource = if (platform == Platform.TikTok) PlaceSource.TIKTOK_POI else PlaceSource.PAGE, author = md?.author)
         val ai = repo.aiAnalysis("${md?.title.orEmpty()} ${md?.caption.orEmpty()} $caption", url, found.map { it.name }.take(12))
         val doubtful = ai?.placeScores?.filterValues { it < app.nutkin.core.ai.AiChooser.PLACE_MIN_P }?.keys?.map { PlaceCandidate(it).key }?.toSet().orEmpty()
         val aiPlaces = ai?.places.orEmpty().filter { it.name.isNotBlank() }.map { ap ->

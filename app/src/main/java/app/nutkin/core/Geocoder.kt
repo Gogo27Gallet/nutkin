@@ -302,7 +302,10 @@ class Geocoder(
             return 2 * r * asin(sqrt(a.coerceIn(0.0, 1.0)))
         }
 
-        private val weakWords = setOf("restaurant", "ristorante", "restaurante", "resto", "cafe", "caffe", "bar", "the", "le", "la", "les", "il", "el", "da", "di", "de", "du", "des", "pizzeria", "trattoria", "osteria")
+        private val weakWords = setOf("restaurant", "ristorante", "restaurante", "resto", "cafe", "caffe", "bar", "the", "le", "la", "les", "il", "el", "da", "di", "de", "du", "des", "pizzeria", "trattoria", "osteria",
+            // types de lieux : ils ne distinguent pas « Karv Steakhouse » de « London Steakhouse Co »
+            "steakhouse", "steak", "house", "grill", "bistro", "bistrot", "brasserie", "bakery", "boulangerie", "patisserie",
+            "ramen", "sushi", "coffee", "shop", "kitchen", "izakaya", "taqueria", "rooftop", "cocktail", "wine", "pub")
 
         /** 1 = même nom ; 0,85 = l'un contient l'autre ; sinon recouvrement des mots et des bigrammes. */
         fun nameSimilarity(a: String, b: String): Double {
@@ -318,8 +321,11 @@ class Geocoder(
             val tb = fb.split(' ').filter { it !in weakWords }.toSet()
             val jaccard = if (ta.isEmpty() || tb.isEmpty()) 0.0 else ta.intersect(tb).size.toDouble() / ta.union(tb).size
             fun bigrams(s: String) = (0 until s.length - 1).map { s.substring(it, it + 2) }
-            val ba = bigrams(ca)
-            val bb = bigrams(cb).toMutableList()
+            // bigrammes sur les mots qui distinguent (sans « restaurant », « steakhouse »…) quand il en reste des deux côtés
+            val sa = ta.joinToString("").ifEmpty { ca }
+            val sb = tb.joinToString("").ifEmpty { cb }
+            val ba = bigrams(sa)
+            val bb = bigrams(sb).toMutableList()
             var common = 0
             for (g in ba) if (bb.remove(g)) common++
             val dice = if (ba.isEmpty()) 0.0 else 2.0 * common / (ba.size + common + bb.size)

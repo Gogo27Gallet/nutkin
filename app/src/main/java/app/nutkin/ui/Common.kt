@@ -354,6 +354,8 @@ fun PickCollectionSheet(current: Long?, collections: List<CollectionWithCount>, 
 fun CollectionEditorSheet(title: String, name: String, emoji: String, confirm: String, onConfirm: (String, String) -> Unit, onDismiss: () -> Unit) {
     var n by remember { mutableStateOf(name) }
     var e by remember { mutableStateOf(emoji) }
+    // l'emoji suit le nom (« Idées posters » → 🖼️) tant qu'on ne l'a pas choisi soi-même ; pas pour une playlist existante
+    var picked by remember { mutableStateOf(name.isNotBlank()) }
     NkSheet(onDismiss) {
         Text(title, style = NkText.title2, color = NK.ink)
         // aperçu en direct : l'emoji choisi (ou tapé) et le nom
@@ -361,9 +363,9 @@ fun CollectionEditorSheet(title: String, name: String, emoji: String, confirm: S
             EmojiTile(e, 56.dp, NK.surface)
             Text(n.ifBlank { "Nom de la playlist" }, style = NkText.title3, color = if (n.isBlank()) NK.faint else NK.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        NkField(n, { n = it }, "Nom de la playlist", tone = NK.surface)
-        Label("Un emoji pour la reconnaître")
-        EmojiChooser(e, { e = it })
+        NkField(n, { n = it; if (!picked) app.nutkin.core.EmojiGuess.forName(it)?.let { g -> e = g } }, "Nom de la playlist", tone = NK.surface)
+        Label(if (picked) "Un emoji pour la reconnaître" else "Emoji choisi d'après le nom, touche-en un autre si tu veux")
+        EmojiChooser(e, { e = it; picked = true })
         NkButton(confirm, { onConfirm(n, e) }, full = true, enabled = n.isNotBlank())
     }
 }

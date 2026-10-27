@@ -62,20 +62,23 @@
   }
 
   function num(x, d) { x = Number(x); return isFinite(x) ? x : d; }
-  function dpr() { return Math.max(1, Math.min(window.devicePixelRatio || 1, quality === 'lite' ? 1 : 1.5)); }
+  // net sur les écrans denses (jusqu'à 2,25×) ; « lite » reste à 1× pour les téléphones modestes
+  function dpr() { return Math.max(1, Math.min(window.devicePixelRatio || 1, quality === 'lite' ? 1 : 2.25)); }
 
   var C = {
     dark: {
       ink: '#FFF6EA', muted: '#D2C2AE', halo: '#1A120C', cluster: '#FF7A33', clusterText: '#FFFFFF',
       ring: 'rgba(255,122,51,0.3)', blue: '#5B8CFF', flag: '#3D7BFF',
       land: '#2C3D5B', water: '#15284C', water2: '#1A2F57', border: 'rgba(205,218,240,0.42)', label: '#E3E8F2', labelHalo: 'rgba(8,16,36,0.85)',
-      continent: 'rgba(214,224,242,0.55)', shadow: '#081226', highlight: '#5D7398', accent: '#24406F', bg: '#10234a', nkBorder: 'rgba(205,218,240,0.38)'
+      continent: 'rgba(240,226,206,0.5)', shadow: '#081226', highlight: '#5D7398', accent: '#24406F', bg: '#132530', nkBorder: 'rgba(240,226,206,0.28)',
+      landFill: '#332A22', lakeFill: '#132530', relief: 0.32
     },
     light: {
       ink: '#231C15', muted: '#7A6C5D', halo: '#FFFDF9', cluster: '#E8590C', clusterText: '#FFFFFF',
       ring: 'rgba(232,89,12,0.22)', blue: '#2F6BFF', flag: '#2F6BFF',
       land: null, water: '#C6D7EE', continent: 'rgba(60,72,96,0.45)', shadow: '#8C9AB3', highlight: '#FFFFFF', accent: '#9DB6DA',
-      label: '#1B2740', labelHalo: 'rgba(255,255,255,0.85)', bg: '#B9CCE8', nkBorder: 'rgba(40,56,92,0.35)'
+      label: '#3D3227', labelHalo: 'rgba(255,253,249,0.9)', bg: '#BFDDE6', nkBorder: 'rgba(110,90,66,0.35)',
+      landFill: '#F4ECDD', lakeFill: '#BFDDE6', relief: 0.3
     }
   };
   function darkLook() { return opts.dark || opts.mode === 'satellite'; }
@@ -280,7 +283,7 @@
       map.addLayer({
         id: 'nk-hillshade', type: 'hillshade', source: 'nk-dem', minzoom: 3,
         paint: { 'hillshade-exaggeration': opts.dark ? 0.45 : 0.3, 'hillshade-shadow-color': p.shadow, 'hillshade-highlight-color': p.highlight, 'hillshade-accent-color': p.accent }
-      }, 'nk-base');
+      }, 'nk-land');
     } catch (e) { }
   }
   function removeRelief() {
@@ -312,17 +315,20 @@
     ['Afrique', 18, 4], ['Europe', 15, 52], ['Asie', 90, 45], ['Amérique du Nord', -100, 45], ['Amérique du Sud', -60, -18],
     ['Océanie', 135, -25], ['Antarctique', 0, -78]
   ];
-  var FIRST_SOURCES = ['nk-base', 'nk-places'];
+  var FIRST_SOURCES = ['nk-land', 'nk-base', 'nk-places'];
   var COUNTRY_Z = [1.5, 2, 2.5, 3, 3.4], PLACE_Z = [2.8, 3.3];   // niveaux de basemap/labels.geojson (propriété z)
 
   function onlineNow() { return navigator.onLine !== false; }
 
   function rasterPaint() {
-    // les tuiles embarquées sont en demi-teintes bleues : désaturées (relief gris-bleu, comme une carte papier), plus
-    // claires en clair, assourdies en sombre ; l'orange des épingles reste la seule couleur vive
+    // le relief embarqué ne sert plus que de texture (ombres des montagnes) posée sur les terres vectorielles, nettes
     return darkLook()
-      ? { 'raster-brightness-min': 0.02, 'raster-brightness-max': 0.72, 'raster-saturation': -0.6, 'raster-contrast': 0.08 }
-      : { 'raster-brightness-min': 0.42, 'raster-brightness-max': 1, 'raster-saturation': -0.62, 'raster-contrast': 0.05 };
+      ? { 'raster-brightness-min': 0, 'raster-brightness-max': 0.75, 'raster-saturation': -1, 'raster-contrast': 0.2 }
+      : { 'raster-brightness-min': 0.15, 'raster-brightness-max': 1, 'raster-saturation': -1, 'raster-contrast': 0.25 };
+  }
+  function reliefOpacity(gone) {
+    var o = pal().relief;
+    return gone ? ['interpolate', ['linear'], ['zoom'], 3.4, o, 5, 0] : o;
   }
 
   function skySpec() {
@@ -357,11 +363,16 @@
       version: 8, name: 'nutkin-globe',
       projection: { type: 'globe' }, sky: skySpec(), glyphs: LOCAL_GLYPHS,
       sources: {
+        'nk-land': { type: 'geojson', data: BASE + 'basemap/land.geojson', tolerance: 0.6, buffer: 16 },
+        'nk-lakes': { type: 'geojson', data: BASE + 'basemap/lakes.geojson', tolerance: 0.6, buffer: 16 },
         'nk-base': { type: 'raster', tiles: [BASE + 'basemap/{z}/{x}/{y}.webp'], tileSize: 256, minzoom: 0, maxzoom: 3 }
       },
+      // la mer (fond), les terres et les lacs en vecteurs (côtes nettes à toute taille), le relief en texture légère
       layers: [
         { id: 'nk-bg', type: 'background', paint: { 'background-color': p.bg } },
-        { id: 'nk-base', type: 'raster', source: 'nk-base', paint: Object.assign({ 'raster-fade-duration': 0, 'raster-opacity-transition': { duration: 600, delay: 0 } }, rasterPaint()) }
+        { id: 'nk-land', type: 'fill', source: 'nk-land', paint: { 'fill-color': p.landFill, 'fill-antialias': true } },
+        { id: 'nk-lakes', type: 'fill', source: 'nk-lakes', paint: { 'fill-color': p.lakeFill } },
+        { id: 'nk-base', type: 'raster', source: 'nk-base', paint: Object.assign({ 'raster-opacity': reliefOpacity(false), 'raster-fade-duration': 0, 'raster-opacity-transition': { duration: 600, delay: 0 } }, rasterPaint()) }
       ]
     };
   }
@@ -403,6 +414,8 @@
     pset('nk-bg', 'background-color', p.bg);
     var rp = rasterPaint();
     Object.keys(rp).forEach(function (k) { pset('nk-base', k, rp[k]); });
+    pset('nk-base', 'raster-opacity', reliefOpacity(rasterGone));
+    pset('nk-land', 'fill-color', p.landFill); pset('nk-lakes', 'fill-color', p.lakeFill);
     pset('nk-borders', 'line-color', p.nkBorder);
     pset('nk-continents', 'text-color', p.continent);
     LABEL_IDS.forEach(function (id) { pset(id, 'text-color', p.label); pset(id, 'text-halo-color', p.labelHalo); });
@@ -425,8 +438,9 @@
     // le fond embarqué s'efface en douceur quand on s'approche (si le détail est là) ; sinon il reste, même flou
     if (gone !== rasterGone) {
       rasterGone = gone;
-      pset('nk-base', 'raster-opacity', gone ? ['interpolate', ['linear'], ['zoom'], 3.4, 1, 5, 0] : 1);
-      try { map.setLayerZoomRange('nk-base', 0, gone ? 5.5 : 24); } catch (e) { }
+      pset('nk-base', 'raster-opacity', reliefOpacity(gone));
+      ['nk-land', 'nk-lakes'].forEach(function (id) { pset(id, 'fill-opacity', gone ? ['interpolate', ['linear'], ['zoom'], 3.4, 1, 5, 0] : 1); });
+      ['nk-base', 'nk-land', 'nk-lakes'].forEach(function (id) { try { map.setLayerZoomRange(id, 0, gone ? 5.5 : 24); } catch (e) { } });
     }
   }
 
@@ -543,7 +557,7 @@
       if (gen !== detail.gen) return;
       for (var n = 0; i < flat.length && n < 24; n++, i++) {
         var l = flat[i];
-        addOne(l, l.type === 'line' && isBoundary(l) ? 'nk-borders' : (map.getLayer('nk-hillshade') ? 'nk-hillshade' : 'nk-base'));
+        addOne(l, l.type === 'line' && isBoundary(l) ? 'nk-borders' : (map.getLayer('nk-hillshade') ? 'nk-hillshade' : 'nk-land'));
       }
       if (i < flat.length) { setTimeout(chunk, 16); return; }
       finish();
@@ -658,7 +672,7 @@
     map = new maplibregl.Map({
       container: 'map', style: baseStyle(), center: opts.center, zoom: opts.zoom, pitch: opts.pitch, bearing: opts.bearing,
       minZoom: 0.6, maxZoom: 17, maxPitch: 50, attributionControl: false, dragRotate: true,
-      touchPitch: true, pitchWithRotate: true, fadeDuration: 0, antialias: false, pixelRatio: dpr(),
+      touchPitch: true, pitchWithRotate: true, fadeDuration: 0, antialias: quality !== 'lite', pixelRatio: dpr(),
       maxTileCacheSize: quality === 'lite' ? 40 : 80, refreshExpiredTiles: false, renderWorldCopies: false, trackResize: true,
       cancelPendingTileRequestsWhileZooming: true
     });

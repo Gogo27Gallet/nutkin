@@ -251,4 +251,24 @@ class PlaceExtractionTest {
         assertEquals(null, PlaceCategory.playlistKey(emptyList()))
         assertNotNull(PlaceCategory.hintFromText("best pizzerias in naples"))
     }
+
+    // ---------- compte de l'auteur ----------
+
+    @Test fun author_handle_is_the_venue() {
+        val c = PlaceExtractor.extractAll("The best steakhouse in london 🤩", g, author = "karv_london")
+        val sel = PlaceExtractor.defaultSelection(c)
+        val picked = c.filterIndexed { i, _ -> sel[i] }
+        assertEquals(listOf("Karv Steakhouse"), picked.map { it.name })
+        assertEquals("London", picked.first().context?.name?.let { if (it.equals("Londres", true)) "London" else it })
+    }
+
+    @Test fun creator_handle_is_not_a_venue() {
+        val c = PlaceExtractor.extractAll("Best brunch in Paris ☕", g, author = "foodie_paris")
+        assertTrue(c.none { it.kind == PlaceKind.VENUE })
+    }
+
+    @Test fun author_without_city_is_ignored() {
+        val c = PlaceExtractor.extractAll("Best ramen ever 🍜", g, author = "julie.cooks")
+        assertTrue(c.none { it.kind == PlaceKind.VENUE })
+    }
 }

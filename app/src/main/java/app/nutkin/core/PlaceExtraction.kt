@@ -95,7 +95,13 @@ internal object PlaceExtraction {
             "mirador|belvedere|viewpoint|lac|lake|lago|cascade|waterfall|cascata|mont|monte|ile|isla|ilha|isola|sushi|ramen|burger|kitchen|cuisine|deli|" +
             "grill|steakhouse|izakaya|bodega|chiringuito|shop|store|boutique|epicerie|cave|tea ?room|salon de the|cinema|theatre|teatro|opera|gare|station|aeroport|airport)\\b",
     )
-    private val venueCue = Regex("\\b(restaurants?|restos?|restau|bars?|cafes?|coffee|trattorias?|pizzerias?|brunch|eat|eats|manger|comer|mangiare|food|foodie|hotels?|spots?|adresses?|rooftops?|chez)\\b")
+    private val venueCue = Regex("\\b(restaurants?|restos?|restau|bars?|cafes?|coffee|trattorias?|pizzerias?|brunch|eat|eats|manger|comer|mangiare|food|foodie|hotels?|spots?|adresses?|rooftops?|chez|steak ?house|steaks?|burgers?|pizzas?|sushi|ramen|bakery|boulangerie|patisserie|bistrots?|bistros?|brasserie|tacos|diner|dinner|lunch|dejeuner|diner)\\b")
+
+    /** Type de lieu ajouté au nom tiré du compte (« karv_london » + « steakhouse » → « Karv Steakhouse »). */
+    private val venueType = Regex("\\b(steak ?house|pizzeria|trattoria|osteria|bistrot|bistro|brasserie|boulangerie|bakery|patisserie|ramen|izakaya|taqueria|rooftop|cafe|coffee shop|sushi bar|wine bar|cocktail bar)\\b")
+
+    /** Comptes de créateurs, pas de lieux (« foodie_paris », « eats.london ») : jamais lus comme un lieu. */
+    private val creatorWords = setOf("food", "foodie", "foodies", "eat", "eats", "eating", "travel", "travels", "traveler", "guide", "guides", "blog", "blogger", "life", "vlog", "tv", "tips", "best", "top", "spots", "explore", "explorer", "diaries", "daily", "with", "and", "by", "the", "my", "mes", "les", "le", "la")
 
     /** Mots minuscules admis dans un nom (« Pastéis de Belém », « Pizzeria da Remo », « Bar à vins »). */
     private val particles = setOf(
@@ -146,7 +152,7 @@ internal object PlaceExtraction {
 
     // ---------- entrée ----------
 
-    fun extract(text: String?, gaz: Gazetteer?, poi: Place?, poiSource: PlaceSource): List<PlaceCandidate> {
+    fun extract(text: String?, gaz: Gazetteer?, poi: Place?, poiSource: PlaceSource, author: String? = null): List<PlaceCandidate> {
         val src = text.orEmpty()
         val folded = Gazetteer.normalize(src.replace('#', ' '))
         val raws = ArrayList<Raw>()
@@ -234,6 +240,9 @@ internal object PlaceExtraction {
                 prevEnd = m.range.last + 1
             }
         }
+
+        // le compte de l'auteur, quand c'est le lieu lui-même : « karv_london » sous « The best steakhouse in london »
+        authorVenue(author, src, folded, gaz, globalHint, raws)?.let { raws += it }
 
         // villes, pays, destinations : hors des zones déjà lues comme lieux précis
         for (h in areaHits) {
@@ -508,6 +517,30 @@ internal object PlaceExtraction {
         if (words.first().firstOrNull { it.isLetter() }?.isLowerCase() == true && Gazetteer.normalize(words.first()) !in particles) return false
         val allow = if (venueHint || venueWord.containsMatchIn(f)) 1 else 0
         return lowerWords(s) <= allow
+    }
+
+    /**
+     * Le lieu tiré du compte de l'auteur, prudemment : seulement si le texte parle d'un endroit où manger ou boire, si le
+     * compte contient une ville (« karv_london ») et pas un mot de créateur (« foodie_paris »), et si aucun lieu précis
+     * n'a déjà été lu dans le texte. Le type cité (« steakhouse ») complète le nom pour le géocodage.
+     */
+    private fun authorVenue(author: String?, src: String, folded: String, gaz: Gazetteer?, hint: PlaceCategory?, raws: List<Raw>): Raw? {
+        val handle = author?.trim()?.removePrefix("@")?.replace(' ', '_')?.takeIf { it.length in 3..40 } ?: return null
+        if (handle.lowercase() in blockedHandles || !venueCue.containsMatchIn(folded)) return null
+        if (raws.any { it.kind == PlaceKind.VENUE && it.confidence >= 0.5f }) return null
+        val (name, ctx) = handleName(handle, gaz) ?: return null
+        if (ctx == null) return null
+        val words = Gazetteer.normalize(name).split(' ').filter { it.isNotEmpty() }
+        if (words.isEmpty() || words.size > 3 || words.any { it in creatorWords }) return null
+        val type = venueType.find(folded)?.value?.replace(" ", "")?.takeIf { t -> words.none { it == t } }
+        val full = if (type != null) name + " " + type.replaceFirstChar { it.titlecase() } else name
+        val pos = Gazetteer.normalize(src).indexOf(Gazetteer.normalize(ctx)).takeIf { it >= 0 } ?: 0
+        return Raw(
+            name = full, start = -1, end = -1, line = -1, source = PlaceSource.MENTION, confidence = 0.62f,
+            category = hint ?: PlaceCategory.OTHER,
+            context = gaz?.let { areaHitFor(ctx, it, pos) },
+            fromHandle = true,
+        )
     }
 
     /** « tonnarello_roma » → « Tonnarello » + contexte « Roma » ; « le.comptoir.paris » → « Le Comptoir » + « Paris ». */

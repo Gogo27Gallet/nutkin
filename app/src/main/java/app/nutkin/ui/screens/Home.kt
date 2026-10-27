@@ -77,7 +77,7 @@ enum class HomeTool(val label: String, val emoji: String) {
 }
 
 private enum class LibTab(val label: String) { Lists("Listes"), Places("Lieux"), Favorites("Favoris"), Recent("Récents") }
-private enum class ListOrder(val label: String) { Default("Ordre de la bibliothèque"), Fullest("Les plus remplies"), Az("De A à Z") }
+private enum class ListOrder(val label: String) { Recent("Derniers ajouts en premier"), Default("Ordre de la bibliothèque"), Fullest("Les plus remplies"), Az("De A à Z") }
 
 /** « 12 trouvailles · 5 lieux » */
 fun countsLine(saves: Int, places: Int): String =
@@ -111,7 +111,7 @@ fun HomeScreen(
     val actions = rememberSaveActions()
     val haptics = rememberHaptics()
     var tab by rememberSaveable { mutableStateOf(LibTab.Lists) }
-    var order by rememberSaveable { mutableStateOf(ListOrder.Default) }
+    var order by rememberSaveable { mutableStateOf(ListOrder.Recent) }
     var ordering by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
     var showHow by remember { mutableStateOf(false) }
@@ -152,6 +152,11 @@ fun HomeScreen(
     }
     val recap = remember(saves, index) { weekRecap(saves, index) }
     val lists = when (order) {
+        // la playlist qui vient de recevoir quelque chose en haut ; les vides ensuite, dans l'ordre de la bibliothèque
+        ListOrder.Recent -> {
+            val last = saves.groupBy { it.collectionId }.mapValues { (_, l) -> l.maxOf { it.createdAt } }
+            state.collections.sortedByDescending { last[it.id] ?: Long.MIN_VALUE }
+        }
         ListOrder.Default -> state.collections
         ListOrder.Fullest -> state.collections.sortedByDescending { it.count }
         ListOrder.Az -> state.collections.sortedBy { it.name.lowercase() }
@@ -241,7 +246,7 @@ fun HomeScreen(
             item { SectionLink("Bibliothèque", Modifier.padding(horizontal = 20.dp).enter(300, 12.dp), onClick = onAll) }
             item {
                 LazyRow(Modifier.enter(340, 12.dp), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { OutlineChip("", order != ListOrder.Default, { ordering = true }, icon = "tune") }
+                    item { OutlineChip("", order != ListOrder.Recent, { ordering = true }, icon = "tune") }
                     items(LibTab.entries.filter { app.nutkin.core.Features.PLACES || it != LibTab.Places }) { t ->
                         OutlineChip(
                             t.label, tab == t, { tab = t },
