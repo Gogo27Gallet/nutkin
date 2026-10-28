@@ -85,7 +85,8 @@ private fun scopeName(id: Long, collections: List<CollectionWithCount>) =
 
 /**
  * « Décider » : Nutkin tire au sort une trouvaille (à faire) de la playlist, avec un petit mélange de cartes.
- * « On le fait ? » l'ouvre, « Autre » relance, « C'est fait » la coche et relance.
+ * Il se contente de trouver la vidéo : « Ouvrir la fiche » mène à sa page (nom, ouvrir dans TikTok…), « Autre » relance,
+ * « C'est fait » la coche et relance.
  */
 @Composable
 fun DecideScreen(collectionId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit, seed: Long? = null) {
@@ -175,7 +176,7 @@ fun DecideScreen(collectionId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit,
             }
             val s = shown
             Column(Modifier.padding(horizontal = 20.dp).padding(bottom = bottomInset()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                NkButton(tr("On le fait ?", "Shall we?"), { s?.let { onOpen(it.id) } }, full = true, enabled = s != null && !spinning, icon = "play_arrow")
+                NkButton(tr("Ouvrir la fiche", "Open details"), { s?.let { onOpen(it.id) } }, full = true, enabled = s != null && !spinning, icon = "north_east")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NkButton(tr("Autre", "Another"), { roll++ }, variant = ButtonVariant.Secondary, size = ButtonSize.Md, icon = "shuffle", enabled = !spinning && pool.size > 1, modifier = Modifier.weight(1f))
                     NkButton(tr("C'est fait", "Done it"), { s?.let { flags.setDone(it, true) }; roll++ }, variant = ButtonVariant.Secondary, size = ButtonSize.Md, icon = "check", enabled = s != null && !spinning, modifier = Modifier.weight(1f))
@@ -190,7 +191,11 @@ fun DecideScreen(collectionId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit,
 /** Pourquoi une trouvaille est proposée au ménage. */
 data class CleanItem(val save: SaveEntity, val reason: String, val emoji: String)
 
-/** Doublons (même titre ou même lien à peu de chose près), liens morts, trouvailles anciennes jamais faites, exemples. */
+/**
+ * Ce qui mérite d'abord un coup d'œil : exemples, doublons (même titre ou même lien à peu de chose près), liens morts,
+ * trouvailles anciennes jamais faites. Ensuite toutes les autres trouvailles pas encore passées en revue : la pile n'est
+ * vide que quand on a tout trié (ce qu'on garde ne revient plus).
+ */
 fun cleanCandidates(saves: List<SaveEntity>, kept: Set<String>, done: (SaveEntity) -> Boolean, now: Long = System.currentTimeMillis()): List<CleanItem> {
     val out = LinkedHashMap<Long, CleanItem>()
     saves.filter { it.isExample }.forEach { out[it.id] = CleanItem(it, tr("Exemple", "Example"), "🧪") }
@@ -198,6 +203,7 @@ fun cleanCandidates(saves: List<SaveEntity>, kept: Set<String>, done: (SaveEntit
     byTitle.values.filter { it.size > 1 }.forEach { g -> g.sortedBy { it.createdAt }.drop(1).forEach { out.putIfAbsent(it.id, CleanItem(it, tr("Doublon possible", "Possible duplicate"), "👯")) } }
     saves.filter { it.metaStatus == MetaStatus.FAILED && it.thumbnailUrl == null && it.title.isBlank() }.forEach { out.putIfAbsent(it.id, CleanItem(it, tr("Aperçu introuvable", "Preview not found"), "🕳️")) }
     saves.filter { now - it.createdAt > 90 * DAY_MS && !done(it) }.forEach { out.putIfAbsent(it.id, CleanItem(it, tr("Rangé ${ageLabel(it.createdAt, now)}", "Saved ${ageLabel(it.createdAt, now)}"), "🕸️")) }
+    saves.sortedBy { it.createdAt }.forEach { out.putIfAbsent(it.id, CleanItem(it, tr("Toujours utile ?", "Still useful?"), "🤔")) }
     return out.values.filterNot { it.save.id.toString() in kept }
 }
 
@@ -227,7 +233,7 @@ fun CleanScreen(collectionId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) 
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             ToolHeader(
                 tr("Nettoyer", "Tidy up"),
-                if (items.isEmpty()) tr("Rien à trier dans ${scopeName(collectionId, collections)}", "Nothing to tidy in ${scopeName(collectionId, collections)}") else tr("${items.size} à revoir : doublons, liens morts, vieilles idées", "${items.size} to review: duplicates, dead links, old ideas"),
+                if (items.isEmpty()) tr("Rien à trier dans ${scopeName(collectionId, collections)}", "Nothing to tidy in ${scopeName(collectionId, collections)}") else tr("${items.size} à trier · doublons et vieilles idées d'abord", "${items.size} to sort · duplicates and old ideas first"),
                 "🧹", onBack,
             )
             if (total > 0 && items.isNotEmpty()) {
@@ -240,7 +246,7 @@ fun CleanScreen(collectionId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) 
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
-                if (saves != null && items.isEmpty()) EmptyState("✨", tr("Tout est propre", "All clean"), tr("Plus de doublons ni de vieilles idées oubliées. Reviens dans quelques semaines.", "No more duplicates or forgotten old ideas. Come back in a few weeks."), action = tr("Retour", "Back"), onAction = onBack)
+                if (saves != null && items.isEmpty()) EmptyState("✨", tr("Tout est propre", "All clean"), tr("Tu as tout passé en revue. Reviens quand tu auras rangé de nouvelles trouvailles.", "You've been through everything. Come back once you've saved some new finds."), action = tr("Retour", "Back"), onAction = onBack)
                 items.take(3).reversed().forEachIndexed { i, c ->
                     val depth = minOf(items.size, 3) - 1 - i
                     key(c.save.id) {

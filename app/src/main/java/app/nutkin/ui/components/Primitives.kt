@@ -162,7 +162,7 @@ fun NkButton(
             .clip(NkShapes.pill)
             .background(color)
             .clickable(source, null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = if (size == ButtonSize.Lg) 28.dp else 20.dp),
+            .padding(horizontal = if (size == ButtonSize.Lg) 20.dp else 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
