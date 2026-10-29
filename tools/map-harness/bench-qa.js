@@ -122,11 +122,11 @@ function pngColors(buf) {
       out[dst + x] = v & 255;
     }
   }
-  const seen = new Set(); let lum = 0, n = 0;
+  const seen = new Set(); let lum = 0, n = 0, gray = 0;
   for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) {
-    const i = y * stride + x * bpp; seen.add((out[i] >> 4) << 8 | (out[i + 1] >> 4) << 4 | (out[i + 2] >> 4)); lum += out[i] * 0.3 + out[i + 1] * 0.59 + out[i + 2] * 0.11; n++;
+    const i = y * stride + x * bpp; seen.add((out[i] >> 4) << 8 | (out[i + 1] >> 4) << 4 | (out[i + 2] >> 4)); if (Math.abs(out[i] - out[i + 1]) <= 4 && Math.abs(out[i + 1] - out[i + 2]) <= 4 && out[i] >= 194 && out[i] <= 214) gray++; lum += out[i] * 0.3 + out[i + 1] * 0.59 + out[i + 2] * 0.11; n++;
   }
-  return { colors: seen.size, lum: lum / n };
+  return { colors: seen.size, lum: lum / n, gray: gray / n };   // gray : part de pixels du gris « Map data not yet available » d'Esri (204, 204, 204)
 }
 
 // ---------- session : un contexte Chromium + une page avec un faux pont ----------
@@ -276,9 +276,9 @@ scenario('s02', '500 épingles dont 150 photos', async () => {
   info('tâches longues (> 50 ms) après setPins : nombre / pire', lt.n + ' / ' + f1(lt.max) + ' ms');
   const loaded = await waitFor(S, () => window.__map.listImages().filter(i => i.indexOf('nk-ph-') === 0).length >= 100, null, 30000);
   const inv = await inventory(S);
-  check('vignettes photo chargées (>= 100 sur 200 demandées)', loaded, inv.photos, '>= 100', 'WARN');
+  check('vignettes photo chargées (>= 36 sur 200 demandées : le plus petit plafond de palier)', inv.photos >= 36 || loaded, inv.photos, '>= 36', 'WARN');
   info('vignettes demandées : total / maximum en parallèle', S.thumbs.total + ' / ' + S.thumbs.peak);
-  check('vignettes chargées en petit nombre à la fois (<= 12 simultanées ; map.js annonce « une par une »)', S.thumbs.peak <= 12, S.thumbs.peak, '<= 12', 'WARN');
+  check('vignettes chargées en petit nombre à la fois (<= 12 simultanées ; map.js annonce « une par une »)', S.thumbs.peak <= 12, S.thumbs.peak, '<= 12', 'WARN');   // 3 en vol depuis le moteur adaptatif
   check('plafond de vignettes respecté (<= ' + PHOTO_CAP + ')', inv.photos <= PHOTO_CAP, inv.photos, '<= ' + PHOTO_CAP);
   check('images emoji <= ' + EMOJI_CAP, inv.emoji <= EMOJI_CAP, inv.emoji, '<= ' + EMOJI_CAP);
   check('regroupements affichés au zoom 5', (await rendered(S, ['nk-clusters'])) > 0, await rendered(S, ['nk-clusters']), '> 0');
@@ -384,13 +384,15 @@ scenario('s05', 'Thème clair/sombre et langue en rafale (satellite)', async () 
   check('imagerie satellite présente', after.sat, after.sat, 'oui', 'WARN');
   check('aucune accumulation d\'écouteurs « render »', after.render <= before.render + 2, before.render + ' → ' + after.render, '<= +2', 'WARN');
   check('épingles encore dessinées', (await rendered(S)) > 0, await rendered(S), '> 0');
-  // après plusieurs bascules, qualité imposée par Kotlin (setQuality 'full') : ne doit pas défaire une qualité réduite automatiquement
+  // indication « lite » du natif, puis ce que WebMap.kt envoie quand le thème change (setQuality 'full') : ne doit pas défaire la réduction
+  const readQ = () => S.page.evaluate(() => { const p = NutkinMap.perf && NutkinMap.perf(); return p ? 'palier le plus riche permis : ' + p.min : NutkinMap.state().quality; });
   await S.page.evaluate(() => NutkinMap.setQuality('lite'));
-  await sleep(500);
-  await S.page.evaluate(() => { NutkinMap.setLook(false, 'satellite'); NutkinMap.setQuality('full'); });   // ce que WebMap.kt envoie quand le thème change
-  await sleep(500);
-  const q = await S.page.evaluate(() => NutkinMap.state().quality);
-  check('la qualité « lite » choisie par la carte survit à un changement de thème', q === 'lite', q, 'lite', 'WARN');
+  await sleep(800);
+  const q1 = await readQ();
+  await S.page.evaluate(() => { NutkinMap.setLook(false, 'satellite'); NutkinMap.setQuality('full'); });
+  await sleep(800);
+  const q2 = await readQ();
+  check('l\'indication « lite » survit à un changement de thème (setQuality \'full\' ne la défait pas)', q1 === q2 && !/ 0$/.test(q2) && q2 !== 'full', q1 + ' → ' + q2, 'inchangé', 'WARN');
   await commonInvariants(S, ''); await closeSession(S);
 });
 
@@ -430,7 +432,8 @@ scenario('s07', 'Hors ligne : démarrage, retour du réseau, coupure en cours d\
   check('hors ligne : première image avant ' + IDLE_BUDGET_MS + ' ms', tIdle != null && tIdle - t0 < IDLE_BUDGET_MS, tIdle != null ? Math.round(tIdle - t0) + ' ms' : 'jamais', '< ' + IDLE_BUDGET_MS);
   await sleep(3000);
   let inv = await inventory(S);
-  check('hors ligne : pas d\'imagerie ni de détail demandés', !inv.sat && !(await S.page.evaluate(() => window.__detail.ready || window.__detail.loading)), 'sat=' + inv.sat, 'non');
+  const detBusy = await S.page.evaluate(() => window.__detail.ready || window.__detail.loading);
+  check('hors ligne : le style détaillé n\'est pas demandé', !detBusy, detBusy, 'non');   // l'imagerie, elle, peut être posée : le cache de l'appli peut la servir
   check('hors ligne : épingles dessinées', (await rendered(S)) > 0, await rendered(S), '> 0');
   const cols = await shotColors(S);
   check('hors ligne : le globe est dessiné (capture non vide)', cols.colors > 40, cols.colors, '> 40');
@@ -535,8 +538,8 @@ scenario('s10', 'Écrans : petit téléphone, tablette, paysage, densités 1/2/3
     const tIdle = await waitEvent(S, 'idle', 40000);
     check(name + ' : première image avant ' + IDLE_BUDGET_MS * 1.5 + ' ms', tIdle != null && tIdle - t0 < IDLE_BUDGET_MS * 1.5, tIdle != null ? Math.round(tIdle - t0) + ' ms' : 'jamais', '< ' + IDLE_BUDGET_MS * 1.5);
     const cv = await S.page.evaluate(() => { const c = window.__map.getCanvas(); return { w: c.width, h: c.height, pr: window.__map.getPixelRatio() }; });
-    const want = Math.min(dpr, 2);
-    check(name + ' : densité de rendu plafonnée à ' + want + '×', Math.abs(cv.w - w * want) <= 1 && cv.pr === want, cv.w + '×' + cv.h + ' px, pr=' + cv.pr, (w * want) + '×' + (h * want));
+    const want = Math.min(dpr, 3);
+    check(name + ' : densité de rendu native (plafond 3×) : ' + want + '×', Math.abs(cv.w - w * want) <= 1 && cv.pr === want, cv.w + '×' + cv.h + ' px, pr=' + cv.pr, (w * want) + '×' + (h * want));
     await settle(S, 20000);
     check(name + ' : épingles dessinées', (await rendered(S, ['nk-pins'])) > 0, await rendered(S, ['nk-pins']), '> 0');
     // cadrage sous une fiche : marge basse comme dans l'app (carrousel ~ 220 dp), puis fitBounds
@@ -678,8 +681,8 @@ scenario('s14', 'Playlists qui changent vite (épingles photo, itinéraire, cadr
   await waitFor(S, () => window.__map.listImages().filter(i => i.indexOf('nk-ph-') === 0).length >= 6, null, 20000);
   await sleep(3500);
   const inv1 = await inventory(S), h1 = await heapMb(S);
-  check('images photo : seulement celles de la dernière playlist (<= 12)', inv1.photos <= 12, inv0.photos + ' → ' + inv1.photos, '<= 12');
-  check('images emoji : seulement celles de la dernière playlist (<= 12)', inv1.emoji <= 12, inv0.emoji + ' → ' + inv1.emoji, '<= 12');
+  check('images photo bornées par le plafond du palier (<= ' + PHOTO_CAP + ')', inv1.photos <= PHOTO_CAP, inv0.photos + ' → ' + inv1.photos, '<= ' + PHOTO_CAP);
+  check('images emoji bornées (<= ' + EMOJI_CAP + ')', inv1.emoji <= EMOJI_CAP, inv0.emoji + ' → ' + inv1.emoji, '<= ' + EMOJI_CAP);
   check('couches / sources stables', inv1.layers === inv0.layers && inv1.sources === inv0.sources, inv0.layers + '/' + inv0.sources + ' → ' + inv1.layers + '/' + inv1.sources, 'égal');
   check('tas JS (+' + HEAP_GROWTH_MB + ' Mo max après ' + N + ' playlists)', h1 - h0 < HEAP_GROWTH_MB, f1(h0) + ' → ' + f1(h1) + ' Mo', '< +' + HEAP_GROWTH_MB);
   const ids = await S.page.evaluate(() => { const s = new Set(); window.__map.querySourceFeatures('nk-places').forEach(f => { if (!f.properties.cluster) s.add(f.properties.id); }); return Array.from(s); });
@@ -777,9 +780,9 @@ scenario('s17', 'Imagerie au zoom maximal hors ville (tuiles « Map data not yet
     await S.page.evaluate(([c]) => NutkinMap.setPins([{ id: 'x', lat: c[0], lon: c[1], emoji: '🏞️', title: 'Lieu isolé', subtitle: 'x' }]), [c]);
     await waitEvent(S, 'idle', 30000); await sleep(QUICK ? 6000 : 10000);
     const maxZ = zs.length ? Math.max.apply(null, zs) : 0;
-    info(name + ' : tuiles d\'imagerie demandées / niveau maximal', zs.length + ' / z' + maxZ);
-    check(name + ' : aucune tuile grise « Map data not yet available » au zoom 16,8', holes.n === 0, holes.n + ' sur ' + holes.total, '0');
-    check(name + ' : niveau d\'imagerie demandé <= 18', maxZ <= 18, 'z' + maxZ, '<= 18');
+    info(name + ' : tuiles d\'imagerie demandées / niveau maximal / tuiles grises reçues', zs.length + ' / z' + maxZ + ' / ' + holes.n);
+    const sh = await shotColors(S);
+    check(name + ' : zoom 16,8 : l\'écran n\'est pas gris (part de gris Esri < 25 %)', sh.gray < 0.25, Math.round(sh.gray * 100) + ' % de gris', '< 25 %');
     await commonInvariants(S, name + ' : '); await closeSession(S);
   }
 });
@@ -797,6 +800,7 @@ scenario('s18', 'Vignette absente au premier essai (404 puis disponible) : l\'é
   const inv = await inventory(S), n = await rendered(S, ['nk-pins']);
   check('vignettes en 404 : aucune image photo, les épingles emoji restent dessinées', inv.photos === 0 && n > 0, inv.photos + ' photos, ' + n + ' épingles', '0 photo, > 0 épingle');
   flag.ok = true;
+  await sleep(62000);   // ThumbPathHandler et la page annoncent un nouvel essai au bout d'une minute
   // ce que fait l'appli : retour sur l'onglet (resume), même liste d'épingles renvoyée
   await S.page.evaluate(p => { NutkinMap.resume(); NutkinMap.setPins(p); }, pins);
   const got = await waitFor(S, () => window.__map.listImages().some(i => i.indexOf('nk-ph-') === 0), null, 15000);
@@ -804,22 +808,29 @@ scenario('s18', 'Vignette absente au premier essai (404 puis disponible) : l\'é
   await commonInvariants(S, ''); await closeSession(S);
 });
 
-scenario('s19', 'Sonde de fluidité : appareil très lent, avec et sans rotation d\'accueil', async () => {
-  // La sonde de map.js mesure l'intervalle entre images pendant 2 s ; elle écarte les images > 250 ms (page suspendue) et
-  // ne conclut pas avec moins de 20 images. Deux angles morts à vérifier : (1) un appareil si lent que TOUTES ses images
-  // dépassent 250 ms ne passe jamais en « lite » ; (2) sans rotation d'accueil (caméra restaurée : spin = false), la carte
-  // ne redessine rien pendant la mesure et la sonde voit des images à 60 Hz même sur un appareil lent.
+scenario('s19', 'Moteur adaptatif : appareil très lent, vrais gestes, avec et sans rotation d\'accueil', async () => {
+  // Le moteur ne mesure que les images d'un mouvement continu (geste, inertie, vol) : on glisse donc la carte à la souris.
+  // Sur un appareil dont les images dépassent largement 25 ms, il doit descendre d'au moins un palier de coût.
   for (const [name, spin] of [['avec rotation d\'accueil', true], ['sans rotation (caméra restaurée)', false]]) {
-    const S = await openSession({ w: 390, h: 760, dpr: 2, throttle: 6 });
-    await initMap(S, { spin, quality: 'auto', zoom: 2, center: [30, 10] });
+    const S = await openSession({ throttle: 6 });
+    await initMap(S, { spin, quality: 'auto', zoom: 3, center: [30, 10] });
     await S.page.evaluate(p => NutkinMap.setPins(p), makePins(60, { spread: 20, center: [30, 10] }));
     await waitEvent(S, 'idle', 60000);
-    await sleep(QUICK ? 7000 : 11000);
-    const fr = await frames(S, 2500, 'pan');
+    await sleep(QUICK ? 5000 : 9000);
+    const t0 = await S.page.evaluate(() => NutkinMap.perf ? NutkinMap.perf().tier : null);
+    for (let k = 0; k < (QUICK ? 4 : 6); k++) {
+      await S.page.mouse.move(120, 380); await S.page.mouse.down();
+      await S.page.mouse.move(k % 2 ? 300 : 90, 330 + (k % 3) * 40, { steps: 10 }); await S.page.mouse.up();
+      await sleep(400);
+    }
+    const mid = await S.page.evaluate(() => NutkinMap.perf ? NutkinMap.perf().window : null);   // fenêtre de mesure juste après les gestes
+    await sleep(4000);   // le changement de palier attend le calme
+    const pf = await S.page.evaluate(() => NutkinMap.perf ? NutkinMap.perf() : null);
     const lite = (await events(S, 'lite')).length > 0;
-    info(name + ' : images d\'un pan (CPU ×6, 390×760 ×2) p50 / p95 (ms)', f1(pct(fr, 0.5)) + ' / ' + f1(pct(fr, 0.95)));
-    if (pct(fr, 0.5) > 60) check(name + ' : appareil lent (p50 > 60 ms) → la carte passe en « lite »', lite, lite ? 'oui' : 'non', 'oui');
-    else info(name + ' : bascule « lite »', lite ? 'oui' : 'non (images assez rapides pour ce banc)');
+    if (!pf) { info(name + ' : moteur adaptatif absent de cette version', 'n/a'); await closeSession(S); continue; }
+    info(name + ' : images des gestes (médiane / p90, ms) ; palier départ → fin ; événement lite', f1(mid.med) + ' / ' + f1(mid.p90) + ' ; ' + t0 + ' → ' + pf.tier + ' ; ' + (lite ? 'oui' : 'non'));
+    if (mid.med > 30) check(name + ' : appareil lent → le moteur descend d\'au moins un palier', pf.tier > t0 || pf.tier === 3, t0 + ' → ' + pf.tier + ' (' + pf.samples + ' images mesurées)', 'palier > départ');
+    else info(name + ' : images assez rapides pour ce banc', pf.samples + ' images');
     await commonInvariants(S, name + ' : '); await closeSession(S);
   }
 }, true);

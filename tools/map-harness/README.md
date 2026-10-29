@@ -97,9 +97,9 @@ dépassée sur matériel émulé, **INFO** = mesure seule ; code de sortie 1 s'i
 | s14 | 120 playlists qui se succèdent (épingles photo, itinéraire, cadrage, sélection) | images ≤ celles de la dernière playlist, couches / sources stables, tas JS stable |
 | s15 | données invalides (coordonnées hors limites, textes de 20 000 caractères, emoji ZWJ, 2 000 épingles, NaN…) | aucune exception, une épingle valide se dessine encore |
 | s16 | endurance : 8 × (15 × 150 épingles, vols, thèmes, pauses) | pente du tas JS, couches / sources / images bornées (les écouteurs JS sont seulement mesurés) |
-| s17 | zoom maximal hors des villes (Bali, Atlas, Islande) | niveau d'imagerie demandé ≤ 18, aucune tuile grise « Map data not yet available » (Esri répond 200 hors couverture) |
+| s17 | zoom maximal hors des villes (Bali, Atlas, Islande) | l'écran n'est pas gris : Esri répond 200 + tuile grise « Map data not yet available » hors couverture (détecté sur la capture) |
 | s18 | vignette en 404 puis disponible | l'épingle photo finit par remplacer l'emoji (la page doit redemander) |
-| s19 | appareil très lent (CPU ×6, 390×760 ×2), avec et sans rotation d'accueil | la sonde de fluidité fait passer la carte en « lite » |
+| s19 | appareil très lent (CPU ×6), vrais gestes à la souris, avec et sans rotation d'accueil | le moteur adaptatif descend d'au moins un palier de coût |
 
 **Les chiffres de temps sont relatifs** : WebGL logiciel sur un processeur de serveur, partagé entre Chromium, son processus GPU logiciel,
 les workers de MapLibre et, parfois, d'autres bancs lancés en même temps. Ils servent à comparer deux versions de la carte sur la même
