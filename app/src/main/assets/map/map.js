@@ -68,6 +68,15 @@
   }
 
   function num(x, d) { x = Number(x); return isFinite(x) ? x : d; }
+  /** Latitude / longitude bornées à ±90 / ±180 (MapLibre lève « Invalid LngLat object » au-delà ; une latitude de 95° empêchait même la carte de naître). */
+  function nlat(x, d) { return Math.max(-90, Math.min(90, num(x, d))); }
+  function nlon(x, d) { return Math.max(-180, Math.min(180, num(x, d))); }
+  /** Coordonnée utilisable telle quelle (nombre ou texte numérique, dans les limites) : sinon l'appel est ignoré, jamais une exception. */
+  function okLL(lat, lon) {
+    if (lat == null || lon == null || lat === '' || lon === '') return false;
+    lat = Number(lat); lon = Number(lon);
+    return isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+  }
   // densité native, plafonnée à 3 (au-delà, le gain ne se voit plus ; en dessous la WebView étire l'image : étiquettes et routes
   // floues sur un grand téléphone). Identique à tous les paliers : pour gagner en vitesse le moteur coupe des détails, jamais
   // des pixels (une carte floue est pire qu'une carte sobre).
@@ -98,7 +107,11 @@
   function webglOk() {
     try {
       var c = document.createElement('canvas');
-      return !!(c.getContext('webgl2') || c.getContext('webgl'));
+      var gl = c.getContext('webgl2') || c.getContext('webgl');
+      if (!gl) return false;
+      // ce contexte de test ne sert qu'à savoir si WebGL existe : on le rend tout de suite (la WebView en limite le nombre)
+      try { var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) { }
+      return true;
     } catch (e) { return false; }
   }
 
@@ -203,10 +216,13 @@
     if (!ph || ph.state || !map) return;
     ph.state = 'loading'; photoInflight++;
     var img = new Image();
+    var over = false, guard = null;
     function done(ok) {
+      if (over) return;                                    // une seule fin par requête (réponse ou minuterie)
+      over = true; clearTimeout(guard);
       photoInflight = Math.max(0, photoInflight - 1);
       if (!map || photos[id] !== ph) { kickPhotos(); return; }      // plus voulue entre-temps
-      if (!ok) { ph.state = 'fail'; ph.failAt = performance.now(); kickPhotos(); return; }
+      if (!ok) { ph.state = 'fail'; ph.failAt = performance.now(); retryPhotosLater(); kickPhotos(); return; }
       ph.img = img; ph.state = 'ready';
       later(drawReadyPhoto);
       kickPhotos();
@@ -217,7 +233,15 @@
       else done(true);
     };
     img.onerror = function () { done(false); };
+    // une requête qui ne finit jamais ne doit pas garder l'un des 3 créneaux : au bout de 15 s on l'abandonne (réessai dans une minute)
+    guard = setTimeout(function () { img.onload = img.onerror = null; try { img.src = ''; } catch (e) { } done(false); }, 15000);
     img.src = ph.url;
+  }
+  /** Une vignette en échec (404 : aperçu pas encore prêt) est redemandée au bout d'une minute, même sans nouvel appel du natif. */
+  var photoRetry = null;
+  function retryPhotosLater() {
+    clearTimeout(photoRetry);
+    photoRetry = setTimeout(function () { photoRetry = null; if (!paused) kickPhotos(); }, 60500);
   }
   /** Dessine UNE photo décodée (≈ 1 à 3 ms) ; later() en enchaîne autant que le budget de la tranche le permet. */
   function drawReadyPhoto() {
@@ -229,7 +253,7 @@
         var out = drawPhotoPin(ph.img, ph.emoji);
         if (!map.hasImage(id)) map.addImage(id, out.data, { pixelRatio: out.ratio });
         ph.state = 'ok';
-      } catch (e) { ph.state = 'fail'; ph.failAt = performance.now(); }
+      } catch (e) { ph.state = 'fail'; ph.failAt = performance.now(); retryPhotosLater(); }
       ph.img = null;
       photoDirty = true;
       break;
@@ -277,7 +301,9 @@
       .forEach(function (id) { if (n < cap) { keep[id] = true; n++; } });
     Object.keys(photos).forEach(function (id) {
       var ph = photos[id];
-      if (keep[id]) { if (seen[id]) ph.used = now; return; }
+      // échec ancien (≥ 60 s) : on oublie l'entrée, elle est recréée plus bas et la vignette est redemandée
+      var retry = ph.state === 'fail' && seen[id] && now - ph.failAt >= 60000;
+      if (keep[id] && !retry) { if (seen[id]) ph.used = now; return; }
       if (ph.state === 'fail' && seen[id] && now - ph.failAt < 60000) return;       // on réessaiera dans une minute
       if (ph.state === 'ok') { try { map.removeImage(id); } catch (e) { } photoDirty = true; }
       delete photos[id];
@@ -291,10 +317,20 @@
   }
 
   /** Ajoute les images d'emoji manquantes (peu coûteux : la goutte est en cache) ; au-delà du plafond, retire celles qui ne servent plus. */
+  var FALLBACK_EMOJI = '📍', iconAllowed = null;   // iconAllowed : null tant que le plafond n'est pas atteint, sinon { id d'image : true }
   function syncImages() {
     var want = {};
     pins.forEach(function (p) { want[iconId(p.emoji)] = p.emoji; });
-    var ids = Object.keys(want).slice(0, MAX_IMAGES);
+    // plafond respecté jusque dans styleimagemissing : au-delà de MAX_IMAGES emojis différents, les derniers partagent l'épingle 📍
+    // (réservée) au lieu d'ajouter une image chacun ; une épingle sans image serait invisible, donc on ne la laisse jamais sans icône
+    var fb = iconId(FALLBACK_EMOJI), ids = Object.keys(want);
+    if (ids.length > MAX_IMAGES) {
+      ids = ids.filter(function (id) { return id !== fb; }).slice(0, MAX_IMAGES - 1).concat(fb);
+      want[fb] = FALLBACK_EMOJI;
+      iconAllowed = {};
+      ids.forEach(function (id) { iconAllowed[id] = true; });
+      Object.keys(want).forEach(function (id) { if (!iconAllowed[id]) delete want[id]; });
+    } else iconAllowed = null;
     ids.forEach(function (id) {
       if (!map.hasImage(id)) { var img = drawPin(want[id]); map.addImage(id, img.data, { pixelRatio: img.ratio }); }
     });
@@ -305,13 +341,14 @@
   // Chaque épingle a un numéro stable : l'état « choisie » (feature-state) s'en sert, sans recalculer les regroupements ni recharger les tuiles.
   var pinNums = {}, pinNumNext = 1, pinById = {};
   function pinNum(id) { return pinNums[id] || (pinNums[id] = pinNumNext++); }
+  function pinIcon(p) { var id = iconId(p.emoji); return iconAllowed && !iconAllowed[id] ? iconId(FALLBACK_EMOJI) : id; }
   function pinFeature(p) {
     var ph = '';
     if (p.photo) { var e = photos[p.pid]; if (e && e.state === 'ok') ph = p.pid; }
     return {
       type: 'Feature', id: pinNum(p.id),
       geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
-      properties: { id: p.id, name: p.title, cat: p.subtitle, icon: iconId(p.emoji), ph: ph }
+      properties: { id: p.id, name: p.title, cat: p.subtitle, icon: pinIcon(p), ph: ph }
     };
   }
   function features() {
@@ -346,7 +383,7 @@
   // ---------- itinéraire d'une playlist (pointillés, dans l'ordre où les lieux ont été gardés) ----------
   var route = [];
   function routeData() {
-    var coords = route.filter(function (p) { return Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]); }).map(function (p) { return [+p[1], +p[0]]; });
+    var coords = route.filter(function (p) { return Array.isArray(p) && okLL(p[0], p[1]); }).map(function (p) { return [+p[1], +p[0]]; });
     return { type: 'FeatureCollection', features: coords.length >= 2 ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: {} }] : [] };
   }
 
@@ -522,13 +559,31 @@
   var satBufs = {}, satBufKeys = []; // tuiles parentes récentes (les 4 à 16 enfants d'une tuile grise s'en servent)
   var satFails = 0;                  // tuiles tombées en erreur réseau depuis la dernière (re)création de l'imagerie
 
+  var NET_TIMEOUT = 12000;           // une requête qui ne répond jamais est abandonnée au bout de 12 s (les chemins de relance existent déjà)
+  /**
+   * fetch + lecture du corps (`read(réponse)`), avec un délai : au-delà, la requête est interrompue et la promesse rejetée.
+   * `outer` : signal d'annulation de l'appelant (MapLibre abandonne une tuile qui sort de l'écran), relayé à la requête.
+   */
+  function fetchRead(url, ms, outer, read) {
+    var ac = typeof AbortController === 'function' ? new AbortController() : null, timer = null;
+    function stop() { if (ac) { try { ac.abort(); } catch (e) { } } }
+    var p = new Promise(function (resolve, reject) {
+      timer = setTimeout(function () { stop(); reject(new Error('délai dépassé')); }, ms);
+      if (outer) { if (outer.aborted) stop(); else outer.addEventListener('abort', stop); }
+      fetch(url, { credentials: 'omit', signal: ac ? ac.signal : undefined }).then(read).then(resolve, reject);
+    });
+    function end() { clearTimeout(timer); if (outer) outer.removeEventListener('abort', stop); }
+    p.then(end, end);
+    return p;
+  }
+
   function satUrl(z, x, y) { return satTpl.replace('{z}', z).replace('{x}', x).replace('{y}', y); }
   function satKey(z, x, y) { return z + '/' + x + '/' + y; }
 
   /** La tuile grise d'Esri : une tuile qui n'existe sûrement pas (zoom 23, coin du monde), demandée une seule fois. */
   function satRef() {
     if (!satRefP) {
-      satRefP = fetch(satUrl(23, 0, 0), { credentials: 'omit' }).then(function (r) { return r.ok ? r.arrayBuffer() : null; })
+      satRefP = fetchRead(satUrl(23, 0, 0), NET_TIMEOUT, null, function (r) { return r.ok ? r.arrayBuffer() : null; })
         .then(function (b) { if (!b) throw new Error('ref'); return new Uint8Array(b); })
         .catch(function () { satRefP = null; return null; });
     }
@@ -545,12 +600,11 @@
 
   /** Octets de la tuile ; null si elle n'a pas de donnée (grise, 404) ; rejette si le réseau échoue. */
   function satFetch(z, x, y, signal) {
-    return Promise.all([fetch(satUrl(z, x, y), { credentials: 'omit', signal: signal }), satRef()]).then(function (r) {
-      var res = r[0];
+    return Promise.all([fetchRead(satUrl(z, x, y), NET_TIMEOUT, signal, function (res) {
       if (res.status === 404 || res.status === 400) return null;
       if (!res.ok) throw new Error('http ' + res.status);
-      return res.arrayBuffer().then(function (b) { return satIsGray(b, r[1]) ? null : b; });
-    });
+      return res.arrayBuffer();
+    }), satRef()]).then(function (r) { return r[0] && satIsGray(r[0], r[1]) ? null : r[0]; });
   }
   function satFetchParent(z, x, y) {
     var key = satKey(z, x, y);
@@ -906,7 +960,7 @@
   // ---------- détails : le style CARTO / OpenFreeMap, ajouté couche par couche après la première image ----------
 
   function fetchJson(url) {
-    return fetch(url, { credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+    return fetchRead(url, NET_TIMEOUT, null, function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
   }
 
   /** Charge d'avance les glyphes latins du style détaillé : les épingles gardent leur texte quand on change de serveur de glyphes. */
@@ -915,7 +969,7 @@
     var names = [fonts.regular.join(',')];
     if (fonts.bold.join(',') !== names[0]) names.push(fonts.bold.join(','));
     return Promise.all(names.map(function (n) {
-      return fetch(glyphs.replace('{fontstack}', encodeURIComponent(n)).replace('{range}', '0-255'), { credentials: 'omit' }).then(function (r) { return r.arrayBuffer(); }).catch(function () { return null; });
+      return fetchRead(glyphs.replace('{fontstack}', encodeURIComponent(n)).replace('{range}', '0-255'), NET_TIMEOUT, null, function (r) { return r.arrayBuffer(); }).catch(function () { return null; });
     }));
   }
 
@@ -1153,18 +1207,23 @@
   /** Doigts posés (tactile ou souris) : le travail différé et les changements de palier attendent qu'ils se lèvent. */
   function trackTouches() {
     var opt = { passive: true, capture: true };
-    function t(e) { fingers = e.touches ? e.touches.length : 0; lastUser = performance.now(); }
+    function t(e) { fingers = e.touches ? e.touches.length : 0; lastUser = fingersAt = performance.now(); }
     ['touchstart', 'touchend', 'touchcancel'].forEach(function (n) { document.addEventListener(n, t, opt); });
-    document.addEventListener('mousedown', function () { fingers = 1; lastUser = performance.now(); }, opt);
+    document.addEventListener('mousedown', function () { fingers = 1; lastUser = fingersAt = performance.now(); }, opt);
     document.addEventListener('mouseup', function () { fingers = 0; lastUser = performance.now(); }, opt);
+    // un doigt qui bouge garde le compteur « frais » (voir isCalm) ; un touchend perdu ne le bloque plus au-delà de 5 s
+    ['touchmove', 'mousemove'].forEach(function (n) { document.addEventListener(n, function () { if (fingers > 0) fingersAt = performance.now(); }, opt); });
     document.addEventListener('wheel', function () { lastUser = performance.now(); }, opt);
   }
 
-  var idleQ = [], idleWait = false, fingers = 0, lastUser = 0;
+  var idleQ = [], idleWait = false, fingers = 0, fingersAt = 0, lastUser = 0;
   /** Le doigt est levé, la carte ne bouge plus (la rotation d'accueil automatique ne compte pas) depuis [ms] (220 par défaut). */
   function isCalm(ms) {
     if (eng.sim) return true;
-    if (fingers > 0) return false;
+    if (fingers > 0) {
+      if (performance.now() - fingersAt < 5000) return false;
+      fingers = 0;                       // aucun événement de doigt depuis 5 s : un touchend s'est perdu, ne pas bloquer le travail différé
+    }
     if (map && map.isMoving() && !spinning) return false;
     return performance.now() - lastUser > (ms == null ? 220 : ms);
   }
@@ -1211,9 +1270,13 @@
     if (r.length > 1600) r.splice(0, r.length - 1600);
     if (now - eng.lastEval >= 500) evaluate(now);
   }
-  function windowStats(now, span) {
-    var r = eng.ring, from = now - span, d = [], late = 0, heavy = 0;
-    for (var i = r.length - 2; i >= 0 && r[i] >= from; i -= 2) {
+  /**
+   * Images mesurées sur les dernières `span` ms ; avec `minN`, la fenêtre s'allonge jusqu'à ce nombre d'images (au plus `maxAge` ms
+   * en arrière) : sur un appareil où une image dure plus de 170 ms, 2 s ne contiennent jamais 12 images et le moteur serait aveugle.
+   */
+  function windowStats(now, span, minN, maxAge) {
+    var r = eng.ring, from = now - span, old = now - (maxAge || span), d = [], late = 0, heavy = 0;
+    for (var i = r.length - 2; i >= 0 && (r[i] >= from || (d.length < (minN || 0) && r[i] >= old)); i -= 2) {
       var x = r[i + 1];
       d.push(x);
       if (x > JANK) late++;
@@ -1237,7 +1300,7 @@
   // --- décision : descente vite, remontée prudente ---
 
   /**
-   * Toutes les 500 ms de mouvement, sur les 2 dernières secondes :
+   * Toutes les 500 ms de mouvement, sur les 2 dernières secondes (ou les 12 dernières images si l'appareil en fait moins de 12 en 2 s) :
    *   descente d'un palier (de deux si c'est franchement mauvais) si ≥ 25 % des images dépassent 25 ms, ou médiane > 30 ms,
    *   ou 2 à-coups de plus de 120 ms (hors échauffement : les premières secondes compilent les shaders).
    * Elle n'est appliquée qu'au prochain moment calme : jamais de changement visible sous le doigt.
@@ -1247,7 +1310,7 @@
     detectHz();
     if (eng.frozen) return;
     if (!eng.saved && eng.total > 0 && now - eng.changedAt > 30000 && eng.ring.length >= 400) { eng.saved = true; saveTier('stable'); }
-    var w = windowStats(now, 2000);
+    var w = windowStats(now, 2000, 12, 8000);     // 2 s, ou les 12 dernières images si l'appareil est trop lent pour en faire 12 en 2 s
     if (w.n >= 12) {
       var warm = now - eng.idleAt < 3000 || eng.total < 40;
       var hurt = warm ? (w.share >= 0.5 || w.med > 40) : (w.share >= 0.25 || w.med > 30 || w.heavy >= 2);
@@ -1462,7 +1525,9 @@
     });
     map.on('styleimagemissing', function (e) {
       if (e.id.indexOf('nk-e-') !== 0) return;       // pictogrammes du style détaillé : pas les nôtres
+      if (iconAllowed && !iconAllowed[e.id]) return;  // au-delà du plafond MAX_IMAGES : l'épingle utilise l'image de repli
       var p = pins.filter(function (x) { return iconId(x.emoji) === e.id; })[0];
+      if (!p && e.id === iconId(FALLBACK_EMOJI)) p = { emoji: FALLBACK_EMOJI };
       if (p && !map.hasImage(e.id)) { var img = drawPin(p.emoji); map.addImage(e.id, img.data, { pixelRatio: img.ratio }); }
     });
     map.on('error', function (e) {
@@ -1471,17 +1536,29 @@
       else if (++errors <= 3) send({ type: 'tilesError', message: msg.slice(0, 200) });
     });
     var canvas = map.getCanvas();
+    // « fatal » seulement si le contexte ne revient pas (pas restauré en ~3 s) ou s'il part en boucle (plus de 3 pertes en 60 s) :
+    // une perte restaurée, même répétée de loin en loin, est normale (Android reprend la mémoire GPU d'une WebView en arrière-plan)
+    var lostAts = [], lostTimer = null;
     canvas.addEventListener('webglcontextlost', function (ev) {
       ev.preventDefault();
       lost++;
-      eng.lostAt = nowMs();
+      var t = nowMs();
+      eng.lostAt = t;
       requestTier(tier + 1, 'contexte WebGL perdu');   // la mémoire manque : un palier de moins
       send({ type: 'contextLost', count: lost });
-      if (lost >= 3) send({ type: 'fatal', reason: 'context' });
+      lostAts.push(t);
+      lostAts = lostAts.filter(function (x) { return t - x <= 60000; });
+      if (lostAts.length > 3) { clearTimeout(lostTimer); lostTimer = null; send({ type: 'fatal', reason: 'context' }); return; }
+      clearTimeout(lostTimer);
+      lostTimer = setTimeout(function () { lostTimer = null; send({ type: 'fatal', reason: 'context' }); }, 3000);
     });
     canvas.addEventListener('webglcontextrestored', function () {
-      // MapLibre recrée ses ressources ; les images d'épingles reviennent par styleimagemissing
-      refresh();
+      clearTimeout(lostTimer); lostTimer = null;
+      // MapLibre recrée ses ressources ; les images d'épingles reviennent par styleimagemissing. Le style peut ne pas être
+      // encore rechargé (« Style is not done loading ») : on réessaie alors à la prochaine image complète.
+      try { refresh(); } catch (e) {
+        if (map) map.once('idle', function () { try { refresh(); } catch (e2) { } });
+      }
     });
     ['mousedown', 'touchstart', 'wheel', 'dragstart'].forEach(function (n) { map.on(n, function () { stopSpin(true); }); });
 
@@ -1527,12 +1604,20 @@
   }
 
   function setLook(dark, mode) {
-    var prevUrl = map ? styleUrl() : '';
+    var prevUrl = map ? styleUrl() : '', prevMode = opts.mode, prevPal = pal();
     opts.dark = !!dark;
     opts.mode = mode === 'satellite' ? 'satellite' : 'plan';
     bodyClass();
     if (!map) return;
     if (!styleLoaded) { themeDirty = true; return; }
+    // satellite → satellite : même imagerie, même style détaillé et, en satellite, la palette est toujours la sombre (darkLook) :
+    // rien de visible ne dépend du thème. On ne touche donc ni à l'imagerie (sinon ≈ 10 tuiles redemandées à chaque bascule) ni aux
+    // couches ; applyTheme() n'est rejouée que si la palette a vraiment changé.
+    if (prevMode === 'satellite' && opts.mode === 'satellite' && styleUrl() === prevUrl) {
+      if (pal() !== prevPal) applyTheme();
+      send({ type: 'ready', dark: opts.dark, mode: opts.mode, quality: quality });
+      return;
+    }
     applyTheme();
     if (styleUrl() !== prevUrl) {
       // clair ↔ sombre : autre style détaillé. Le globe embarqué reste (épingles intactes), le détail est rechargé en arrière-plan.
@@ -1583,7 +1668,7 @@
       if (o.saver) opts.quality = 'lite';   // économie de batterie : jamais le palier le plus riche
       tier = engStart = chooseStart();
       quality = tier >= 2 ? 'lite' : 'full';
-      if (o.center) opts.center = [num(o.center[1], 10), num(o.center[0], 30)];
+      if (o.center) opts.center = [nlon(o.center[1], 10), nlat(o.center[0], 30)];
       if (o.zoom != null) opts.zoom = num(o.zoom, 1.75);
       if (o.pitch != null) opts.pitch = Math.min(50, num(o.pitch, 20));
       if (o.bearing != null) opts.bearing = num(o.bearing, 0);
@@ -1619,7 +1704,7 @@
     },
     setPins: function (list) {
       var next = (Array.isArray(list) ? list : []).filter(function (p) {
-        return p && isFinite(p.lat) && isFinite(p.lon);
+        return p && okLL(p.lat, p.lon);
       }).map(function (p) {
         return { id: String(p.id), lat: +p.lat, lon: +p.lon, emoji: String(p.emoji || '📍'), title: String(p.title || ''), subtitle: String(p.subtitle || ''), photo: String(p.photo || '') };
       });
@@ -1638,6 +1723,7 @@
     },
     /** Carrousel : glissement court si le lieu est déjà à l'écran, vol s'il est loin (même échelle). */
     panTo: function (lat, lon) {
+      if (!okLL(lat, lon)) return;
       stopSpin(false);
       camera(function () {
         var c = [num(lon, 0), num(lat, 0)];
@@ -1655,6 +1741,7 @@
       if (r) r.setData(routeData());
     },
     flyTo: function (lat, lon, zoom) {
+      if (!okLL(lat, lon)) return;
       stopSpin(false);
       camera(function () {
         var z = zoom == null ? map.getZoom() : num(zoom, map.getZoom());
@@ -1662,18 +1749,31 @@
       });
     },
     fitBounds: function (points, animate) {
-      if (!Array.isArray(points) || !points.length) return; stopSpin(false);
+      if (!Array.isArray(points)) return;
+      var good = points.filter(function (p) { return Array.isArray(p) && okLL(p[0], p[1]); });
+      if (!good.length) return;
+      stopSpin(false);
       camera(function () {
-        if (points.length === 1) { map.flyTo(flyOpts({ center: [num(points[0][1], 0), num(points[0][0], 0)], zoom: 11, essential: true })); return; }
+        if (good.length === 1) { map.flyTo(flyOpts({ center: [+good[0][1], +good[0][0]], zoom: 11, essential: true })); return; }
         var b = new maplibregl.LngLatBounds();
-        points.forEach(function (p) { b.extend([num(p[1], 0), num(p[0], 0)]); });
-        map.fitBounds(b, { padding: { top: 120, bottom: 140, left: 60, right: 60 }, maxZoom: 14, duration: animate === false ? 0 : dur(1200) });
+        good.forEach(function (p) { b.extend([+p[1], +p[0]]); });
+        try {
+          // marges proportionnelles à la place réellement disponible (écran moins la fiche en bas) : sur un petit écran ou en
+          // paysage, des marges fixes de 120 + 140 px ne laissaient plus de hauteur au cadre (« Invalid LngLat », carte immobile)
+          var cv = map.getCanvas(), pd = map.getPadding() || {};
+          var avail = Math.max(0, cv.clientHeight - (pd.bottom || 0)), wd = cv.clientWidth || 0;
+          var side = Math.min(60, 0.1 * wd);
+          map.fitBounds(b, { padding: { top: Math.min(120, 0.2 * avail), bottom: Math.min(140, 0.2 * avail), left: side, right: side }, maxZoom: 14, duration: animate === false ? 0 : dur(1200) });
+        } catch (e) {
+          try { map.flyTo(flyOpts({ center: b.getCenter(), zoom: Math.max(2, Math.min(map.getZoom(), 11)), essential: true })); } catch (e2) { }
+        }
       });
     },
-    lookAt: function (lat, lon) { camera(function () { map.jumpTo({ center: [num(lon, 0), num(lat, 0)] }); }); },
+    lookAt: function (lat, lon) { if (!okLL(lat, lon)) return; camera(function () { map.jumpTo({ center: [num(lon, 0), num(lat, 0)] }); }); },
     resetNorth: function () { if (map) map.easeTo({ bearing: 0, pitch: 0, duration: dur(500) }); },
     setTilt: function (on) { if (map) map.easeTo({ pitch: on ? 50 : 0, duration: dur(600) }); },
     setUserLocation: function (lat, lon, acc) {
+      if (!okLL(lat, lon)) return;
       me = { lat: num(lat, 0), lon: num(lon, 0), acc: num(acc, 0) };
       stopSpin(false);
       showMe();
