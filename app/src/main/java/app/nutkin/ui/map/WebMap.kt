@@ -224,6 +224,11 @@ internal class MapWebHost private constructor(private val app: Context) {
     private fun create(): WebView = WebView(wrapper).apply {
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         setBackgroundColor(Color.TRANSPARENT)
+        // Couche matérielle : choix par défaut conservé, NON mesuré. Pour un canvas WebGL plein écran qui se redessine en continu,
+        // la WebView compose déjà sur le GPU et la couche ajoute une texture hors écran (mémoire GPU en plus, copie à chaque
+        // image). Elle évite en revanche un scintillement ou un fond noir au premier affichage / à la rotation sur certains
+        // téléphones. À revoir sur appareil (Perfetto / « Profil de rendu GPU », mémoire graphique, téléphone modeste et
+        // Android ≤ 9) : comparer avec LAYER_TYPE_NONE avant de changer quoi que ce soit.
         setLayerType(View.LAYER_TYPE_HARDWARE, null)
         isVerticalScrollBarEnabled = false
         isHorizontalScrollBarEnabled = false
@@ -415,6 +420,8 @@ internal class MapWebHost private constructor(private val app: Context) {
         initialized = true
         lastPins?.let { queue.send("setPins", pinsJson(it)) }
         lastSelected?.let { queue.send("setSelected", it) }
+        // itinéraire, marge basse, inclinaison, langue, position de l'utilisateur : la page neuve repart sans eux sinon
+        queue.replayRemembered()
         l.onMapEvent(MapEvent.Recovered)
     }
 
@@ -480,6 +487,9 @@ internal class MapWebHost private constructor(private val app: Context) {
         private const val WARM_RETRY_MS = 2_000L
         private const val WARM_MAX_MS = 30_000L
 
+        /** Attentes successives du signal « ready » avant d'abandonner pour le globe dessiné (8 s, puis 12 s de plus : démarrage à froid lent). */
+        val STARTUP_WAITS_MS = listOf(8_000L, 12_000L)
+
         /** Appelé depuis l'accueil : prépare la carte pour qu'elle s'ouvre tout de suite. Sans effet sur un téléphone modeste (marche aussi hors ligne : le globe est embarqué). */
         fun warmUp(context: Context, dark: Boolean) {
             val q = quality(context)
@@ -523,7 +533,7 @@ internal class MapWebHost private constructor(private val app: Context) {
 
 /**
  * La carte : MapLibre GL JS (globe 3D quand on dézoome) dans la WebView partagée. Un fond « espace » s'affiche
- * jusqu'au premier rendu ; sans rendu au bout de 8 s, ou en cas de plantage, [onFail] passe au globe dessiné.
+ * jusqu'au premier rendu ; sans rendu au bout de 8 s puis 12 s de plus, ou en cas de plantage, [onFail] passe au globe dessiné.
  */
 @Composable
 internal fun WebMap(
@@ -548,6 +558,8 @@ internal fun WebMap(
     var drawn by remember(host) { mutableStateOf(host.drawn) }
     // incrémenté quand le moteur de rendu a été remplacé après un plantage : la WebView affichée change (voir [MapWebHost.recover])
     var epoch by remember(host) { mutableIntStateOf(0) }
+    // une erreur fatale (page, WebGL, moteur de rendu) a déjà été signalée : le globe dessiné a pris le relais
+    var failed by remember(host, epoch) { mutableStateOf(false) }
     val webView = remember(host, epoch) { host.view(context) }
 
     DisposableEffect(host, lifecycle) {
@@ -561,7 +573,7 @@ internal fun WebMap(
                     is MapEvent.Camera -> controller.bearing = e.camera.bearing.toFloat()
                     is MapEvent.Bearing -> controller.bearing = e.bearing
                     is MapEvent.Lite -> controller.liteAuto = e.on && e.auto
-                    is MapEvent.Fail -> currentFail()
+                    is MapEvent.Fail -> { failed = true; currentFail() }
                     MapEvent.Recovered -> { ready = false; drawn = false; epoch++ }
                     else -> Unit
                 }
@@ -594,9 +606,9 @@ internal fun WebMap(
         if (!host.initialized) {
             host.queue.send("init", host.initOptions(dark, q))
             host.initialized = true
-        } else if (host.lastLook != (dark to q)) {
-            host.queue.send("setLook", dark, "satellite")
-            host.queue.send("setQuality", if (q == "lite") "lite" else "full")
+        } else {
+            // toujours satellite : un changement de thème seul n'envoie rien à la page (voir [MapLookPolicy])
+            MapLookPolicy.calls(host.lastLook, q).forEach { (fn, arg) -> host.queue.send(fn, arg) }
         }
         host.lastLook = dark to q
     }
@@ -609,11 +621,15 @@ internal fun WebMap(
         host.onPins(pins)
     }
     LaunchedEffect(selectedKey) { host.lastSelected = selectedKey; host.queue.send("setSelected", selectedKey) }
-    // aucun rendu au bout de 8 s (réseau coupé, style injoignable, WebGL absent) : globe dessiné ; la minuterie repart
-    // avec la page neuve après une reprise
+    // aucun rendu au bout de 8 s puis 12 s de plus (réseau coupé, style injoignable, WebGL absent) : globe dessiné. Le second
+    // délai laisse sa chance à un démarrage à froid très lent ; après une erreur fatale déjà signalée, le globe a déjà pris
+    // le relais (pas de seconde attente). La minuterie repart avec la page neuve après une reprise
     LaunchedEffect(host, epoch) {
-        delay(8_000)
-        if (!ready) currentFail()
+        for (wait in MapWebHost.STARTUP_WAITS_MS) {
+            delay(wait)
+            if (ready || failed) return@LaunchedEffect
+        }
+        currentFail()
     }
     // style chargé mais aucune image au bout de 4 s de plus : on montre quand même la WebView
     LaunchedEffect(ready, epoch) {

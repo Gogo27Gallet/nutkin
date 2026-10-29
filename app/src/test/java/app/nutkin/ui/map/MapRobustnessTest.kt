@@ -6,7 +6,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import java.io.File
 import java.util.Random
@@ -16,7 +15,6 @@ import java.util.Random
  * (JSON mal formé, tronqué, hors norme), file des appels avant « loaded » (ordre, regroupement, fermeture, rechargement),
  * échappement des arguments JavaScript, et cohérence entre ce que Kotlin appelle / attend et ce que `map.js` expose.
  *
- * Les tests marqués @Ignore décrivent un défaut connu de la version actuelle (voir le message) : à réactiver une fois corrigé.
  */
 class MapRobustnessTest {
     private val assets = File("src/main/assets/map").takeIf { it.exists() } ?: File("app/src/main/assets/map")
@@ -158,11 +156,74 @@ class MapRobustnessTest {
         assertTrue(sent.indexOfFirst { it.contains("panTo(1.0") }.let { it == -1 || it < sent.indexOfFirst { s -> s.contains("panTo(2.0") } })
     }
 
-    @Ignore("Défaut : panTo / setRoute / setUserLocation… ne sont ni regroupés ni bornés avant « loaded » (clé fn#taille) : une rafale de carrousel pendant le chargement fait grossir la file sans limite, puis tout est rejoué d'un coup")
     @Test fun the_queue_stays_bounded_whatever_is_sent_before_loaded() {
         val q = queue(mutableListOf())
         repeat(10_000) { q.send("panTo", it.toDouble(), 0.0); q.send("setRoute", JSONArray().put(it)) }
         assertTrue("file de ${q.size}", q.size <= 64)
+    }
+
+    @Test fun pan_to_and_set_route_keep_only_their_latest_value_before_loaded() {
+        val sent = mutableListOf<String>(); val q = queue(sent)
+        repeat(100) { q.send("panTo", it.toDouble(), 0.0); q.send("setRoute", JSONArray().put(it)) }
+        assertEquals(2, q.size)
+        q.open()
+        assertTrue(sent.single { it.contains("panTo") }.contains("panTo(99.0,0.0)"))
+        assertTrue(sent.single { it.contains("setRoute") }.contains("setRoute([99])"))
+    }
+
+    @Test fun uncoalesced_calls_are_capped_and_init_is_never_dropped() {
+        val sent = mutableListOf<String>(); val q = queue(sent)
+        q.send("init", JSONObject().put("dark", true))
+        repeat(1_000) { q.send("trimMemory", it) }
+        assertEquals(64, q.size)
+        q.open()
+        assertEquals("init", names(sent).first())
+        assertTrue("le plus récent est gardé", sent.last().contains("trimMemory(999)"))
+    }
+
+    // ---------- reprise après plantage du moteur de rendu ----------
+
+    @Test fun replay_after_a_renderer_crash_restores_route_padding_tilt_lang_and_location() {
+        val sent = mutableListOf<String>(); val q = queue(sent)
+        q.send("init", JSONObject()); q.open()
+        q.send("setRoute", JSONArray().put(1)); q.send("setRoute", JSONArray().put(2))
+        q.send("setPadding", 120f); q.send("setTilt", true); q.send("setLang", "en"); q.send("setUserLocation", 1.0, 2.0, 0)
+        q.send("flyTo", 1.0, 2.0, 3.0)
+        sent.clear()
+        // plantage : page neuve, init, puis ce que l'hôte garde
+        q.reset()
+        q.send("init", JSONObject()); q.send("setPins", JSONArray())
+        q.replayRemembered()
+        q.open()
+        assertEquals("init", names(sent).first())
+        assertTrue(sent.any { it.contains("setRoute([2])") } && sent.none { it.contains("setRoute([1])") })
+        assertTrue(sent.any { it.contains("setPadding(120.0)") })
+        assertTrue(sent.any { it.contains("setTilt(true)") })
+        assertTrue(sent.any { it.contains("setLang(\"en\")") })
+        assertTrue(sent.any { it.contains("setUserLocation(1.0,2.0,0)") })
+        assertTrue("un ordre de caméra n'est pas rejoué", sent.none { it.contains("flyTo") })
+    }
+
+    @Test fun replay_does_nothing_when_nothing_was_set_or_after_close() {
+        val sent = mutableListOf<String>(); val q = queue(sent)
+        q.open(); q.replayRemembered()
+        assertTrue(sent.isEmpty())
+        q.send("setPadding", 10f); sent.clear()
+        q.close(); q.replayRemembered()
+        assertTrue(sent.isEmpty())
+    }
+
+    // ---------- apparence à chaud (toujours satellite) ----------
+
+    @Test fun a_theme_change_alone_sends_nothing_to_the_page() {
+        assertTrue(MapLookPolicy.calls(true to "auto", "auto").isEmpty())
+        assertTrue(MapLookPolicy.calls(false to "auto", "auto").isEmpty())
+        assertTrue(MapLookPolicy.calls(null, "auto").isEmpty())
+    }
+
+    @Test fun only_a_quality_change_is_sent_and_never_set_look() {
+        assertEquals(listOf("setQuality" to "lite"), MapLookPolicy.calls(true to "auto", "lite"))
+        assertEquals(listOf("setQuality" to "full"), MapLookPolicy.calls(true to "lite", "auto"))
     }
 
     @Test fun once_ready_every_call_goes_straight_through_in_order() {
@@ -273,7 +334,6 @@ class MapRobustnessTest {
         listOf("setPins", "flyTo", "x1").forEach { assertTrue(jsCall(it).contains("NutkinMap.$it(")) }
     }
 
-    @Ignore("Défaut mineur : jsCall(\"\") produit « NutkinMap.(); » (JavaScript invalide, erreur avalée par evaluateJavascript) ; require(fn.isNotEmpty() && …) suffirait")
     @Test fun empty_function_name_is_rejected() {
         assertTrue(runCatching { jsCall("") }.isFailure)
     }
@@ -311,7 +371,6 @@ class MapRobustnessTest {
         assertEquals(500, JSONArray(call.removePrefix("window.NutkinMap&&NutkinMap.setPins(").removeSuffix(");")).length())
     }
 
-    @Ignore("Défaut latent : une coordonnée non finie (NaN / infini) fait lever JSONException dans pinsJson, donc dans LaunchedEffect(pins) de WebMap : plantage de l'écran. Filtrer les épingles non finies (comme le fait setPins côté JS)")
     @Test fun pins_json_skips_non_finite_coordinates_instead_of_throwing() {
         val a = pinsJson(listOf(MapPin("ok", 1.0, 2.0, "🍝", "t", "s"), MapPin("nan", Double.NaN, 2.0, "🍝", "t", "s"), MapPin("inf", 1.0, Double.POSITIVE_INFINITY, "🍝", "t", "s")))
         assertEquals(1, a.length())

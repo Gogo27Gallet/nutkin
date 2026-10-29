@@ -61,12 +61,33 @@ sealed interface MapEvent {
 }
 
 /**
+ * Appels à renvoyer à la page quand elle redémarre (voir [MapCommandQueue.replayRemembered]) : l'état que l'hôte ne rejoue
+ * pas lui-même (épingles et sélection ont leur propre mémoire). Chaque nom garde son dernier appel.
+ */
+private val REMEMBERED = setOf("setRoute", "setPadding", "setTilt", "setLang", "setUserLocation")
+
+/**
+ * Ce qu'il faut envoyer à la page quand l'apparence change à chaud. La carte est toujours en satellite : le thème clair /
+ * sombre n'y change rien (palette, imagerie et étiquettes sont celles du satellite), donc `setLook` n'est plus envoyé (il
+ * faisait recréer l'imagerie pour rien) ; seule la qualité, si elle a changé, est transmise. [prev] vaut null avant l'init.
+ */
+internal object MapLookPolicy {
+    fun calls(prev: Pair<Boolean, String>?, quality: String): List<Pair<String, Any?>> =
+        if (prev == null || prev.second == quality) emptyList()
+        else listOf("setQuality" to if (quality == "lite") "lite" else "full")
+}
+
+/**
  * File des appels Kotlin → JS. Tant que la page n'est pas prête, les appels attendent ; un appel « d'état »
- * (épingles, sélection, marge, apparence) remplace le précédent du même nom, les ordres de caméra ne gardent que le
- * dernier. Après [close] plus rien ne part (WebView détruite : pas d'evaluateJavascript sur un objet mort).
+ * (épingles, sélection, marge, apparence, itinéraire) remplace le précédent du même nom, les ordres de caméra ne gardent
+ * que le dernier. Les autres appels sont bornés à [MAX_PENDING] (les plus anciens tombent). Après [close] plus rien ne
+ * part (WebView détruite : pas d'evaluateJavascript sur un objet mort).
  */
 class MapCommandQueue(private val run: (String) -> Unit) {
     private val pending = LinkedHashMap<String, String>()
+    /** Dernier appel de chaque état à rejouer sur une page neuve (survit à [reset], pas à [close]). */
+    private val remembered = LinkedHashMap<String, String>()
+    private var seq = 0
     var ready = false
         private set
     var closed = false
@@ -75,13 +96,32 @@ class MapCommandQueue(private val run: (String) -> Unit) {
     fun send(fn: String, vararg args: Any?) {
         if (closed) return
         val call = jsCall(fn, *args)
+        if (fn in REMEMBERED) remembered[fn] = call
+        dispatch(fn, call)
+    }
+
+    private fun dispatch(fn: String, call: String) {
         if (!ready) {
-            val key = when (fn) { in CAMERA -> "camera"; in STATE -> fn; else -> fn + "#" + pending.size }
+            val key = when (fn) { in CAMERA -> "camera"; in STATE -> fn; else -> fn + "#" + seq++ }
             pending.remove(key)
             pending[key] = call
+            // file bornée : au-delà, les plus anciens appels tombent (jamais l'init)
+            while (pending.size > MAX_PENDING) {
+                val oldest = pending.keys.firstOrNull { it != "init" } ?: break
+                pending.remove(oldest)
+            }
             return
         }
         run(call)
+    }
+
+    /**
+     * Page neuve après un plantage du moteur de rendu : renvoie l'itinéraire, la marge basse, l'inclinaison, la langue et
+     * la position de l'utilisateur tels qu'ils étaient (à appeler après [reset] et l'init).
+     */
+    fun replayRemembered() {
+        if (closed) return
+        remembered.toList().forEach { (fn, call) -> dispatch(fn, call) }
     }
 
     /** La page a chargé map.js : on vide la file dans l'ordre (init d'abord). */
@@ -96,13 +136,14 @@ class MapCommandQueue(private val run: (String) -> Unit) {
     /** Nouvelle page (rechargement après plantage) : on attend de nouveau « loaded ». */
     fun reset() { ready = false; pending.clear() }
 
-    fun close() { closed = true; ready = false; pending.clear() }
+    fun close() { closed = true; ready = false; pending.clear(); remembered.clear() }
 
     val size: Int get() = pending.size
 
     private companion object {
-        val CAMERA = setOf("flyTo", "fitBounds", "lookAt", "resetNorth")
-        val STATE = setOf("init", "setPins", "setSelected", "setPadding", "setLook", "setQuality", "pause", "resume", "setUserLocation", "setTilt", "setLang", "setSaver")
+        const val MAX_PENDING = 64
+        val CAMERA = setOf("flyTo", "fitBounds", "lookAt", "resetNorth", "panTo")
+        val STATE = setOf("init", "setPins", "setSelected", "setPadding", "setLook", "setQuality", "pause", "resume", "setUserLocation", "setTilt", "setLang", "setSaver", "setRoute")
     }
 }
 
@@ -120,7 +161,7 @@ private val OPTIONAL_JS = setOf("setSaver", "trimMemory")
 
 /** Appel JavaScript sûr : chaque argument passe par JSON (chaînes échappées), jamais de texte brut évalué. */
 internal fun jsCall(fn: String, vararg args: Any?): String {
-    require(fn.all { it.isLetterOrDigit() })
+    require(fn.isNotEmpty() && fn.all { it.isLetterOrDigit() })
     val a = args.joinToString(",") { v ->
         when (v) {
             null -> "null"
@@ -134,8 +175,9 @@ internal fun jsCall(fn: String, vararg args: Any?): String {
     return if (fn in OPTIONAL_JS) "window.NutkinMap&&NutkinMap.$fn&&NutkinMap.$fn($a);" else "window.NutkinMap&&NutkinMap.$fn($a);"
 }
 
+/** Une épingle à coordonnée NaN / infinie est écartée (JSONObject.put lèverait une exception et ferait planter l'écran). */
 internal fun pinsJson(pins: List<MapPin>): JSONArray = JSONArray().apply {
-    pins.forEach { p ->
+    pins.filter { it.lat.isFinite() && it.lon.isFinite() }.forEach { p ->
         put(JSONObject().put("id", p.key).put("lat", p.lat).put("lon", p.lon).put("emoji", p.emoji).put("title", p.title).put("subtitle", p.subtitle).put("photo", p.photo ?: ""))
     }
 }
