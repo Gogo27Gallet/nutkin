@@ -1,11 +1,16 @@
 html, body, #map, #space { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
 html, body { background: transparent; -webkit-tap-highlight-color: transparent; user-select: none; }
-#map { position: absolute; inset: 0; opacity: 0; transition: opacity .45s ease; }
+/* contain : la carte est une île pour le moteur de mise en page (rien de ce qui change dedans ne redessine la page autour).
+   touch-action: none : tous les gestes sont à MapLibre, le navigateur n'attend ni double-toucher ni défilement (aucune latence au premier doigt). */
+#map { position: absolute; inset: 0; opacity: 0; transition: opacity .45s ease; contain: strict; touch-action: none; overscroll-behavior: none; }
 #map.ready { opacity: 1; }
-#map canvas { outline: none; }
+#map canvas, #map .maplibregl-canvas-container, #map .maplibregl-canvas-container.maplibregl-touch-drag-pan,
+#map .maplibregl-canvas-container.maplibregl-touch-zoom-rotate { outline: none; touch-action: none !important; }
 
 /* Derrière le globe : l'espace (satellite), un ciel de jour crème (plan clair) ou de crépuscule (plan sombre), sans étoiles. */
-#space { position: absolute; inset: 0; transition: background .4s ease; }
+#space { position: absolute; inset: 0; transition: background .4s ease; contain: strict; }
+/* paliers économes (voir map.js) : pas de fondu du fond d'espace, une couche de moins à recomposer */
+body.t2 #space, body.t3 #space { transition: none; }
 body.dark #space {
   background: radial-gradient(ellipse at 50% 42%, #3b2617 0%, #1d140d 48%, #0f0b08 100%);
 }
