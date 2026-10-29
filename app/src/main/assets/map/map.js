@@ -7,7 +7,7 @@
  * jamais de carte plate, sauf la transition automatique de MapLibre quand on zoome tout près.
  *
  * Globe instantané : le style de départ est construit ici, sans réseau : tuiles raster embarquées (basemap/{z}/{x}/{y}.webp,
- * zoom 0-3 : la Terre vue de l'espace, Blue Marble de la NASA), frontières et étiquettes locales (GeoJSON), glyphes locaux
+ * zoom 0-3, le zoom 4 ensuite : la Terre vue de l'espace, Blue Marble de la NASA), frontières et étiquettes locales (GeoJSON), glyphes locaux
  * (fonts/). Après la première image (`idle`), si on est en ligne, l'imagerie satellite (Esri) prend le relais en zoomant
  * et le style détaillé (OpenFreeMap) est ajouté couche par couche (addSource / addLayer, jamais setStyle) : en satellite,
  * seulement ses routes, frontières et noms, posés sur l'imagerie. Les épingles vivent sur le style de départ et ne sont
@@ -64,8 +64,9 @@
   }
 
   function num(x, d) { x = Number(x); return isFinite(x) ? x : d; }
-  // net sur les écrans denses (jusqu'à 2×, au-delà le gain ne se voit plus et coûte en fluidité) ; « lite » reste à 1×
-  function dpr() { return Math.max(1, Math.min(window.devicePixelRatio || 1, quality === 'lite' ? 1 : 2)); }
+  // net sur les écrans denses (jusqu'à 3× : au-delà, 3,5× d'un grand téléphone, le gain ne se voit plus ; en dessous la WebView
+  // étire l'image, étiquettes et routes floues) ; « lite » reste à 1×
+  function dpr() { return Math.max(1, Math.min(window.devicePixelRatio || 1, quality === 'lite' ? 1 : 3)); }
 
   var C = {
     dark: {
@@ -104,12 +105,14 @@
     return 'nk-e-' + out.join('-');
   }
 
+  /** Finesse des images d'épingles : celle de l'écran (net sur un écran dense), entre 1,5 et 2,5 (au-delà, de la mémoire pour rien). */
+  function pinRatio() { return quality === 'lite' ? 1 : Math.max(1.5, Math.min(dpr(), 2.5)); }
   var canvases = null;
   var PIN_ORANGE = '#E8590C';
   /** Épingle Nutkin : une goutte orange, pointe en bas, l'emoji dans un disque blanc. Image ancrée par sa pointe. */
   function drawPin(emoji) {
-    // image finale <= 66 px de haut (lite : 44 px) : peu de mémoire GPU même avec 60 émojis
-    var ratio = quality === 'lite' ? 1 : 1.5;
+    // image finale <= 110 px de haut (lite : 44 px) : peu de mémoire GPU même avec 60 émojis
+    var ratio = pinRatio();
     var w = Math.round(34 * ratio), h = Math.round(44 * ratio), pad = Math.round(4 * ratio);
     var fw = w + pad * 2, fh = h + pad * 2;
     if (!canvases || canvases.w !== fw) {
@@ -149,7 +152,7 @@
     return 'nk-ph-' + (h >>> 0).toString(36);
   }
   function drawPhotoPin(img, emoji) {
-    var ratio = quality === 'lite' ? 1 : 1.5;
+    var ratio = pinRatio();
     var d = Math.round(44 * ratio), pad = Math.round(5 * ratio), tail = Math.round(8 * ratio);
     var w = d + pad * 2, h = d + pad * 2 + tail;
     var c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -377,25 +380,166 @@
     for (var i = 0; i < ls.length; i++) if (ls[i].id.indexOf('nk-') !== 0 && (isRoad(ls[i]) || (ls[i].type === 'line' && isBoundary(ls[i])))) return ls[i].id;
     return map.getLayer('nk-borders') ? 'nk-borders' : 'nk-me-halo';   // avant addExtras : sous les épingles, les frontières embarquées viendront au-dessus
   }
+  // ---------- imagerie Esri : jamais de carreau gris ni vide, netteté réglée sur la densité de l'écran ----------
+  //
+  // Esri ne couvre pas partout le même zoom : au-delà (océan et pôles dès le zoom 14, déserts et forêts vers 17, villes 19-20)
+  // le serveur répond 200 avec une tuile grise « Map data not yet available ». MapLibre ne sait pas la reconnaître : il
+  // l'aurait affichée telle quelle. Les tuiles passent donc par un protocole local (nksat://z/x/y) qui télécharge la vraie
+  // tuile, reconnaît la grise (octet pour octet, d'après une tuile hors couverture demandée une fois) et la remplace par
+  // la tuile parente la plus proche qui existe, découpée et agrandie sans coutures (même rendu que le sur-zoom de
+  // MapLibre, mais sans le gris). Une tuile sans donnée est retenue : ses descendants ne la redemandent pas.
+  var SAT_PROTO = 'nksat';
+  var SAT_UP_MAX = 8;                // niveaux remontés au plus pour retrouver une tuile qui existe
+  var SAT_GRAY_LEN = 2521;           // taille de la tuile grise d'Esri, tant que la tuile de référence n'est pas arrivée
+  var satTpl = '';                   // modèle d'URL réel (…/tile/{z}/{y}/{x}) ; MapLibre demande nksat://{z}/{x}/{y}
+  var satGray = {};                  // « z/x/y » des tuiles sans donnée
+  var satGrayN = 0;
+  var satRefP = null;                // promesse de la tuile grise de référence (octets) ou null si injoignable
+  var satBufs = {}, satBufKeys = []; // tuiles parentes récentes (les 4 à 16 enfants d'une tuile grise s'en servent)
+  var satFails = 0;                  // tuiles tombées en erreur réseau depuis la dernière (re)création de l'imagerie
+
+  function satUrl(z, x, y) { return satTpl.replace('{z}', z).replace('{x}', x).replace('{y}', y); }
+  function satKey(z, x, y) { return z + '/' + x + '/' + y; }
+
+  /** La tuile grise d'Esri : une tuile qui n'existe sûrement pas (zoom 23, coin du monde), demandée une seule fois. */
+  function satRef() {
+    if (!satRefP) {
+      satRefP = fetch(satUrl(23, 0, 0), { credentials: 'omit' }).then(function (r) { return r.ok ? r.arrayBuffer() : null; })
+        .then(function (b) { if (!b) throw new Error('ref'); return new Uint8Array(b); })
+        .catch(function () { satRefP = null; return null; });
+    }
+    return satRefP;
+  }
+  function satIsGray(buf, ref) {
+    var n = ref ? ref.length : SAT_GRAY_LEN;
+    if (buf.byteLength !== n) return false;
+    if (!ref) return true;
+    var a = new Uint8Array(buf);
+    for (var i = 0; i < n; i++) if (a[i] !== ref[i]) return false;
+    return true;
+  }
+
+  /** Octets de la tuile ; null si elle n'a pas de donnée (grise, 404) ; rejette si le réseau échoue. */
+  function satFetch(z, x, y, signal) {
+    return Promise.all([fetch(satUrl(z, x, y), { credentials: 'omit', signal: signal }), satRef()]).then(function (r) {
+      var res = r[0];
+      if (res.status === 404 || res.status === 400) return null;
+      if (!res.ok) throw new Error('http ' + res.status);
+      return res.arrayBuffer().then(function (b) { return satIsGray(b, r[1]) ? null : b; });
+    });
+  }
+  function satFetchParent(z, x, y) {
+    var key = satKey(z, x, y);
+    if (satBufs[key]) return satBufs[key];
+    var p = satFetch(z, x, y);          // sans signal : plusieurs tuiles se servent de la même réponse
+    satBufs[key] = p;
+    satBufKeys.push(key);
+    p.catch(function () { delete satBufs[key]; });
+    if (satBufKeys.length > 24) delete satBufs[satBufKeys.shift()];
+    return p;
+  }
+  function satMarkGray(z, x, y) {
+    if (++satGrayN > 5000) { satGray = {}; satGrayN = 1; }
+    satGray[satKey(z, x, y)] = 1;
+  }
+
+  /** La tuile (x, y) vue dans son ancêtre k niveaux plus haut : le carré correspondant, agrandi à 256 px, bords continus. */
+  function satCrop(buf, k, x, y) {
+    return createImageBitmap(new Blob([buf])).then(function (bm) {
+      var n = 256, mask = (1 << k) - 1;
+      var cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(n, n) : document.createElement('canvas');
+      cv.width = n; cv.height = n;
+      var g = cv.getContext('2d');
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      // tout le parent, agrandi 2^k fois et décalé : seul le carré visible est dessiné, sans bord répété entre deux tuiles voisines
+      g.drawImage(bm, -(x & mask) * n, -(y & mask) * n, n << k, n << k);
+      bm.close();
+      return createImageBitmap(cv);
+    }).then(function (bmp) { return { data: bmp }; });
+  }
+
+  function satProtocol(params, abort) {
+    var m = /(\d+)\/(\d+)\/(\d+)\s*$/.exec(params.url);
+    if (!m || !satTpl) return Promise.reject(new Error('tuile satellite invalide'));
+    var z = +m[1], x = +m[2], y = +m[3], signal = abort && abort.signal;
+    // niveau de départ : sous le plus haut ancêtre déjà connu sans donnée (inutile de redemander les niveaux du dessous)
+    var lvl = z;
+    for (var k = 0; k <= z; k++) if (satGray[satKey(z - k, x >> k, y >> k)]) lvl = z - k - 1;
+    var fails = 0;
+    function step() {
+      var up = z - lvl;
+      if (lvl < 0 || up > SAT_UP_MAX) return Promise.reject(new Error('imagerie indisponible ici'));
+      var px = x >> up, py = y >> up;
+      return (up === 0 ? satFetch(lvl, px, py, signal) : satFetchParent(lvl, px, py)).then(function (buf) {
+        if (buf) return up === 0 ? { data: buf } : satCrop(buf, up, x, y);
+        satMarkGray(lvl, px, py);
+        lvl--;
+        return step();
+      }, function (err) {
+        // en ligne, un échec passager reste une erreur (MapLibre garde le parent déjà affiché) ; hors ligne, les tuiles
+        // parentes encore dans le cache de l'app valent mieux que le globe flou
+        if (signal && signal.aborted) throw err;
+        if (onlineNow() || ++fails > 3) { satFails++; throw err; }
+        lvl--;
+        return step();
+      });
+    }
+    return step();
+  }
+  var satProtoOk = false;
+  function satInstall() {
+    if (satProtoOk) return true;
+    try { maplibregl.addProtocol(SAT_PROTO, satProtocol); satProtoOk = true; } catch (e) { }
+    return satProtoOk;
+  }
+
   /**
-   * Imagerie Esri : prend le relais du globe embarqué à partir du zoom 3 (fondu), avant on reste sur Blue Marble (hors
-   * ligne, instantané). Tuiles déclarées à 128 px en « full » : une tuile de plus haut zoom par pixel d'écran, nettes sur
-   * les écrans denses (4 fois plus de tuiles) ; 256 px en « lite ».
+   * Taille de tuile déclarée : MapLibre en déduit le zoom des tuiles demandées (256 → un pixel de tuile par pixel CSS,
+   * 128 → deux, 111 → 2,3…) et prend le zoom entier le plus proche, d'où 0,7 à 1,4 fois la densité visée selon le zoom.
+   * On vise 1,15 pixel de tuile par pixel physique : jamais sous 0,8 (net à tout zoom, même au pire du réglage ; l'ancien
+   * 128 fixe tombait à 0,7 sur un écran 2× et à 0,5 sur un 3×), jamais au-delà de 1,6 (du poids sans gain). Le coût en
+   * tuiles suit le carré de ce chiffre : 1,15 ≈ +30 % de tuiles en moyenne par rapport à 1. « lite » : 256.
    */
-  function satSpec() { return { type: 'raster', tiles: [opts.satellite], tileSize: quality === 'lite' ? 256 : 128, minzoom: 2, maxzoom: 19 }; }
+  function satTileSize() { return quality === 'lite' ? 256 : Math.round(256 / Math.max(1, dpr() * 1.15)); }
+
+  /**
+   * Imagerie Esri : prend le relais du globe embarqué à partir du zoom 2,5 (fondu), avant on reste sur la Terre embarquée
+   * (hors ligne, instantané). Deux couches : l'imagerie nette (`nk-sat`) sur une imagerie grossière (`nk-sat-lo`, 4 fois
+   * moins fine : 2 à 6 tuiles à l'écran, une centaine de Ko) qui comble les bords quand on fait glisser la carte et le
+   * temps que les tuiles nettes arrivent : on voit de l'imagerie un peu floue, jamais le globe embarqué ni du vide.
+   */
+  function satSpec(lo) {
+    var viaProto = satTpl && satInstall();
+    return { type: 'raster', tiles: [viaProto ? SAT_PROTO + '://{z}/{x}/{y}' : opts.satellite], tileSize: satTileSize() * (lo ? 4 : 1), minzoom: 2, maxzoom: 19 };
+  }
   function addSatellite() {
-    if (!idleSent || opts.mode !== 'satellite' || !opts.satellite || !onlineNow() || map.getSource('nk-sat')) return;
+    // hors ligne aussi : les tuiles encore fraîches dans le cache de l'app (MapHttpCache, 24 h) s'affichent, les autres tombent en
+    // erreur sans bruit et la Terre embarquée reste dessous
+    if (!idleSent || opts.mode !== 'satellite' || !opts.satellite || map.getSource('nk-sat')) return;
+    satTpl = opts.satellite;
+    var before = firstOverSat();
     try {
-      map.addSource('nk-sat', satSpec());
-      map.addLayer({
-        id: 'nk-sat', type: 'raster', source: 'nk-sat', minzoom: 2.6,
-        paint: { 'raster-fade-duration': 200, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 2.6, 0, 3.4, 1] }
-      }, firstOverSat());
+      [true, false].forEach(function (lo) {
+        var id = lo ? 'nk-sat-lo' : 'nk-sat';
+        map.addSource(id, satSpec(lo));
+        map.addLayer({
+          id: id, type: 'raster', source: id, minzoom: 2.3,
+          paint: { 'raster-fade-duration': 200, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 2.5, 0, 3.2, 1] }
+        }, before);
+      });
     } catch (e) { }
   }
+  /** Le réseau revient : si des tuiles sont tombées en erreur, on recrée l'imagerie pour les redemander (MapLibre ne le fait pas seul). */
+  function satRetry() {
+    if (satFails > 0 && map.getSource('nk-sat')) removeSatellite();
+    satFails = 0;
+    addSatellite();
+  }
   function removeSatellite() {
-    if (map.getLayer('nk-sat')) map.removeLayer('nk-sat');
-    if (map.getSource('nk-sat')) map.removeSource('nk-sat');
+    ['nk-sat', 'nk-sat-lo'].forEach(function (id) {
+      if (map.getLayer(id)) map.removeLayer(id);
+      if (map.getSource(id)) map.removeSource(id);
+    });
   }
 
   // ---------- style de départ : globe, sans aucun réseau ----------
@@ -463,8 +607,9 @@
     if (sat()) return {
       version: 8, name: 'nutkin-globe',
       projection: { type: 'globe' }, sky: skySpec(), glyphs: LOCAL_GLYPHS,
-      // tuiles 256 px déclarées à 128 : le zoom 3 embarqué sert dès le zoom 2 de la carte, net sur les écrans denses
-      sources: { 'nk-base': { type: 'raster', tiles: [BASE + 'basemap/{z}/{x}/{y}.webp'], tileSize: 128, minzoom: 0, maxzoom: 3 } },
+      // tuiles 256 px (zoom 0-3 d'abord : peu de tuiles pour la première image ; le zoom 4 vient juste après, cf. addFine),
+      // taille déclarée selon la densité de l'écran : le zoom 3 embarqué sert dès le zoom 1 de la carte
+      sources: { 'nk-base': { type: 'raster', tiles: [BASE + 'basemap/{z}/{x}/{y}.webp'], tileSize: satTileSize(), minzoom: 0, maxzoom: 3 } },
       layers: [
         { id: 'nk-bg', type: 'background', paint: { 'background-color': SAT_SEA } },
         { id: 'nk-base', type: 'raster', source: 'nk-base', paint: Object.assign({ 'raster-opacity': 1, 'raster-fade-duration': 0 }, rasterPaint()) }
@@ -488,6 +633,19 @@
     };
   }
 
+  /**
+   * Zoom 4 du globe embarqué (256 tuiles, 0,65 Mo), posé sur le zoom 3 après la première image : l'image de départ reste
+   * légère (peu de tuiles à décoder), puis la Terre se précise en fondu. Hors ligne c'est lui qu'on voit de zoom 2 à 4,
+   * net, avant (et sans) l'imagerie en ligne.
+   */
+  function addFine() {
+    if (!sat() || map.getSource('nk-base4')) return;
+    var ls = map.getStyle().layers || [], before;
+    for (var i = 0; i < ls.length - 1; i++) if (ls[i].id === 'nk-base') { before = ls[i + 1].id; break; }
+    map.addSource('nk-base4', { type: 'raster', tiles: [BASE + 'basemap/{z}/{x}/{y}.webp'], tileSize: satTileSize(), minzoom: 4, maxzoom: 4 });
+    map.addLayer({ id: 'nk-base4', type: 'raster', source: 'nk-base4', paint: { 'raster-fade-duration': 300 } }, before);
+  }
+
   var extrasAdded = false;
   /** Frontières, noms de pays et de villes, continents (GeoJSON embarqués), sous les épingles. */
   function addExtras() {
@@ -495,6 +653,7 @@
     extrasAdded = true;
     var p = pal();
     LABEL_IDS = [];
+    try { addFine(); } catch (e) { }
     try {
       map.addSource('nk-borders', { type: 'geojson', data: BASE + 'basemap/borders.geojson' });
       map.addSource('nk-labels', { type: 'geojson', data: BASE + 'basemap/labels.geojson' });
@@ -867,7 +1026,7 @@
     }
     window.addEventListener('online', function () {
       if (!idleSent) return;
-      addSatellite(); scheduleDetail(500);
+      satRetry(); scheduleDetail(500);
     });
     map.on('styleimagemissing', function (e) {
       var p = pins.filter(function (x) { return iconId(x.emoji) === e.id; })[0];
