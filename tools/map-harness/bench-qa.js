@@ -503,9 +503,18 @@ scenario('s08', 'Tuiles et styles en échec (500, 404, lenteur, silence)', async
     S = await openSession({ route: r => /openfreemap/.test(r.request().url()) ? new Promise(() => { }) : r.continue() });
     await initMap(S, { zoom: 5, center: [41.9, 12.5] });
     await waitEvent(S, 'idle', 30000);
-    await sleep(30000);
-    const d = await S.page.evaluate(() => ({ loading: window.__detail.loading, tries: window.__detail.tries }));
-    check('style qui ne répond jamais : le chargement expire (pas bloqué « loading » après 30 s)', !d.loading, 'loading=' + d.loading + ' tries=' + d.tries, 'false');
+    // On suit `detail.loading` pendant 40 s : une tentative en cours est normale (le chargement expire à 12 s puis repart après 6 s,
+    // donc `loading` est vrai environ les deux tiers du temps) ; ce qu'on interdit, c'est de rester bloqué sans expirer ni retenter.
+    const d = await S.page.evaluate(() => new Promise(res => {
+      let since = null, longest = 0;
+      const iv = setInterval(() => {
+        const now = performance.now();
+        if (window.__detail.loading) { if (since == null) since = now; longest = Math.max(longest, now - since); } else since = null;
+      }, 250);
+      setTimeout(() => { clearInterval(iv); res({ longest, tries: window.__detail.tries }); }, 40000);
+    }));
+    check('style qui ne répond jamais : chaque tentative expire (< 14 s) au lieu de rester « loading » à vie', d.longest < 14000, 'plus longue tentative ' + Math.round(d.longest) + ' ms', '< 14000');
+    check('style qui ne répond jamais : au moins une tentative a expiré et été relancée', d.tries >= 1, 'tries=' + d.tries, '>= 1');
     await commonInvariants(S, 'style muet : '); await closeSession(S);
   }
 }, true);
