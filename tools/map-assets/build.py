@@ -3,7 +3,7 @@
 python3 tools/map-assets/build.py [--cache <dossier>] [--out app/src/main/assets/map] [--quality 72]
 
 Produit (voir tools/map-assets/README.md pour les sources et licences) :
-  basemap/{z}/{x}/{y}.webp   tuiles raster 256 px, zoom 0 à 3 (85 fichiers), la Terre vue de l'espace (satellite.py)
+  basemap/{z}/{x}/{y}.webp   tuiles raster 256 px, zoom 0 à 4 (341 fichiers), la Terre vue de l'espace (satellite.py)
   basemap/borders.geojson    frontières terrestres (Natural Earth 1:50m, simplifiées)
   basemap/labels.geojson     pays et grandes villes (Natural Earth), nom français (n) et anglais s'il diffère (e)
   fonts/NotoSans-{Regular,Bold}/0-255.pbf   glyphes latins (Noto Sans, licence OFL)
