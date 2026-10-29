@@ -56,12 +56,10 @@ class MapBridgeTest {
     }
 
     @Test fun quality_policy() {
-        assertEquals("lite", MapQualityPolicy.resolve(MapQuality.Auto, lowRam = true, memoryClassMb = 512, sdk = 34))
-        assertEquals("lite", MapQualityPolicy.resolve(MapQuality.Auto, lowRam = false, memoryClassMb = 192, sdk = 34))
-        assertEquals("lite", MapQualityPolicy.resolve(MapQuality.Auto, lowRam = false, memoryClassMb = 512, sdk = 28))
-        assertEquals("auto", MapQualityPolicy.resolve(MapQuality.Auto, lowRam = false, memoryClassMb = 512, sdk = 34))
-        assertEquals("full", MapQualityPolicy.resolve(MapQuality.Full, lowRam = true, memoryClassMb = 64, sdk = 26))
-        assertEquals("lite", MapQualityPolicy.resolve(MapQuality.Lite, lowRam = false, memoryClassMb = 512, sdk = 34))
+        assertEquals("lite", MapQualityPolicy.resolve(lowRam = true, memoryClassMb = 512, sdk = 34))
+        assertEquals("lite", MapQualityPolicy.resolve(lowRam = false, memoryClassMb = 192, sdk = 34))
+        assertEquals("lite", MapQualityPolicy.resolve(lowRam = false, memoryClassMb = 512, sdk = 28))
+        assertEquals("auto", MapQualityPolicy.resolve(lowRam = false, memoryClassMb = 512, sdk = 34))
     }
 
     @Test fun js_arguments_are_json_escaped() {
@@ -130,11 +128,9 @@ class MapBridgeTest {
     @Test fun detail_event_is_typed_and_quality_never_leaves_the_globe() {
         assertEquals(MapEvent.Detail, MapEvent.parse("""{"type":"detail"}"""))
         // la qualité ne choisit que les extras (finesse de l'imagerie, halo, étiquettes) : aucune valeur ne désigne une carte plate
-        MapQuality.entries.forEach { q ->
-            listOf(true, false).forEach { low -> listOf(24, 29, 34).forEach { sdk ->
-                assertTrue(MapQualityPolicy.resolve(q, low, 256, sdk) in setOf("auto", "lite", "full"))
-            } }
-        }
+        listOf(true, false).forEach { low -> listOf(24, 29, 34).forEach { sdk ->
+            assertTrue(MapQualityPolicy.resolve(low, 256, sdk) in setOf("auto", "lite"))
+        } }
     }
 
     @Test fun warm_up_init_then_pins_then_show_replays_in_order() {

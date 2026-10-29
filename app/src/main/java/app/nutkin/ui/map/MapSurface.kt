@@ -136,7 +136,7 @@ fun MapSurface(
         if (mode == MapMode.Fallback) controller.status = MapStatus.Ready
     }
     if (native) {
-        WebMap(pins, selectedKey, onSelect, controller, dark, app.nutkin.ui.UiPrefs.get(context).mapQuality, onFail = { controller.status = MapStatus.Offline }, modifier = modifier, dottedPlaceholder = dottedPlaceholder)
+        WebMap(pins, selectedKey, onSelect, controller, dark, onFail = { controller.status = MapStatus.Offline }, modifier = modifier, dottedPlaceholder = dottedPlaceholder)
     } else {
         FallbackGlobe(pins, selectedKey, onSelect, controller, modifier)
     }

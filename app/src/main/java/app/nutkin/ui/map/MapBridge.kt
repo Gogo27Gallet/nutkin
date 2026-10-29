@@ -1,26 +1,16 @@
 package app.nutkin.ui.map
 
-import app.nutkin.core.tr
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Réglage « Carte » de Profil. */
-enum class MapQuality(private val fr: String, private val en: String) {
-    Auto("Auto", "Auto"), Lite("Légère", "Light"), Full("Complète", "Full");
-
-    val label: String get() = tr(fr, en)
-}
-
 /**
- * Qualité envoyée à la carte. « Auto » devient « lite » d'office sur un téléphone modeste (peu de mémoire, Android ancien) ;
- * sinon la carte commence en qualité complète et passe d'elle-même en légère si ses premières images sont lentes.
+ * Qualité de départ envoyée à la carte (plus aucun réglage : la carte s'adapte toute seule). « lite » d'office sur un
+ * téléphone modeste (peu de mémoire, Android ancien) ; sinon « auto » : qualité complète, qui se réajuste d'elle-même
+ * si les images sont lentes.
  */
 object MapQualityPolicy {
-    fun resolve(pref: MapQuality, lowRam: Boolean, memoryClassMb: Int, sdk: Int): String = when (pref) {
-        MapQuality.Full -> "full"
-        MapQuality.Lite -> "lite"
-        MapQuality.Auto -> if (lowRam || memoryClassMb in 1..192 || sdk < 29) "lite" else "auto"
-    }
+    fun resolve(lowRam: Boolean, memoryClassMb: Int, sdk: Int): String =
+        if (lowRam || memoryClassMb in 1..192 || sdk < 29) "lite" else "auto"
 }
 
 /** Position de caméra gardée d'une visite de l'onglet à l'autre (et après une rotation). */

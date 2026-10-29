@@ -614,18 +614,6 @@ class ScreenshotTest {
     @Test fun t_map_rome_clair() { seedRome(); ui.coachMapSeen = true; themed("carte_lieux", true) { MapScreen(null) {} } }
     @Test fun t_map_rome_sombre() { seedRome(); ui.coachMapSeen = true; themed("carte_lieux", false) { MapScreen(null) {} } }
 
-    /** Profil, groupe « Globe » : la qualité seulement, la carte est toujours en satellite. */
-    private fun mapSettings(light: Boolean, quality: app.nutkin.ui.map.MapQuality) {
-        themed("profil_carte_${quality.name.lowercase()}", light) {
-            Column(Modifier.fillMaxSize().padding(16.dp).padding(top = 40.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.Text("Globe", style = app.nutkin.ui.theme.NkText.title2, color = NK.ink)
-                NkCard(Modifier.fillMaxWidth()) { app.nutkin.ui.screens.MapQualityPicker(quality) {} }
-            }
-        }
-    }
-    @Test fun t_map_settings_auto_sombre() = mapSettings(false, app.nutkin.ui.map.MapQuality.Auto)
-    @Test fun t_map_settings_lite_clair() = mapSettings(true, app.nutkin.ui.map.MapQuality.Lite)
-
     /** Feuille de partage : 4 lieux, deux encore en cours de localisation (reflet). */
     private fun sharePlaces(light: Boolean) {
         persona()

@@ -325,9 +325,9 @@ internal class MapWebHost private constructor(private val app: Context) {
         private const val WARM_MS = 6_000L
 
         /** Appelé depuis l'accueil : prépare la carte pour qu'elle s'ouvre tout de suite. Sans effet sur un téléphone modeste (marche aussi hors ligne : le globe est embarqué). */
-        fun warmUp(context: Context, dark: Boolean, pref: MapQuality) {
-            val q = quality(context, pref)
-            if (pref == MapQuality.Auto && q == "lite") return          // téléphone modeste : on ne garde pas une WebView en réserve
+        fun warmUp(context: Context, dark: Boolean) {
+            val q = quality(context)
+            if (q == "lite") return          // téléphone modeste : on ne garde pas une WebView en réserve
             val hiDpi = context.resources.displayMetrics.density > 1f
             runCatching { get(context).warmUp(context, dark, q, hiDpi) }
         }
@@ -352,10 +352,10 @@ internal class MapWebHost private constructor(private val app: Context) {
             }
         }
 
-        /** Qualité de départ selon le téléphone et le réglage de Profil. */
-        fun quality(context: Context, pref: MapQuality): String {
+        /** Qualité de départ selon le téléphone (la carte se réajuste ensuite d'elle-même). */
+        fun quality(context: Context): String {
             val am = context.getSystemService(ActivityManager::class.java)
-            return MapQualityPolicy.resolve(pref, am?.isLowRamDevice == true, am?.memoryClass ?: 0, Build.VERSION.SDK_INT)
+            return MapQualityPolicy.resolve(am?.isLowRamDevice == true, am?.memoryClass ?: 0, Build.VERSION.SDK_INT)
         }
     }
 }
@@ -371,7 +371,6 @@ internal fun WebMap(
     onSelect: (String?) -> Unit,
     controller: MapController,
     dark: Boolean,
-    quality: MapQuality,
     onFail: () -> Unit,
     modifier: Modifier = Modifier,
     dottedPlaceholder: Boolean = true,
@@ -426,7 +425,7 @@ internal fun WebMap(
 
     // premier affichage : init (une fois par page, sauf si la carte a été préchauffée) ; ensuite thème et qualité
     // changés à chaud, sans recharger. Toujours en satellite.
-    val q = remember(quality) { MapWebHost.quality(context, quality) }
+    val q = remember { MapWebHost.quality(context) }
     LaunchedEffect(dark, q) {
         if (!host.initialized) {
             host.queue.send("init", host.initOptions(dark, q))

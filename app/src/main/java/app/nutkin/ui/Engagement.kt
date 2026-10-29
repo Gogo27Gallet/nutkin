@@ -16,7 +16,6 @@ import app.nutkin.data.MetaStatus
 import app.nutkin.data.SaveEntity
 import app.nutkin.data.SaveRepository
 import app.nutkin.R
-import app.nutkin.ui.map.MapQuality
 import app.nutkin.ui.theme.NK
 import app.nutkin.ui.theme.ThemeMode
 import app.nutkin.ui.theme.Theming
@@ -70,14 +69,6 @@ class UiPrefs private constructor(val app: Context) {
         get() = rediscoverPickState.value
         set(v) { rediscoverPickState.value = v; sp.edit().putString("rediscover_pick", v).apply() }
     private val rediscoverPickState = mutableStateOf(sp.getString("rediscover_pick", "").orEmpty())
-
-    /** Réglage « Carte : Auto / Légère / Complète ». */
-    var mapQuality: MapQuality
-        get() = mapQualityState.value
-        set(v) { mapQualityState.value = v; sp.edit().putString("map_quality", v.name).apply() }
-    private val mapQualityState = mutableStateOf(
-        MapQuality.entries.firstOrNull { it.name == sp.getString("map_quality", null) } ?: MapQuality.Auto,
-    )
 
     /** Astuce « Active l'IA dans Profil » fermée (feuille de partage). */
     var aiHintSeen by Flag("ai_hint_seen")

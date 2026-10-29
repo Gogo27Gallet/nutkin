@@ -213,10 +213,6 @@ fun MapScreenContent(
                 Compass(controller.bearing) { haptics.tick(); controller.resetNorth() }
             }
             if (all.isNotEmpty() && selected == null) FilterRow(all, data.collections, filter, onFilter, onPlaylists = { playlists = true })
-            if (controller.liteAuto) Text(
-                tr("Carte légère", "Light map"), Modifier.padding(start = 16.dp).clip(NkShapes.pill).background(NK.paper.copy(alpha = 0.9f)).padding(horizontal = 10.dp, vertical = 4.dp),
-                style = NkText.caption, color = NK.muted,
-            )
         }
         AnimatedVisibility(
             controller.status == MapStatus.Offline, Modifier.align(Alignment.TopCenter).padding(top = topInset() + 128.dp),

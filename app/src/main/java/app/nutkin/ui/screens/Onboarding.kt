@@ -147,7 +147,7 @@ fun OnboardingScreen(onDone: () -> Unit, startPage: Int = 0) {
         if (page >= P.GREAT && nativeMap) {
             delay(700)
             val ui = app.nutkin.ui.UiPrefs.get(warmContext)
-            app.nutkin.ui.map.MapWebHost.warmUp(warmContext, warmDark, ui.mapQuality)
+            app.nutkin.ui.map.MapWebHost.warmUp(warmContext, warmDark)
         }
     }
     // Retour système : page précédente, y compris depuis l'offre (sinon on quittait l'app au milieu de l'accueil).

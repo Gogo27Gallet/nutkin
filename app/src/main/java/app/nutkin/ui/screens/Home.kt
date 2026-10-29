@@ -117,7 +117,7 @@ fun HomeScreen(
     LaunchedEffect(Unit) {
         if (nativeMap && app.nutkin.core.Features.PLACES) {
             kotlinx.coroutines.delay(1_500)
-            app.nutkin.ui.map.MapWebHost.warmUp(warmContext, warmDark, ui.mapQuality)
+            app.nutkin.ui.map.MapWebHost.warmUp(warmContext, warmDark)
         }
     }
     val flags = rememberSaveFlags()

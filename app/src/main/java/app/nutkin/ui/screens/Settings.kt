@@ -110,9 +110,6 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit) {
 
         Group(tr("Apparence", "Appearance"), Modifier.enter(100)) { ThemePicker(ui.themeMode, { ui.themeMode = it }) }
         Group(tr("Langue", "Language"), Modifier.enter(105)) { LanguagePicker(ui.language, { ui.language = it }) }
-        Group("Globe", Modifier.enter(110)) {
-            MapQualityPicker(ui.mapQuality, { ui.mapQuality = it })
-        }
         Group(tr("Bien démarrer", "Getting started"), Modifier.enter(120)) {
             SettingRow(tr("Comment ranger", "How to save"), tr("Revoir le geste Partager, Nutkin", "See the Share, Nutkin move again"), emoji = "👆", onClick = { showHow = true })
             SettingRow(tr("Revoir les astuces", "Show tips again"), tr("La carte des premiers pas et les conseils dans l'app", "The getting-started card and the tips in the app"), emoji = "💡", onClick = {
@@ -298,25 +295,6 @@ private fun RenameSheet(current: String, onSave: (String) -> Unit, onDismiss: ()
 }
 
 /** Visible seulement si un serveur Supabase est configuré ; sinon Nutkin reste 100 % local. */
-/** « Carte : Auto / Légère / Complète ». Légère : moins d'effets et d'étiquettes, pour les téléphones modestes. */
-@Composable
-fun MapQualityPicker(value: app.nutkin.ui.map.MapQuality, onChange: (app.nutkin.ui.map.MapQuality) -> Unit) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(tr("Qualité", "Quality"), style = NkText.label, color = NK.ink, modifier = Modifier.padding(horizontal = 4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            app.nutkin.ui.map.MapQuality.entries.forEach { q -> NkChip(q.label, q == value, { onChange(q) }) }
-        }
-        Text(
-            when (value) {
-                app.nutkin.ui.map.MapQuality.Auto -> tr("Complète si ton téléphone suit, sinon légère d'elle-même.", "Full if your phone keeps up, otherwise light on its own.")
-                app.nutkin.ui.map.MapQuality.Lite -> tr("Images satellite moins fines, moins d'étiquettes : plus fluide, moins de batterie et de données.", "Less detailed satellite images, fewer labels: smoother, less battery and data.")
-                app.nutkin.ui.map.MapQuality.Full -> tr("Images satellite nettes, globe avec atmosphère. Plus gourmande.", "Sharp satellite images, globe with atmosphere. Heavier.")
-            },
-            style = NkText.small, color = NK.muted,
-        )
-    }
-}
-
 /** Automatique (langue du téléphone) / Français / English. Chaque langue écrite dans sa propre langue, pour qu'on la reconnaisse. */
 @Composable
 private fun LanguagePicker(value: String?, onChange: (String?) -> Unit) {
