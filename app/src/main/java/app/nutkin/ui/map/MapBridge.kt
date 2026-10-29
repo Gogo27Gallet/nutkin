@@ -30,6 +30,8 @@ sealed interface MapEvent {
     data class Bearing(val bearing: Float) : MapEvent
     data class Lite(val on: Boolean, val auto: Boolean) : MapEvent
     data class Fail(val reason: String) : MapEvent
+    /** Produit côté Kotlin seulement : le moteur de rendu a planté et une WebView neuve a été relancée (la page redémarre). */
+    data object Recovered : MapEvent
     data object Ignored : MapEvent
 
     companion object {
@@ -100,9 +102,21 @@ class MapCommandQueue(private val run: (String) -> Unit) {
 
     private companion object {
         val CAMERA = setOf("flyTo", "fitBounds", "lookAt", "resetNorth")
-        val STATE = setOf("init", "setPins", "setSelected", "setPadding", "setLook", "setQuality", "pause", "resume", "setUserLocation", "setTilt", "setLang")
+        val STATE = setOf("init", "setPins", "setSelected", "setPadding", "setLook", "setQuality", "pause", "resume", "setUserLocation", "setTilt", "setLang", "setSaver")
     }
 }
+
+/**
+ * Appels JS facultatifs : une page qui ne les connaît pas (ancienne version de map.js) les ignore, sans erreur dans la console.
+ *
+ * - `NutkinMap.setSaver(on)` : l'économie de batterie du téléphone vient de changer (l'état de départ est dans l'option
+ *   `saver` d'`init`) ;
+ * - `NutkinMap.trimMemory(level)` : Android manque de mémoire (`ComponentCallbacks2.TRIM_MEMORY_*`, ≥ 15 seulement) ; la
+ *   page peut vider ses caches de tuiles.
+ *
+ * Options d'`init` facultatives ajoutées par le natif (voir [MapDeviceInfo]) : `refreshHz`, `cores`, `memMb`, `saver`.
+ */
+private val OPTIONAL_JS = setOf("setSaver", "trimMemory")
 
 /** Appel JavaScript sûr : chaque argument passe par JSON (chaînes échappées), jamais de texte brut évalué. */
 internal fun jsCall(fn: String, vararg args: Any?): String {
@@ -117,7 +131,7 @@ internal fun jsCall(fn: String, vararg args: Any?): String {
             else -> JSONObject.quote(v.toString())
         }
     }
-    return "window.NutkinMap&&NutkinMap.$fn($a);"
+    return if (fn in OPTIONAL_JS) "window.NutkinMap&&NutkinMap.$fn&&NutkinMap.$fn($a);" else "window.NutkinMap&&NutkinMap.$fn($a);"
 }
 
 internal fun pinsJson(pins: List<MapPin>): JSONArray = JSONArray().apply {

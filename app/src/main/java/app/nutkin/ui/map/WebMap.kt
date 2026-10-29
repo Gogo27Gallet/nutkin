@@ -3,24 +3,29 @@ package app.nutkin.ui.map
 import app.nutkin.core.Lang
 import android.annotation.SuppressLint
 import android.app.ActivityManager
+import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceError
 import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import androidx.compose.animation.core.tween
 import android.content.MutableContextWrapper
 import androidx.compose.animation.AnimatedVisibility
@@ -32,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -43,6 +49,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
 import app.nutkin.ui.components.Globe
 import app.nutkin.ui.components.GlobePin
@@ -85,8 +92,27 @@ internal class MapWebHost private constructor(private val app: Context) {
         private set
     /** Apparence (thème sombre, qualité) déjà envoyée à la page (évite de la redessiner à l'affichage d'une carte préchauffée). */
     var lastLook: Pair<Boolean, String>? = null
-    private val http = MapHttpCache.get(app)
+    // ouvert hors du fil principal (journal du cache disque, client OkHttp) : jamais payé au démarrage de l'appli
+    private val http: MapHttpCache by lazy { MapHttpCache.get(app) }
+    private val prefetcher: MapPrefetcher by lazy { MapPrefetcher(app, http) }
     private var pendingPrefetch: (() -> Unit)? = null
+    /** Dernière sélection envoyée à la page (rejouée après une reprise). */
+    var lastSelected: String? = null
+    /** Épingles vues au dernier affichage : les environs sont préchargés quand elles changent (voir [onPins]). */
+    private var prefetchPins: List<Pair<Double, Double>>? = null
+    /** Le préchargement de cette page a démarré (style puis environs des lieux). */
+    private var prefetchStarted = false
+    private val crashes = CrashBudget()
+    private var saverReceiver: BroadcastReceiver? = null
+
+    init {
+        // la partie disque et réseau du démarrage se fait à côté du fil principal, dès que la carte est évoquée :
+        // journal du cache ouvert, ancien cache effacé, poignées de main TLS / HTTP/2 déjà faites quand les premières tuiles partent
+        Thread({
+            runCatching { MapHttpCache.housekeeping(app) }
+            runCatching { http.preconnect() }
+        }, "map-cache-init").apply { isDaemon = true; start() }
+    }
 
     /** Vignettes des trouvailles pour les épingles photo (même origine que la page). */
     val thumbs = ThumbPathHandler(app)
@@ -106,7 +132,13 @@ internal class MapWebHost private constructor(private val app: Context) {
         ready = false
         drawn = false
         lastLook = null
+        prefetchStarted = false
         queue.reset()
+        // le style détaillé (et le modèle des tuiles vectorielles) est mis en cache après la première image (voir [runPrefetch])
+        if (pendingPrefetch == null) {
+            val hiDpi = app.resources.displayMetrics.density > 1f
+            pendingPrefetch = { runCatching { http.prefetch(MapStyles.ROADS, hiDpi) } }
+        }
         return create().also { webView = it }
     }
 
@@ -121,6 +153,8 @@ internal class MapWebHost private constructor(private val app: Context) {
         // le globe embarqué n'a besoin d'aucun réseau : la page est préparée même hors ligne. Le style détaillé (cache disque)
         // n'est préchargé qu'après la première image, en tâche de fond, et seulement en ligne (voir [runPrefetch])
         pendingPrefetch = { runCatching { http.prefetch(MapStyles.ROADS, hiDpi) } }
+        // aucune épingle connue au préchauffage : on précharge les environs des lieux du dernier lancement (voir [MapPrefetcher])
+        prefetchPins = emptyList()
         val w = view(context.applicationContext)
         (w.parent as? ViewGroup)?.removeView(w)
         // taille réelle de l'écran : la carte se dessine à la bonne dimension dès qu'on l'affiche
@@ -141,8 +175,20 @@ internal class MapWebHost private constructor(private val app: Context) {
         queue.send("init", initOptions(dark, q, warm = true))
         initialized = true
         lastLook = dark to q
-        // la page est restée sans écouteur : on la suspend dès qu'elle est dessinée (ou après 6 s), jamais en plein chargement
-        main.postDelayed({ if (listener == null) park() }, WARM_MS)
+        // la page est restée sans écouteur : on la suspend dès qu'elle est dessinée, jamais en plein chargement (voir [parkWhenDrawn])
+        parkWhenDrawn(SystemClock.elapsedRealtime(), WARM_MS)
+    }
+
+    /**
+     * Suspend la page préchauffée si personne ne l'a prise. Sur un téléphone lent la première image peut tarder : on ne coupe
+     * pas la page en plein chargement (pauseTimers figerait son JavaScript), on reprend la vérification toutes les 2 s,
+     * jusqu'à [WARM_MAX_MS] au plus.
+     */
+    private fun parkWhenDrawn(startedAt: Long, delayMs: Long) {
+        main.postDelayed({
+            if (destroyed || listener != null) return@postDelayed
+            if (drawn || SystemClock.elapsedRealtime() - startedAt > WARM_MAX_MS) park() else parkWhenDrawn(startedAt, WARM_RETRY_MS)
+        }, delayMs)
     }
 
     /** Glissée derrière l'écran pour le préchauffage (voir [warmUp]). */
@@ -171,6 +217,8 @@ internal class MapWebHost private constructor(private val app: Context) {
             .put("spin", cam == null).put("warm", warm).put("lang", Lang.code)
             .put("zoom", cam?.zoom ?: 1.75).put("pitch", cam?.pitch ?: 20.0).put("bearing", cam?.bearing ?: 0.0)
             .put("center", JSONArray().put(cam?.lat ?: 30.0).put(cam?.lon ?: 10.0))
+            // infos du téléphone pour le moteur adaptatif de la page (champs optionnels : refreshHz, cores, memMb, saver)
+            .also { MapDeviceInfo.read(app).putInto(it) }
     }
 
     private fun create(): WebView = WebView(wrapper).apply {
@@ -192,7 +240,29 @@ internal class MapWebHost private constructor(private val app: Context) {
             displayZoomControls = false
             setGeolocationEnabled(false)
             offscreenPreRaster = false
+            // la page est locale et ses fonds passent tous par [MapHttpCache] : le cache HTTP de la WebView ne sert à rien
+            // (cacheMode par défaut), pas de contenu mixte, pas de fenêtres, pas de lecture média automatique
+            cacheMode = WebSettings.LOAD_DEFAULT
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            javaScriptCanOpenWindowsAutomatically = false
+            setSupportMultipleWindows(false)
+            mediaPlaybackRequiresUserGesture = true
+            setNeedInitialFocus(false)
+            // la taille de police du téléphone ne doit pas déformer la page de la carte
+            textZoom = 100
+            // Safe Browsing ne vérifie que des pages distantes : ici seule la page embarquée est chargée (économie d'un aller-retour)
+            safeBrowsingEnabled = false
+            // pas d'assombrissement automatique de la page (coûteux et faux pour une carte) : Android 10 à 12 (forceDark), 13+ (algorithmique)
+            if (Build.VERSION.SDK_INT in Build.VERSION_CODES.Q until Build.VERSION_CODES.TIRAMISU) {
+                @Suppress("DEPRECATION")
+                forceDark = WebSettings.FORCE_DARK_OFF
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) isAlgorithmicDarkeningAllowed = false
         }
+        // moteur de rendu : prioritaire tant que la carte est visible, rétrogradé quand elle est cachée (le système peut alors le
+        // reprendre en cas de manque de mémoire, voir [onRenderProcessGone])
+        setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
+        registerSaverReceiver()
         // les gestes sur la carte restent à la carte (aucun parent ne les intercepte) ; les puces et cartes Compose
         // posées au-dessus reçoivent leurs touches avant la WebView
         setOnTouchListener { v, ev ->
@@ -222,10 +292,15 @@ internal class MapWebHost private constructor(private val app: Context) {
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                // moteur de rendu tué (mémoire) : on jette cette WebView ; l'écran passe au globe dessiné
-                destroy()
-                main.post { listener?.onMapEvent(MapEvent.Fail("renderer")) }
+                // moteur de rendu tué (mémoire) ou planté : on jette cette WebView et, si la carte est à l'écran, on en relance
+                // une neuve avec la même caméra, les mêmes épingles et la même sélection (voir [recover])
+                main.post { recover(view) }
                 return true
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                // la page embarquée elle-même n'a pas pu se charger : inutile d'attendre les 8 s, on passe au globe dessiné
+                if (request.isForMainFrame && request.url.host == MAP_HOST) main.post { if (view === webView) listener?.onMapEvent(MapEvent.Fail("load")) }
             }
         }
         loadUrl(MAP_URL)
@@ -263,15 +338,92 @@ internal class MapWebHost private constructor(private val app: Context) {
         listener?.onMapEvent(e)
     }
 
-    /** Préchargement du style détaillé : une fois, après la première image, hors ligne jamais, sans gêner l'interface. */
+    /**
+     * Préchargement après la première image, hors ligne jamais, sans gêner l'interface : d'abord le style détaillé (une fois),
+     * puis les tuiles autour des lieux de l'utilisateur ([MapPrefetcher], bornes et garde-fous documentés là).
+     */
     private fun runPrefetch() {
-        val job = pendingPrefetch ?: return
+        // « Idle » revient à chaque arrêt de la caméra : une seule fois par page ; les changements d'épingles passent par [onPins]
+        if (prefetchStarted || !app.isOnline()) return
+        prefetchStarted = true
+        val job = pendingPrefetch
         pendingPrefetch = null
-        if (!app.isOnline()) return
         Thread({
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-            job()
+            job?.invoke()
+            main.post { requestSitePrefetch() }
         }, "map-prefetch").start()
+    }
+
+    /** Les épingles de l'écran ont changé : leurs environs sont à précharger (dès que la première image est dessinée). */
+    fun onPins(pins: List<MapPin>) {
+        val pts = pins.map { it.lat to it.lon }
+        if (pts == prefetchPins) return
+        prefetchPins = pts
+        if (drawn && prefetchStarted && !destroyed) requestSitePrefetch()
+    }
+
+    private fun requestSitePrefetch() {
+        val pins = prefetchPins ?: return
+        if (destroyed || !app.isOnline()) return
+        prefetcher.request(pins, camera)
+    }
+
+    /** Économie de batterie : la page en est informée (`NutkinMap.setSaver`, optionnel côté page) pour réduire son travail. */
+    private fun registerSaverReceiver() {
+        if (saverReceiver != null) return
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val on = MapDeviceInfo.powerSave(app)
+                queue.send("setSaver", on)
+                if (on) prefetcher.cancel()
+            }
+        }
+        saverReceiver = r
+        runCatching { ContextCompat.registerReceiver(app, r, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED) }
+    }
+
+    private fun unregisterSaverReceiver() {
+        saverReceiver?.let { r -> runCatching { app.unregisterReceiver(r) } }
+        saverReceiver = null
+    }
+
+    /**
+     * Moteur de rendu perdu. Carte à l'écran : une WebView neuve repart tout de suite (au plus 2 fois par minute, ensuite
+     * le globe dessiné prend le relais) ; en réserve ou à répétition : on libère tout, la prochaine visite repart de zéro.
+     */
+    private fun recover(dead: WebView) {
+        if (destroyed || dead !== webView) return
+        val l = listener
+        if (l == null || !crashes.allow(SystemClock.elapsedRealtime())) {
+            destroy()
+            l?.onMapEvent(MapEvent.Fail("renderer"))
+            return
+        }
+        runCatching {
+            dead.removeJavascriptInterface("NutkinBridge")
+            (dead.parent as? ViewGroup)?.removeView(dead)
+            dead.destroy()
+        }
+        unregisterSaverReceiver()
+        webView = null
+        ready = false; drawn = false; initialized = false
+        queue.reset()
+        webView = create()
+        val (dark, q) = lastLook ?: (true to "auto")
+        queue.send("init", initOptions(dark, q))
+        initialized = true
+        lastPins?.let { queue.send("setPins", pinsJson(it)) }
+        lastSelected?.let { queue.send("setSelected", it) }
+        l.onMapEvent(MapEvent.Recovered)
+    }
+
+    /** Mémoire : voir [MapTrimPolicy]. */
+    fun trim(level: Int) {
+        if (MapTrimPolicy.stopPrefetch(level)) prefetcher.cancel()
+        thumbs.trim()
+        if (listener == null && MapTrimPolicy.destroyIdle(level)) destroy()
+        else if (listener != null && MapTrimPolicy.tellPage(level)) queue.send("trimMemory", level)
     }
 
     fun pause() {
@@ -302,6 +454,8 @@ internal class MapWebHost private constructor(private val app: Context) {
         ready = false
         initialized = false
         queue.close()
+        unregisterSaverReceiver()
+        prefetcher.cancel()
         webView?.let { w ->
             runCatching {
                 w.removeJavascriptInterface("NutkinBridge")
@@ -323,11 +477,14 @@ internal class MapWebHost private constructor(private val app: Context) {
         @Volatile private var savedCamera: MapCamera? = null
 
         private const val WARM_MS = 6_000L
+        private const val WARM_RETRY_MS = 2_000L
+        private const val WARM_MAX_MS = 30_000L
 
         /** Appelé depuis l'accueil : prépare la carte pour qu'elle s'ouvre tout de suite. Sans effet sur un téléphone modeste (marche aussi hors ligne : le globe est embarqué). */
         fun warmUp(context: Context, dark: Boolean) {
             val q = quality(context)
             if (q == "lite") return          // téléphone modeste : on ne garde pas une WebView en réserve
+            if (MapDeviceInfo.powerSave(context)) return   // économie de batterie : on ne prépare rien d'avance
             val hiDpi = context.resources.displayMetrics.density > 1f
             runCatching { get(context).warmUp(context, dark, q, hiDpi) }
         }
@@ -337,19 +494,23 @@ internal class MapWebHost private constructor(private val app: Context) {
             return instance ?: synchronized(this) {
                 instance ?: MapWebHost(app).also { h ->
                     instance = h
-                    app.registerComponentCallbacks(object : ComponentCallbacks2 {
-                        @Deprecated("Deprecated in Java")
-                        override fun onTrimMemory(level: Int) {
-                            // en arrière-plan ou mémoire basse, et carte pas à l'écran : on libère tout
-                            val h2 = instance ?: return
-                            if (h2.listener == null && level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) h2.destroy()
-                        }
-                        override fun onConfigurationChanged(newConfig: Configuration) = Unit
-                        @Deprecated("Deprecated in Java")
-                        override fun onLowMemory() { instance?.takeIf { it.listener == null }?.destroy() }
-                    })
+                    registerTrimCallbacks(app)
                 }
             }
+        }
+
+        private val trimRegistered = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        /** Une seule écoute mémoire pour toute la vie du processus (les hôtes se succèdent, l'écoute reste). */
+        private fun registerTrimCallbacks(app: Context) {
+            if (!trimRegistered.compareAndSet(false, true)) return
+            app.registerComponentCallbacks(object : ComponentCallbacks2 {
+                @Deprecated("Deprecated in Java")
+                override fun onTrimMemory(level: Int) { instance?.trim(level) }
+                override fun onConfigurationChanged(newConfig: Configuration) = Unit
+                @Deprecated("Deprecated in Java")
+                override fun onLowMemory() { instance?.trim(ComponentCallbacks2.TRIM_MEMORY_COMPLETE) }
+            })
         }
 
         /** Qualité de départ selon le téléphone (la carte se réajuste ensuite d'elle-même). */
@@ -385,7 +546,9 @@ internal fun WebMap(
     val currentFail by rememberUpdatedState(onFail)
     var ready by remember(host) { mutableStateOf(host.ready) }
     var drawn by remember(host) { mutableStateOf(host.drawn) }
-    val webView = remember(host) { host.view(context) }
+    // incrémenté quand le moteur de rendu a été remplacé après un plantage : la WebView affichée change (voir [MapWebHost.recover])
+    var epoch by remember(host) { mutableIntStateOf(0) }
+    val webView = remember(host, epoch) { host.view(context) }
 
     DisposableEffect(host, lifecycle) {
         val mine = object : MapHostListener {
@@ -399,6 +562,7 @@ internal fun WebMap(
                     is MapEvent.Bearing -> controller.bearing = e.bearing
                     is MapEvent.Lite -> controller.liteAuto = e.on && e.auto
                     is MapEvent.Fail -> currentFail()
+                    MapEvent.Recovered -> { ready = false; drawn = false; epoch++ }
                     else -> Unit
                 }
             }
@@ -441,15 +605,18 @@ internal fun WebMap(
     LaunchedEffect(lang) { if (host.initialized) host.queue.send("setLang", lang) }
     LaunchedEffect(pins) {
         if (pins != host.lastPins) { host.queue.send("setPins", pinsJson(pins)); host.lastPins = pins }
+        // les environs des lieux sont préchargés en tâche de fond (après la première image, hors ligne jamais)
+        host.onPins(pins)
     }
-    LaunchedEffect(selectedKey) { host.queue.send("setSelected", selectedKey) }
-    // aucun rendu au bout de 8 s (réseau coupé, style injoignable, WebGL absent) : globe dessiné
-    LaunchedEffect(host) {
+    LaunchedEffect(selectedKey) { host.lastSelected = selectedKey; host.queue.send("setSelected", selectedKey) }
+    // aucun rendu au bout de 8 s (réseau coupé, style injoignable, WebGL absent) : globe dessiné ; la minuterie repart
+    // avec la page neuve après une reprise
+    LaunchedEffect(host, epoch) {
         delay(8_000)
         if (!ready) currentFail()
     }
     // style chargé mais aucune image au bout de 4 s de plus : on montre quand même la WebView
-    LaunchedEffect(ready) {
+    LaunchedEffect(ready, epoch) {
         if (ready && !drawn) { delay(4_000); drawn = true }
     }
 

@@ -44,6 +44,9 @@ internal class ThumbPathHandler(private val app: Context) : WebViewAssetLoader.P
 
     private fun notFound() = WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
+    /** Mémoire basse : les vignettes en mémoire sont rendues (elles se rechargent à la demande). */
+    fun trim() { cache.evictAll(); missing.clear() }
+
     /** Oubli d'une vignette (trouvaille modifiée, aperçu arrivé entre-temps). */
     fun forget(id: Long) { cache.remove(id); missing.remove(id) }
 
