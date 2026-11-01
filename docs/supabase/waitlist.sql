@@ -5,6 +5,8 @@ create table if not exists public.waitlist (
   email      text not null check (char_length(email) between 3 and 254 and email like '%@%'),
   -- facultatif, format international (+33612345678)
   phone      text check (phone is null or phone ~ '^\+[0-9]{8,15}$'),
+  -- facultatif : le téléphone de la personne (android, ios, both)
+  platform   text check (platform is null or platform in ('android', 'ios', 'both')),
   source     text not null default 'site' check (char_length(source) <= 60),
   created_at timestamptz not null default now(),
   constraint waitlist_email_key unique (email)
@@ -19,3 +21,6 @@ create policy "waitlist: inscription publique" on public.waitlist
 
 -- Table déjà créée avant l'ajout du numéro :
 alter table public.waitlist add column if not exists phone text check (phone is null or phone ~ '^\+[0-9]{8,15}$');
+
+-- Table déjà créée avant l'ajout de la plateforme (Android / iPhone) :
+alter table public.waitlist add column if not exists platform text check (platform is null or platform in ('android', 'ios', 'both'));

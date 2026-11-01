@@ -76,6 +76,13 @@ h1 span + span{font:700 1em/.98 var(--serif);letter-spacing:-.035em;color:var(--
 .join input::placeholder{color:var(--faint)}
 .join input:focus{outline:none;border-color:var(--blue)}
 .join input[type=tel]{flex-basis:180px}
+.plat{flex:1 1 100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px;border:0;margin:2px 0 0;padding:0}
+.plat legend{float:left;padding:0;margin-right:4px;font:600 15px var(--display);color:var(--muted)}
+.plat label{position:relative;cursor:pointer}
+.plat input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.plat span{display:inline-block;padding:10px 16px;border-radius:var(--pill);border:1px solid var(--line);background:var(--surface);color:var(--ink2);font:600 15px/1 var(--display);transition:background .15s,border-color .15s,color .15s}
+.plat input:checked + span{background:#fff;color:#0b0b0d;border-color:#fff}
+.plat input:focus-visible + span{outline:2px solid var(--blue);outline-offset:3px}
 .join .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 .fine{margin:12px 0 0;font-size:14px;color:var(--faint);max-width:52ch}
 .status{margin-top:10px;font:600 15px var(--display);color:var(--muted)}
@@ -312,6 +319,11 @@ footer a{text-decoration:none}
         <form class="join" id="join-top" novalidate>
           <input type="email" id="email-top" name="email" placeholder="you@email.com" autocomplete="email" required aria-label="Email address" data-i18n-ph="mail" data-i18n-aria="mailA">
           <input type="tel" id="phone-top" name="phone" placeholder="Phone (optional)" autocomplete="tel" inputmode="tel" aria-label="Phone number, optional" data-i18n-ph="tel" data-i18n-aria="telA">
+          <fieldset class="plat"><legend data-i18n="platQ">I use:</legend>
+            <label><input type="radio" name="platform-top" value="android"><span>Android</span></label>
+            <label><input type="radio" name="platform-top" value="ios"><span data-i18n="platIos">iPhone</span></label>
+            <label><input type="radio" name="platform-top" value="both"><span data-i18n="platBoth">Both</span></label>
+          </fieldset>
           <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
           <button class="pill white" type="submit" data-i18n="get">Get early access</button>
         </form>
@@ -425,6 +437,11 @@ footer a{text-decoration:none}
         <form class="join" id="join-bottom" novalidate>
           <input type="email" id="email-bottom" name="email" placeholder="you@email.com" autocomplete="email" required aria-label="Email address" data-i18n-ph="mail" data-i18n-aria="mailA">
           <input type="tel" id="phone-bottom" name="phone" placeholder="Phone (optional)" autocomplete="tel" inputmode="tel" aria-label="Phone number, optional" data-i18n-ph="tel" data-i18n-aria="telA">
+          <fieldset class="plat"><legend data-i18n="platQ">I use:</legend>
+            <label><input type="radio" name="platform-bottom" value="android"><span>Android</span></label>
+            <label><input type="radio" name="platform-bottom" value="ios"><span data-i18n="platIos">iPhone</span></label>
+            <label><input type="radio" name="platform-bottom" value="both"><span data-i18n="platBoth">Both</span></label>
+          </fieldset>
           <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
           <button class="pill white" type="submit" data-i18n="get">Get early access</button>
         </form>
@@ -470,7 +487,7 @@ const FR = {
   // attributs
   demo: "Démonstration : partager une vidéo vers Nutkin", picker: "Choisir un exemple", globe: "Globe interactif des lieux enregistrés", globeAlt: "Le globe de Nutkin",
   north: "Remettre le nord en haut", all: "Voir tous mes lieux", filters: "Filtrer par type de lieu", where: "Où veux-tu aller ?", searchA: "Rechercher un lieu",
-  close: "Fermer", mail: "ton@email.com", mailA: "Adresse e-mail", tel: "06 12 34 56 78 (facultatif)", telA: "Numéro de téléphone, facultatif",
+  close: "Fermer", platQ: "J'ai :", platBoth: "Les deux", mail: "ton@email.com", mailA: "Adresse e-mail", tel: "Téléphone (facultatif)", telA: "Numéro de téléphone, facultatif",
 };
 if (LANG === "fr") {
   document.querySelectorAll("[data-i18n]").forEach((el) => { const v = FR[el.dataset.i18n]; if (v != null) el.innerHTML = v; });
@@ -521,20 +538,25 @@ function wire(id) {
     e.preventDefault();
     const fd = new FormData(form);
     if (fd.get("website")) return;
+    fd.set("platform", fd.get("platform-" + id) || "");
     const email = String(fd.get("email") || "").trim().toLowerCase();
     status.className = "status";
     if (!EMAIL.test(email) || email.length > 254) { status.textContent = T("Il manque quelque chose : vérifie ton adresse e-mail.", "Something's missing: check your email address."); status.classList.add("err"); return; }
+    const platform = ["android", "ios", "both"].includes(fd.get("platform")) ? fd.get("platform") : null;
     const phone = phoneOf(fd.get("phone"));
     if (phone === null) { status.textContent = T("Ce numéro ne semble pas complet. Vérifie-le, ou laisse la case vide.", "That number looks incomplete. Check it, or leave it blank."); status.classList.add("err"); return; }
     if (!CONFIGURED) { status.textContent = T("Aperçu : les inscriptions ouvrent très bientôt. Rien n'a été enregistré.", "Preview: sign-ups open very soon. Nothing was saved."); return; }
     btn.disabled = true; status.textContent = "";
     try {
       const ref = new URLSearchParams(location.search).get("ref") || "site";
-      const r = await fetch(SUPABASE_URL + "/rest/v1/waitlist", {
+      const send = (extra) => fetch(SUPABASE_URL + "/rest/v1/waitlist", {
         method: "POST",
         headers: { apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
-        body: JSON.stringify({ email, phone: phone || null, source: (ref.slice(0, 56) + "-" + LANG) }),
+        body: JSON.stringify(Object.assign({ email, phone: phone || null, source: (ref.slice(0, 56) + "-" + LANG) }, extra)),
       });
+      let r = await send(platform ? { platform } : {});
+      // table pas encore mise à jour (colonne « platform » absente) : on inscrit quand même l'adresse
+      if (r.status === 400 && platform) r = await send({});
       if (!r.ok && r.status !== 409) throw new Error(String(r.status));
       form.style.display = "none"; done.classList.add("on");
     } catch (_) {
@@ -543,6 +565,12 @@ function wire(id) {
   });
 }
 wire("top"); wire("bottom");
+// iPhone ou Android déjà coché d'après l'appareil du visiteur (il peut changer)
+(() => {
+  const ua = navigator.userAgent || "";
+  const guess = /iPhone|iPad|iPod/.test(ua) ? "ios" : /Android/.test(ua) ? "android" : null;
+  if (guess) document.querySelectorAll('input[type="radio"][value="' + guess + '"]').forEach((r) => (r.checked = true));
+})();
 
 // ---------- Démo pas à pas : vidéo, Partager, Nutkin, lecture de la légende, rangé ----------
 const PLAYLISTS = [["🍝", T("À cuisiner", "To cook")], ["🧳", T("Escapades", "Getaways")], ["🍷", T("Bonnes tables", "Good eats")], ["🏃", T("En mouvement", "On the move")]];
