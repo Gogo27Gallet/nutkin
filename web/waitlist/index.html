@@ -76,14 +76,24 @@ h1 span + span{font:700 1em/.98 var(--serif);letter-spacing:-.035em;color:var(--
 .join input::placeholder{color:var(--faint)}
 .join input:focus{outline:none;border-color:var(--blue)}
 .join input[type=tel]{flex-basis:180px}
-.plat{flex:1 1 100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px;border:0;margin:2px 0 0;padding:0}
-.plat legend{float:left;padding:0;margin-right:4px;font:600 15px var(--display);color:var(--muted)}
-.plat label{position:relative;cursor:pointer}
-.plat input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
-.plat span{display:inline-block;padding:10px 16px;border-radius:var(--pill);border:1px solid var(--line);background:var(--surface);color:var(--ink2);font:600 15px/1 var(--display);transition:background .15s,border-color .15s,color .15s}
-.plat input:checked + span{background:#fff;color:#0b0b0d;border-color:#fff}
-.plat input:focus-visible + span{outline:2px solid var(--blue);outline-offset:3px}
+.plat{flex:1 1 100%;border:0;margin:6px 0 2px;padding:0;min-width:0}
+.plat legend{padding:0;margin:0 0 10px;font:700 15px var(--display);color:var(--ink2);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.plat legend small{font:500 13px var(--display);color:var(--faint)}
+.plat .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.plat label{position:relative;display:block;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.plat input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+.plat .tile{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 8px 14px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(180deg,#1d1d21,#161618);color:var(--ink2);font:700 15px/1 var(--display);letter-spacing:-.01em;transition:transform .22s cubic-bezier(.3,1.5,.5,1),background .2s,border-color .2s,color .2s,box-shadow .25s}
+.plat .tile svg{width:44px;height:44px;display:block;transition:transform .25s cubic-bezier(.3,1.5,.5,1)}
+.plat .tile svg *{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.plat .tile svg .dot{fill:currentColor;stroke:none}
+.plat label:hover .tile{border-color:#3a3a40;transform:translateY(-2px)}
+.plat input:active + .tile{transform:scale(.96)}
+.plat input:checked + .tile{background:#fff;color:#0b0b0d;border-color:#fff;box-shadow:0 10px 28px -10px rgba(255,255,255,.45)}
+.plat input:checked + .tile svg{transform:scale(1.08) rotate(-4deg)}
+.plat input:focus-visible + .tile{outline:2px solid var(--blue);outline-offset:3px}
 .join .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+@media (max-width:380px){.plat .tile{padding:14px 4px 12px;font-size:14px}.plat .tile svg{width:38px;height:38px}}
+
 .fine{margin:12px 0 0;font-size:14px;color:var(--faint);max-width:52ch}
 .status{margin-top:10px;font:600 15px var(--display);color:var(--muted)}
 .status:empty{display:none}
@@ -319,10 +329,12 @@ footer a{text-decoration:none}
         <form class="join" id="join-top" novalidate>
           <input type="email" id="email-top" name="email" placeholder="you@email.com" autocomplete="email" required aria-label="Email address" data-i18n-ph="mail" data-i18n-aria="mailA">
           <input type="tel" id="phone-top" name="phone" placeholder="Phone (optional)" autocomplete="tel" inputmode="tel" aria-label="Phone number, optional" data-i18n-ph="tel" data-i18n-aria="telA">
-          <fieldset class="plat"><legend data-i18n="platQ">I use:</legend>
-            <label><input type="radio" name="platform-top" value="android"><span>Android</span></label>
-            <label><input type="radio" name="platform-top" value="ios"><span data-i18n="platIos">iPhone</span></label>
-            <label><input type="radio" name="platform-top" value="both"><span data-i18n="platBoth">Both</span></label>
+          <fieldset class="plat"><legend><span data-i18n="platQ">Which phone do you use?</span> <small data-i18n="platHint">So we build yours first.</small></legend>
+            <div class="opts">
+              <label><input type="radio" name="platform-top" value="android"><span class="tile"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="5" width="20" height="38" rx="5"/><circle class="dot" cx="24" cy="11" r="1.6"/><path d="M21 38h6"/></svg><span>Android</span></span></label>
+              <label><input type="radio" name="platform-top" value="ios"><span class="tile"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="5" width="20" height="38" rx="5"/><rect x="20.5" y="9" width="7" height="2.6" rx="1.3" class="dot"/><path d="M21 38h6"/></svg><span data-i18n="platIos">iPhone</span></span></label>
+              <label><input type="radio" name="platform-top" value="both"><span class="tile"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="9" width="17" height="31" rx="4.5"/><circle class="dot" cx="14.5" cy="14" r="1.3"/><rect x="25" y="8" width="17" height="31" rx="4.5"/><rect x="29.2" y="11.6" width="8.6" height="2.2" rx="1.1" class="dot"/></svg><span data-i18n="platBoth">Both</span></span></label>
+            </div>
           </fieldset>
           <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
           <button class="pill white" type="submit" data-i18n="get">Get early access</button>
@@ -437,10 +449,12 @@ footer a{text-decoration:none}
         <form class="join" id="join-bottom" novalidate>
           <input type="email" id="email-bottom" name="email" placeholder="you@email.com" autocomplete="email" required aria-label="Email address" data-i18n-ph="mail" data-i18n-aria="mailA">
           <input type="tel" id="phone-bottom" name="phone" placeholder="Phone (optional)" autocomplete="tel" inputmode="tel" aria-label="Phone number, optional" data-i18n-ph="tel" data-i18n-aria="telA">
-          <fieldset class="plat"><legend data-i18n="platQ">I use:</legend>
-            <label><input type="radio" name="platform-bottom" value="android"><span>Android</span></label>
-            <label><input type="radio" name="platform-bottom" value="ios"><span data-i18n="platIos">iPhone</span></label>
-            <label><input type="radio" name="platform-bottom" value="both"><span data-i18n="platBoth">Both</span></label>
+          <fieldset class="plat"><legend><span data-i18n="platQ">Which phone do you use?</span> <small data-i18n="platHint">So we build yours first.</small></legend>
+            <div class="opts">
+              <label><input type="radio" name="platform-bottom" value="android"><span class="tile"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="5" width="20" height="38" rx="5"/><circle class="dot" cx="24" cy="11" r="1.6"/><path d="M21 38h6"/></svg><span>Android</span></span></label>
+              <label><input type="radio" name="platform-bottom" value="ios"><span class="tile"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="5" width="20" height="38" rx="5"/><rect x="20.5" y="9" width="7" height="2.6" rx="1.3" class="dot"/><path d="M21 38h6"/></svg><span data-i18n="platIos">iPhone</span></span></label>
+              <label><input type="radio" name="platform-bottom" value="both"><span class="tile"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="9" width="17" height="31" rx="4.5"/><circle class="dot" cx="14.5" cy="14" r="1.3"/><rect x="25" y="8" width="17" height="31" rx="4.5"/><rect x="29.2" y="11.6" width="8.6" height="2.2" rx="1.1" class="dot"/></svg><span data-i18n="platBoth">Both</span></span></label>
+            </div>
           </fieldset>
           <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
           <button class="pill white" type="submit" data-i18n="get">Get early access</button>
@@ -487,7 +501,7 @@ const FR = {
   // attributs
   demo: "Démonstration : partager une vidéo vers Nutkin", picker: "Choisir un exemple", globe: "Globe interactif des lieux enregistrés", globeAlt: "Le globe de Nutkin",
   north: "Remettre le nord en haut", all: "Voir tous mes lieux", filters: "Filtrer par type de lieu", where: "Où veux-tu aller ?", searchA: "Rechercher un lieu",
-  close: "Fermer", platQ: "J'ai :", platBoth: "Les deux", mail: "ton@email.com", mailA: "Adresse e-mail", tel: "Téléphone (facultatif)", telA: "Numéro de téléphone, facultatif",
+  close: "Fermer", platQ: "Quel téléphone as-tu ?", platHint: "Pour faire le tien en premier.", platBoth: "Les deux", mail: "ton@email.com", mailA: "Adresse e-mail", tel: "Téléphone (facultatif)", telA: "Numéro de téléphone, facultatif",
 };
 if (LANG === "fr") {
   document.querySelectorAll("[data-i18n]").forEach((el) => { const v = FR[el.dataset.i18n]; if (v != null) el.innerHTML = v; });
