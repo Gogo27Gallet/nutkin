@@ -9,7 +9,6 @@
 <meta name="description" content="Share a video, Nutkin files it. Your TikTok, Instagram and YouTube finds, sorted on their own, and your places on a globe.">
 <meta property="og:title" content="Nutkin · Save it all. Find it all.">
 <meta property="og:description" content="Your TikTok, Instagram and YouTube finds, sorted on their own. Your places on a globe.">
-<meta property="og:image" content="assets/globe.webp">
 <meta name="theme-color" content="#0b0b0c">
 <script>
 (function () {
@@ -18,6 +17,7 @@
   var q = /[?&]lang=(fr|en)\b/.exec(location.search);
   if (q) { pick = q[1]; try { localStorage.setItem("nk-lang", pick); } catch (_) {} }
   var nav = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
+  document.documentElement.classList.add("js");
   document.documentElement.lang = pick === "fr" || pick === "en" ? pick : (/^fr\b/i.test(nav) ? "fr" : "en");
 })();
 </script>
@@ -83,9 +83,10 @@ h1 span + span{font:700 1em/.98 var(--serif);letter-spacing:-.035em;color:var(--
 .plat label{position:relative;display:block;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .plat input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
 .plat .tile{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 8px 14px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(180deg,#1d1d21,#161618);color:var(--ink2);font:700 15px/1 var(--display);letter-spacing:-.01em;transition:transform .22s cubic-bezier(.3,1.5,.5,1),background .2s,border-color .2s,color .2s,box-shadow .25s}
-.plat .tile svg{width:44px;height:44px;display:block;transition:transform .25s cubic-bezier(.3,1.5,.5,1)}
-.plat .tile svg *{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.plat .tile svg .dot{fill:currentColor;stroke:none}
+.plat .tile svg{width:38px;height:38px;display:block;transition:transform .25s cubic-bezier(.3,1.5,.5,1)}
+.plat .tile svg{fill:currentColor}
+.plat .tile .pair{display:flex;gap:6px;align-items:center;height:38px}
+.plat .tile .pair svg{width:30px;height:30px}
 .plat label:hover .tile{border-color:#3a3a40;transform:translateY(-2px)}
 .plat input:active + .tile{transform:scale(.96)}
 .plat input:checked + .tile{background:#fff;color:#0b0b0d;border-color:#fff;box-shadow:0 10px 28px -10px rgba(255,255,255,.45)}
@@ -198,68 +199,149 @@ h1 span + span{font:700 1em/.98 var(--serif);letter-spacing:-.035em;color:var(--
 .seq li.on::before{background:#fff;color:#0b0b0d}
 .seq li.past{color:var(--muted)}
 .seq li.past::before{background:var(--green);color:#fff;content:"✓"}
-.picker{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
-.picker button{background:var(--surface);color:var(--ink2);border:0;border-radius:var(--pill);padding:9px 14px;font:600 14px var(--display);cursor:pointer;transition:all .2s}
-.picker button[aria-pressed="true"]{background:#fff;color:#0b0b0d}
 
-/* ---------- globe ---------- */
-.world{position:relative;padding-block:clamp(40px,6vw,80px) 0}
-.world-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:28px;align-items:end;margin-bottom:28px}
-.world-head h2{font:900 clamp(40px,5.6vw,76px)/.95 var(--display);letter-spacing:-.05em;margin:0;max-width:13ch}
-.world-head p{color:var(--muted);font-size:19px;margin:0;max-width:40ch}
-.globe-stage{position:relative;height:clamp(600px,88vh,860px);overflow:hidden;background:var(--space);border-radius:calc(44px * (1 - var(--gp,0)));transform:scale(calc(.9 + var(--gp,0) * .1));transform-origin:50% 0;margin-inline:max(0px,env(safe-area-inset-left,0px))}
-.stars{position:absolute;inset:0;background:
-  radial-gradient(1px 1px at 12% 18%,rgba(255,255,255,.8),transparent),radial-gradient(1px 1px at 82% 12%,rgba(255,255,255,.6),transparent),
-  radial-gradient(1.4px 1.4px at 66% 78%,rgba(255,255,255,.7),transparent),radial-gradient(1px 1px at 28% 66%,rgba(255,255,255,.5),transparent),
-  radial-gradient(1px 1px at 92% 52%,rgba(255,255,255,.6),transparent),radial-gradient(1.2px 1.2px at 45% 9%,rgba(255,255,255,.7),transparent),
-  radial-gradient(1px 1px at 7% 88%,rgba(255,255,255,.5),transparent),radial-gradient(1px 1px at 55% 95%,rgba(255,255,255,.4),transparent),
-  radial-gradient(1px 1px at 35% 30%,rgba(255,255,255,.5),transparent),radial-gradient(1px 1px at 75% 40%,rgba(255,255,255,.4),transparent),
-  radial-gradient(120% 90% at 50% 45%,#0b1638,var(--space) 72%);transform:translateY(calc(var(--gp,0) * -30px))}
-#globe{position:absolute;inset:0}
-.globe-fallback{position:absolute;inset:0;display:none}
-.globe-fallback img{width:100%;height:100%;object-fit:cover}
-.no-webgl .globe-fallback{display:block}
-.maplibregl-map{overflow:hidden;position:relative;-webkit-tap-highlight-color:rgba(0,0,0,0)}
-.maplibregl-canvas{position:absolute;left:0;top:0}
-.maplibregl-canvas-container.maplibregl-interactive{cursor:grab}
-.maplibregl-canvas-container.maplibregl-interactive:active{cursor:grabbing}
-.maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right,.maplibregl-ctrl-top-left,.maplibregl-ctrl-top-right{display:none}
+/* ---------- sections communes ---------- */
+.js .rv{opacity:0;transform:translateY(28px);transition:opacity .7s ease,transform .85s cubic-bezier(.2,.8,.2,1);transition-delay:calc(var(--i,0) * 90ms)}
+.js .rv.in{opacity:1;transform:none}
+.sec{padding-block:clamp(64px,9vw,120px)}
+.sec h2{font:900 clamp(38px,5.2vw,68px)/.98 var(--display);letter-spacing:-.05em;margin:0 0 16px;max-width:15ch}
+.sec .sub{color:var(--muted);font-size:clamp(17px,1.5vw,20px);max-width:44ch;margin:0}
+.eyebrow{font:700 13px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin:0 0 14px}
 
-/* interface de la carte, comme dans l'app */
-.ui{position:absolute;z-index:3}
-.ui-chips{left:16px;right:16px;bottom:96px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-.ui-chips::-webkit-scrollbar{display:none}
-.ui-chips button{flex:none;display:inline-flex;align-items:center;gap:7px;background:rgba(26,26,29,.92);color:#fff;border:0;border-radius:var(--pill);padding:11px 15px;font:600 15px var(--display);cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}
-.ui-chips button[aria-pressed="true"]{background:#fff;color:#0b0b0d}
-.ui-chips button .c{font-size:12px;color:var(--muted)}
-.ui-chips button[aria-pressed="true"] .c{color:#555}
-.ui-search{left:16px;right:16px;bottom:24px;display:flex;align-items:center;gap:12px;background:#0b0b0c;border-radius:var(--pill);padding:0 20px;height:58px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
-.ui-search svg{flex:none;opacity:.7}
-.ui-search input{flex:1;min-width:0;background:none;border:0;color:#fff;font:500 17px var(--display)}
-.ui-search input::placeholder{color:var(--muted)}
-.ui-search input:focus{outline:none}
-.ui-btns{right:16px;top:16px;display:grid;gap:12px}
-.ui-btns button{width:54px;height:54px;border-radius:50%;border:0;background:#0b0b0c;color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 2px rgba(255,255,255,.12),0 10px 22px rgba(0,0,0,.45)}
-.ui-btns #compass svg{transition:transform .2s}
-.ui-count{left:16px;top:16px;font:800 26px/1 var(--display);letter-spacing:-.03em}
-.ui-count span{display:block;font:500 14px var(--display);color:var(--muted);margin-top:4px;letter-spacing:0}
-.hint{position:absolute;left:50%;top:22px;transform:translateX(-50%);z-index:3;font:600 13px var(--display);color:rgba(255,255,255,.65);background:rgba(10,12,20,.55);padding:6px 12px;border-radius:var(--pill);pointer-events:none;transition:opacity .5s;white-space:nowrap}
-.hint.gone{opacity:0}
-.place{position:absolute;left:16px;right:16px;bottom:16px;z-index:5;max-width:420px;background:#141416;border-radius:26px;padding:16px;display:grid;gap:12px;transform:translateY(calc(100% + 30px));transition:transform .5s cubic-bezier(.2,.9,.2,1);box-shadow:0 -10px 40px rgba(0,0,0,.5)}
-.place.on{transform:none}
-.place .top{display:flex;gap:12px;align-items:center;padding-right:40px}
-.place .ic{flex:none;width:56px;height:56px;border-radius:16px;background:var(--surface);display:grid;place-items:center;font-size:30px}
-.place b{display:block;font:800 19px/1.2 var(--display);letter-spacing:-.01em}
-.place .meta{color:var(--muted);font-size:14px}
-.place .meta em{font-style:normal;color:var(--blue)}
-.place .others{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
-.place .others button{flex:none;display:inline-flex;gap:6px;align-items:center;background:var(--surface);color:#fff;border:0;border-radius:var(--pill);padding:8px 12px;font:600 13px var(--display);cursor:pointer}
-.place .others button[aria-pressed="true"]{background:#fff;color:#0b0b0d}
-.place .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.place .row a{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:var(--surface);color:#fff;border-radius:var(--pill);padding:13px;font:700 15px var(--display)}
-.place .row a.primary{background:#fff;color:#0b0b0d}
-.place .x{position:absolute;right:14px;top:14px;width:36px;height:36px;border-radius:50%;border:0;background:var(--surface);color:#fff;font-size:20px;cursor:pointer}
-.attrib{position:absolute;right:16px;bottom:96px;z-index:2;font-size:11px;color:rgba(255,255,255,.35);display:none}
+/* ---------- écrans de l'app (dessinés en code) ---------- */
+.shots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:36px;margin-top:44px}
+.shot{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;justify-items:center;text-align:center;align-content:start}
+.shot h3{font:800 20px/1.15 var(--display);letter-spacing:-.02em;margin:0}
+.shot p{margin:6px auto 0;color:var(--muted);font-size:15px;max-width:26ch}
+.shot .ap{transition:transform .35s ease,opacity .35s ease;transform:scale(calc(1 - var(--d,0) * .07));opacity:calc(1 - var(--d,0) * .4)}
+.dots{display:none;justify-content:center;gap:8px;margin-top:8px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--deep);transition:all .25s}
+.dots i.on{background:#fff;width:22px;border-radius:4px}
+.ap{position:relative;width:100%;max-width:268px;aspect-ratio:9/19;border-radius:42px;background:#0a0a0b;padding:8px;box-shadow:0 0 0 1px #2c2c31,0 50px 90px -34px rgba(0,0,0,.95),0 30px 70px -40px rgba(232,89,12,.35)}
+.sc{position:relative;height:100%;border-radius:35px;overflow:hidden;background:#FBF7F0;color:#231C15;font-family:var(--display);-webkit-font-smoothing:antialiased}
+.sc{text-align:left}
+.sc.dk{background:#050b17;color:#fff}
+.sc .notch{position:absolute;top:8px;left:50%;width:64px;height:19px;border-radius:12px;background:#000;transform:translateX(-50%);z-index:6}
+.sc .sb{display:flex;justify-content:space-between;padding:11px 20px 0;font:700 10px var(--display);letter-spacing:.02em}
+.sc img{display:block;width:100%;height:100%;object-fit:cover}
+.sc ul{list-style:none;margin:0;padding:0}
+.sc b,.sc s,.sc u{text-decoration:none}
+/* bibliothèque */
+.a-head{display:flex;justify-content:space-between;align-items:flex-start;padding:14px 16px 0}
+.a-hi{display:block;font:700 22px/1 var(--serif);letter-spacing:-.02em}
+.a-sub{display:block;margin-top:4px;font:500 10px var(--display);color:#7A6C5D}
+.a-ic{width:30px;height:30px;border-radius:50%;background:#F1E8DA;display:grid;place-items:center}
+.a-ic svg{width:14px;height:14px;fill:none;stroke:#231C15;stroke-width:2;stroke-linecap:round}
+.a-tools{display:flex;gap:6px;padding:12px 16px 0;overflow:hidden}
+.a-tools span{flex:none;background:#FBE5D6;color:#B8430A;border-radius:99px;padding:6px 9px;font:700 10px var(--display)}
+.a-h2{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px 8px}
+.a-h2 b{font:700 15px var(--serif);letter-spacing:-.01em}
+.a-h2 u{font:700 10px var(--display);color:#E8590C}
+.a-cards{display:flex;gap:9px;padding:0 16px;overflow:hidden}
+.a-card{flex:none;width:96px;background:#fff;border-radius:14px;padding:5px 5px 7px;box-shadow:0 6px 16px -8px rgba(60,40,20,.35)}
+.a-card .im{height:84px;border-radius:10px;overflow:hidden}
+.a-card b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:6px 2px 0;font:700 9.5px/1.2 var(--display)}
+.a-card s{display:block;margin:3px 2px 0;font:500 8px var(--display);color:#7A6C5D}
+.a-list li{display:flex;align-items:center;gap:9px;padding:6px 16px}
+.a-list i{flex:none;width:30px;height:30px;border-radius:9px;background:#F1E8DA;display:grid;place-items:center;font-style:normal;font-size:15px}
+.a-list b{display:block;font:700 11.5px var(--display)}
+.a-list s{display:block;font:500 9.5px var(--display);color:#7A6C5D}
+.a-nav{position:absolute;left:0;right:0;bottom:0;height:54px;background:#fff;border-top:1px solid #EFE6D8;display:flex;align-items:center;justify-content:space-around;padding:0 6px 6px}
+.a-nav span{display:grid;gap:2px;justify-items:center;font:600 8px var(--display);color:#8A7C6D}
+.a-nav span svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.a-nav .on{color:#E8590C}
+.a-nav .fab{width:38px;height:38px;border-radius:12px;background:#E8590C;display:grid;place-items:center;margin-top:-14px;box-shadow:0 8px 16px -6px rgba(232,89,12,.6)}
+.a-nav .fab svg{stroke:#fff;width:18px;height:18px;stroke-width:2.4}
+/* règles */
+.b-bg{padding:14px 16px 0;opacity:.45}
+.b-bg b{display:block;font:700 22px var(--serif)}
+.b-bg s{display:block;margin-top:4px;font:600 9px var(--display);color:#E8590C}
+.b-sheet{position:absolute;left:0;right:0;bottom:0;top:62px;background:#FBF7F0;border-radius:22px 22px 0 0;padding:8px 14px 0;box-shadow:0 -18px 40px rgba(0,0,0,.35)}
+.b-grab{width:34px;height:4px;border-radius:2px;background:#D9CBB6;margin:0 auto 10px}
+.b-t{display:block;font:700 15px var(--serif);margin-bottom:8px}
+.b-name{display:flex;align-items:center;gap:8px;background:#fff;border-radius:12px;padding:7px 9px;font:700 11px var(--display)}
+.b-name i{font-style:normal;width:24px;height:24px;border-radius:7px;background:#F1E8DA;display:grid;place-items:center;font-size:13px}
+.b-tog{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:9px}
+.b-tog b{display:block;font:700 11px var(--display)}
+.b-tog s{display:block;font:500 8.5px/1.3 var(--display);color:#7A6C5D;max-width:150px}
+.sw{position:relative;flex:none;width:34px;height:20px;border-radius:10px;background:#D9CBB6;transition:background .4s}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .4s cubic-bezier(.3,1.5,.5,1)}
+.shot.in .sw{background:#E8590C;transition-delay:.5s}
+.shot.in .sw::after{transform:translateX(14px);transition-delay:.5s}
+.b-box{margin-top:9px;background:#fff;border-radius:11px;padding:8px 9px;font:500 10px/1.35 var(--display)}
+.b-l{margin:11px 0 5px;font:700 8.5px var(--display);letter-spacing:.08em;text-transform:uppercase;color:#7A6C5D}
+.b-c{background:#fff;border-radius:12px;overflow:hidden}
+.b-c li{display:flex;align-items:center;gap:8px;padding:8px 10px;font:600 10.5px var(--display);border-bottom:1px solid #F4ECDF}
+.b-c li:last-child{border:0}
+.b-c .ck,.b-c .no{flex:none;width:15px;height:15px;border-radius:50%;background:#1FBF5B;position:relative}
+.b-c .no{background:#E5483D}
+.b-c .ck::after{content:"";position:absolute;left:4.5px;top:3px;width:4px;height:7px;border:solid #fff;border-width:0 1.8px 1.8px 0;transform:rotate(45deg)}
+.b-c .no::before,.b-c .no::after{content:"";position:absolute;left:3.5px;top:6.5px;width:8px;height:2px;background:#fff;transform:rotate(45deg)}
+.b-c .no::after{transform:rotate(-45deg)}
+.b-c .add{color:#B5A794;font-weight:500}
+/* globe */
+.gl{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.c-top{position:absolute;left:12px;right:12px;top:34px;display:flex;gap:7px;z-index:3}
+.c-search{flex:1;display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,.95);color:#231C15;border-radius:99px;padding:8px 11px;font:600 10px var(--display);box-shadow:0 8px 20px -8px rgba(0,0,0,.6)}
+.c-search b{color:#7A6C5D;font-weight:600}
+.c-comp{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.95);color:#E5483D;display:grid;place-items:center;font:800 11px var(--display)}
+.c-card{position:absolute;left:10px;right:10px;bottom:12px;z-index:3;display:grid;grid-template-columns:44px 1fr;gap:9px;align-items:center;background:rgba(255,255,255,.96);color:#231C15;border-radius:18px;padding:8px;box-shadow:0 16px 30px -10px rgba(0,0,0,.7);transform:translateY(130%);transition:transform .8s cubic-bezier(.2,1.2,.3,1) .6s}
+.shot.in .c-card{transform:none}
+.c-card .im{width:44px;height:44px;border-radius:12px;overflow:hidden}
+.c-card b{display:block;font:700 10.5px/1.2 var(--display)}
+.c-card s{display:block;margin-top:2px;font:500 8.5px var(--display);color:#7A6C5D}
+.c-go{grid-column:1/-1;text-align:center;background:#E8590C;color:#fff;border-radius:99px;padding:7px;font:700 10px var(--display)}
+/* recherche */
+.d-t{display:block;padding:14px 16px 8px;font:700 21px var(--serif)}
+.d-field{margin:0 14px;display:flex;align-items:center;gap:7px;background:#F1E8DA;border-radius:99px;padding:9px 12px;font:600 11px var(--display)}
+.d-field svg{width:13px;height:13px;fill:none;stroke:#7A6C5D;stroke-width:2;stroke-linecap:round}
+.d-type::after{content:"";display:inline-block;width:1.5px;height:12px;background:#E8590C;margin-left:1px;vertical-align:-2px;animation:blink .9s steps(2) infinite}
+.d-chips{display:flex;gap:6px;padding:9px 14px 0}
+.d-chips span{background:#fff;border:1px solid #EFE6D8;border-radius:99px;padding:5px 9px;font:600 9.5px var(--display)}
+.d-chips .sel{background:#231C15;color:#fff;border-color:#231C15}
+.sc .d-res{padding:10px 14px 0}
+.d-res li{display:grid;grid-template-columns:40px 1fr;gap:9px;align-items:center;padding:6px 0;opacity:0;transform:translateY(10px);transition:opacity .45s,transform .45s}
+.d-res.shown li{opacity:1;transform:none}
+.d-res.shown li:nth-child(2){transition-delay:.12s}.d-res.shown li:nth-child(3){transition-delay:.24s}
+.d-res .th{width:40px;height:40px;border-radius:11px;overflow:hidden;background:#F1E8DA;display:grid;place-items:center;font-size:19px}
+.d-res b{display:block;font:700 10.5px/1.2 var(--display)}
+.d-res s{display:block;margin-top:2px;font:500 8.5px var(--display);color:#7A6C5D}
+/* animations d'entrée */
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.shot .a-list li,.shot .a-cards .a-card,.shot .b-c li,.shot .a-tools span{opacity:0}
+.shot.in .a-list li,.shot.in .a-cards .a-card,.shot.in .b-c li,.shot.in .a-tools span{animation:up .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0) * 110ms + .25s)}
+.shot.in .a-cards .a-card:nth-child(2){animation-name:up,bob}
+@keyframes bob{50%{transform:translateY(-4px)}}
+/* gros globe */
+.world{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,#0b1a33 0%,#050b17 60%,#03050b 100%)}
+.world .wrap{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(24px,4vw,64px);align-items:center}
+.globe-big{position:relative;width:min(100%,680px);aspect-ratio:1;justify-self:center}
+.globe-big canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}
+.globe-big canvas:active{cursor:grabbing}
+.fl{position:absolute;z-index:2;background:rgba(255,255,255,.96);color:#231C15;border-radius:99px;padding:9px 14px;font:700 14px var(--display);box-shadow:0 14px 30px -12px rgba(0,0,0,.8);animation:float 6s ease-in-out infinite;white-space:nowrap}
+.fl small{display:block;font:500 11px var(--display);color:#7A6C5D;margin-top:1px}
+.fl.a{left:2%;top:18%}.fl.b{right:0;top:44%;animation-delay:-2s}.fl.c{left:10%;bottom:14%;animation-delay:-4s}
+@keyframes float{50%{transform:translateY(-10px)}}
+.hint{margin-top:22px;font:600 14px var(--display);color:var(--faint)}
+/* fonctions */
+.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:44px}
+.feat{background:linear-gradient(180deg,#17171a,#121214);border:1px solid var(--line);border-radius:26px;padding:24px 22px 26px}
+.feat svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;margin-bottom:18px}
+.feat h3{font:800 20px/1.15 var(--display);letter-spacing:-.02em;margin:0 0 8px}
+.feat p{margin:0;color:var(--muted);font-size:15.5px}
+/* import */
+.soonbox{border:1px solid var(--line);border-radius:34px;padding:clamp(28px,5vw,56px);background:radial-gradient(90% 120% at 100% 0%,rgba(232,89,12,.16),transparent 60%),#121214;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:28px;align-items:center}
+.soonbox h2{font-size:clamp(32px,4.2vw,54px)}
+.srcs{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-start}
+.srcs span{background:#1d1d21;border:1px solid var(--line);border-radius:99px;padding:12px 18px;font:700 16px var(--display);color:var(--ink2)}
+/* faq */
+.faq{display:grid;gap:10px;margin-top:36px;max-width:820px}
+.faq details{background:#121214;border:1px solid var(--line);border-radius:20px;padding:0 22px}
+.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0;font:700 18px var(--display)}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font:500 26px/1 var(--display);color:var(--muted);transition:transform .3s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq details p{margin:0 0 20px;color:var(--muted);font-size:16.5px;max-width:60ch}
 
 /* ---------- partout ---------- */
 .marquee{padding-block:clamp(70px,10vw,130px) clamp(30px,5vw,60px);overflow:hidden}
@@ -288,21 +370,27 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
 footer a{text-decoration:none}
 
 @media (max-width:900px){
-  .hero .wrap,.final .wrap,.world-head,.marquee .intro{grid-template-columns:minmax(0,1fr)}
+  .hero .wrap,.final .wrap,.marquee .intro,.world .wrap,.soonbox{grid-template-columns:minmax(0,1fr)}
   .lede{max-width:none}
-  .globe-stage{height:clamp(560px,86vh,760px);margin-inline:max(10px,env(safe-area-inset-left,0px))}
-  .place{max-width:none}
+  .feats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .shots{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:16px;padding:6px 20px 26px;margin-inline:calc(-1 * max(20px,env(safe-area-inset-left,0px)));scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .shots::-webkit-scrollbar{display:none}
+  .shot{flex:0 0 min(74vw,290px);scroll-snap-align:center}
+  .world .wrap{gap:8px}
+}
+@media (max-width:560px){
+  .feats{grid-template-columns:1fr}
+  .fl{font-size:12px;padding:7px 11px}
 }
 @media (max-width:480px){
   .bar .pill.white{display:none}
   .join .pill.white{width:100%}
-  .ui-count{font-size:22px}
-  .hint{left:16px;transform:none;top:74px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important}
-  h1 span,.track,.globe-stage,.stars{transform:none!important}
+  h1 span,.track{transform:none!important}
   .rules p span{opacity:1!important}
+  .js .rv{opacity:1;transform:none}
 }
 </style>
 </head>
@@ -331,9 +419,9 @@ footer a{text-decoration:none}
           <input type="tel" id="phone-top" name="phone" placeholder="Phone (optional)" autocomplete="tel" inputmode="tel" aria-label="Phone number, optional" data-i18n-ph="tel" data-i18n-aria="telA">
           <fieldset class="plat"><legend><span data-i18n="platQ">Which phone do you use?</span> <small data-i18n="platHint">So we build yours first.</small></legend>
             <div class="opts">
-              <label><input type="radio" name="platform-top" value="android"><span class="tile"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="5" width="20" height="38" rx="5"/><circle class="dot" cx="24" cy="11" r="1.6"/><path d="M21 38h6"/></svg><span>Android</span></span></label>
-              <label><input type="radio" name="platform-top" value="ios"><span class="tile"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="5" width="20" height="38" rx="5"/><rect x="20.5" y="9" width="7" height="2.6" rx="1.3" class="dot"/><path d="M21 38h6"/></svg><span data-i18n="platIos">iPhone</span></span></label>
-              <label><input type="radio" name="platform-top" value="both"><span class="tile"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="9" width="17" height="31" rx="4.5"/><circle class="dot" cx="14.5" cy="14" r="1.3"/><rect x="25" y="8" width="17" height="31" rx="4.5"/><rect x="29.2" y="11.6" width="8.6" height="2.2" rx="1.1" class="dot"/></svg><span data-i18n="platBoth">Both</span></span></label>
+              <label><input type="radio" name="platform-top" value="android"><span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4395 5.5586c-.675 1.1664-1.352 2.3318-2.0274 3.498-.0366-.0155-.0742-.0286-.1113-.043-1.8249-.6957-3.484-.8-4.42-.787-1.8551.0185-3.3544.4643-4.2597.8203-.084-.1494-1.7526-3.021-2.0215-3.4864a1.1451 1.1451 0 0 0-.1406-.1914c-.3312-.364-.9054-.4859-1.379-.203-.475.282-.7136.9361-.3886 1.5019 1.9466 3.3696-.0966-.2158 1.9473 3.3593.0172.031-.4946.2642-1.3926 1.0177C2.8987 12.176.452 14.772 0 18.9902h24c-.119-1.1108-.3686-2.099-.7461-3.0683-.7438-1.9118-1.8435-3.2928-2.7402-4.1836a12.1048 12.1048 0 0 0-2.1309-1.6875c.6594-1.122 1.312-2.2559 1.9649-3.3848.2077-.3615.1886-.7956-.0079-1.1191a1.1001 1.1001 0 0 0-.8515-.5332c-.5225-.0536-.9392.3128-1.0488.5449zm-.0391 8.461c.3944.5926.324 1.3306-.1563 1.6503-.4799.3197-1.188.0985-1.582-.4941-.3944-.5927-.324-1.3307.1563-1.6504.4727-.315 1.1812-.1086 1.582.4941zM7.207 13.5273c.4803.3197.5506 1.0577.1563 1.6504-.394.5926-1.1038.8138-1.584.4941-.48-.3197-.5503-1.0577-.1563-1.6504.4008-.6021 1.1087-.8106 1.584-.4941z"/></svg><span>Android</span></span></label>
+              <label><input type="radio" name="platform-top" value="ios"><span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span data-i18n="platIos">iPhone</span></span></label>
+              <label><input type="radio" name="platform-top" value="both"><span class="tile"><span class="pair"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4395 5.5586c-.675 1.1664-1.352 2.3318-2.0274 3.498-.0366-.0155-.0742-.0286-.1113-.043-1.8249-.6957-3.484-.8-4.42-.787-1.8551.0185-3.3544.4643-4.2597.8203-.084-.1494-1.7526-3.021-2.0215-3.4864a1.1451 1.1451 0 0 0-.1406-.1914c-.3312-.364-.9054-.4859-1.379-.203-.475.282-.7136.9361-.3886 1.5019 1.9466 3.3696-.0966-.2158 1.9473 3.3593.0172.031-.4946.2642-1.3926 1.0177C2.8987 12.176.452 14.772 0 18.9902h24c-.119-1.1108-.3686-2.099-.7461-3.0683-.7438-1.9118-1.8435-3.2928-2.7402-4.1836a12.1048 12.1048 0 0 0-2.1309-1.6875c.6594-1.122 1.312-2.2559 1.9649-3.3848.2077-.3615.1886-.7956-.0079-1.1191a1.1001 1.1001 0 0 0-.8515-.5332c-.5225-.0536-.9392.3128-1.0488.5449zm-.0391 8.461c.3944.5926.324 1.3306-.1563 1.6503-.4799.3197-1.188.0985-1.582-.4941-.3944-.5927-.324-1.3307.1563-1.6504.4727-.315 1.1812-.1086 1.582.4941zM7.207 13.5273c.4803.3197.5506 1.0577.1563 1.6504-.394.5926-1.1038.8138-1.584.4941-.48-.3197-.5503-1.0577-.1563-1.6504.4008-.6021 1.1087-.8106 1.584-.4941z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg></span><span data-i18n="platBoth">Both</span></span></label>
             </div>
           </fieldset>
           <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -388,38 +476,114 @@ footer a{text-decoration:none}
             <li data-i18n="s4">Nutkin reads the caption and finds the places</li>
             <li data-i18n="s5">It's filed in the right playlist</li>
           </ol>
-          <div class="picker" role="group" aria-label="Pick an example" data-i18n-aria="picker">
-            <button type="button" data-ex="0" aria-pressed="true" data-i18n="ex0">🍝 Recipe</button>
-            <button type="button" data-ex="1" aria-pressed="false" data-i18n="ex1">🧳 Lisbon</button>
-            <button type="button" data-ex="2" aria-pressed="false">🥐 Brunch</button>
-          </div>
         </div>
     </div>
   </section>
 
-  <!-- GLOBE -->
-  <section class="world" id="carte">
-    <div class="wrap world-head">
-      <h2 data-i18n="worldH">All your places, on a globe.</h2>
-      <p data-i18n="worldP">The restaurants, beaches and cafés in your videos become pins. Spin the Earth, tap a place: the video, directions and reviews are right there.</p>
+    <!-- ÉCRANS DE L'APP -->
+  <section class="sec" id="app">
+    <div class="wrap">
+      <p class="eyebrow rv" data-i18n="eyApp">The app</p>
+      <h2 class="rv" style="--i:1" data-i18n="appH">Everything you save, in one place.</h2>
+      <p class="sub rv" style="--i:2" data-i18n="appP">No more 800 saved videos you never open again.</p>
     </div>
-    <div class="globe-stage" id="stage">
-      <div class="stars" aria-hidden="true"></div>
-      <div id="globe" aria-label="Interactive globe of saved places" data-i18n-aria="globe"></div>
-      <div class="globe-fallback"><img src="assets/globe.webp" alt="The Nutkin globe" loading="lazy" data-i18n-alt="globeAlt"></div>
-      <div class="ui ui-count" aria-live="polite"><b id="count">26</b> <span id="countWord">places</span><span id="countSub">in 25 cities · examples</span></div>
-      <div class="ui ui-btns">
-        <button type="button" id="compass" aria-label="Reset north" data-i18n-aria="north"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 2l4 10h-8z" fill="#ff5a3c"/><path d="M12 22l-4-10h8z" fill="#fff"/></svg></button>
-        <button type="button" id="recenter" aria-label="See all my places" data-i18n-aria="all"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="#fff"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
+    <div class="wrap">
+      <div class="shots" id="shots">
+        <article class="shot rv">
+          <div class="ap"><div class="sc"><i class="notch"></i>
+            <div class="sb"><span>9:41</span><span>5G ▮</span></div>
+            <div class="a-head"><div><b class="a-hi">Hi Lucy</b><span class="a-sub">5 finds · 5 places</span></div><span class="a-ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg></span></div>
+            <div class="a-tools"><span style="--i:0">🎲 <em data-i18n="tDecide" style="font-style:normal">Decide</em></span><span style="--i:1">🧹 <em data-i18n="tTidy" style="font-style:normal">Tidy up</em></span><span style="--i:2">🗺️ <em data-i18n="tTrips" style="font-style:normal">Trips</em></span></div>
+            <div class="a-h2"><b data-i18n="latest">Latest</b><u data-i18n="seeAll">See all</u></div>
+            <div class="a-cards">
+              <div class="a-card" style="--i:1"><div class="im"><img src="assets/p-pasta.webp" alt="" loading="lazy" width="96" height="84"></div><b data-i18n="vPasta">Creamy lemon pasta in 15 min</b><s>🍝 <span data-i18n="plCook">To cook</span> · Rome</s></div>
+              <div class="a-card" style="--i:2"><div class="im"><img src="assets/p-lisbon.webp" alt="" loading="lazy" width="96" height="84"></div><b data-i18n="vLisbon">Lisbon in 3 days: my itinerary</b><s>🧳 <span data-i18n="plAway">Getaways</span> · <span data-i18n="cLisbon">Lisbon</span></s></div>
+              <div class="a-card" style="--i:3"><div class="im"><img src="assets/p-table.webp" alt="" loading="lazy" width="96" height="84"></div><b data-i18n="vBistro">The bistro we keep to ourselves</b><s>🍷 <span data-i18n="plEats">Good eats</span> · Paris</s></div>
+            </div>
+            <div class="a-h2"><b data-i18n="library">Library</b></div>
+            <ul class="a-list">
+              <li style="--i:3"><i>🔖</i><div><b data-i18n="allFinds">All my finds</b><s>5 <span data-i18n="finds">finds</span></s></div></li>
+              <li style="--i:4"><i>🍝</i><div><b data-i18n="plCook">To cook</b><s>2 <span data-i18n="finds">finds</span></s></div></li>
+              <li style="--i:5"><i>🧳</i><div><b data-i18n="plAway">Getaways</b><s>2 <span data-i18n="finds">finds</span></s></div></li>
+            </ul>
+            <div class="a-nav"><span class="on"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="3"/><path d="M9 9h6"/></svg><em style="font-style:normal" data-i18n="nFinds">Finds</em></span><span><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg><em style="font-style:normal" data-i18n="nSearch">Search</em></span><span class="fab"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16"/></svg>Globe</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M5 20c1-4 13-4 14 0"/></svg><em style="font-style:normal" data-i18n="nMe">Me</em></span></div>
+          </div></div>
+          <div><h3 data-i18n="s1h">Your finds, sorted</h3><p data-i18n="s1p">Every video lands in the right playlist.</p></div>
+        </article>
+        <article class="shot rv" style="--i:1">
+          <div class="ap"><div class="sc"><i class="notch"></i>
+            <div class="sb"><span>9:41</span><span>5G ▮</span></div>
+            <div class="b-bg"><b data-i18n="wallArt">Wall art</b><s>⚡ Auto-add</s></div>
+            <div class="b-sheet"><div class="b-grab"></div>
+              <b class="b-t" data-i18n="editPl">Edit playlist</b>
+              <div class="b-name"><i>🖼️</i><span data-i18n="wallArt">Wall art</span></div>
+              <div class="b-tog"><div><b>Auto-add</b><s data-i18n="autoP">New finds that match land here on their own</s></div><span class="sw"></span></div>
+              <div class="b-box" data-i18n="postersDesc">Posters to hang at home</div>
+              <p class="b-l" data-i18n="goesHere">Goes here</p>
+              <ul class="b-c"><li style="--i:1"><i class="ck"></i><span data-i18n="c1">poster ideas</span></li><li style="--i:2"><i class="ck"></i><span data-i18n="c2">wall decor</span></li><li class="add" style="--i:3">+ <span data-i18n="addCond" style="margin-left:2px">Add a condition</span></li></ul>
+              <p class="b-l" data-i18n="neverHere">Never goes here</p>
+              <ul class="b-c"><li style="--i:4"><i class="no"></i><span data-i18n="c3">empty frames</span></li><li style="--i:5"><i class="no"></i><span data-i18n="c4">original paintings</span></li></ul>
+            </div>
+          </div></div>
+          <div><h3 data-i18n="s2h">Auto-add rules</h3><p data-i18n="s2p">Describe a playlist and Nutkin fills it.</p></div>
+        </article>
+        <article class="shot rv" style="--i:2">
+          <div class="ap"><div class="sc dk"><i class="notch"></i>
+            <canvas class="gl" data-globe="small" aria-hidden="true"></canvas>
+            <div class="c-top"><span class="c-search"><span>🔍 <em style="font-style:normal" data-i18n="where">Where to?</em></span><b>5 <em style="font-style:normal" data-i18n="places">places</em></b></span><span class="c-comp">N</span></div>
+            <div class="c-card"><div class="im"><img src="assets/p-lisbon.webp" alt="" loading="lazy" width="44" height="44"></div><div><b data-i18n="vLisbon">Lisbon in 3 days: my itinerary</b><s>Instagram · 🧳 <span data-i18n="plAway">Getaways</span></s></div><span class="c-go" data-i18n="route">Directions</span></div>
+          </div></div>
+          <div><h3 data-i18n="s3h">Places on the globe</h3><p data-i18n="s3p">Spin the Earth, tap a pin, get directions.</p></div>
+        </article>
+        <article class="shot rv" style="--i:3" id="shotSearch">
+          <div class="ap"><div class="sc"><i class="notch"></i>
+            <div class="sb"><span>9:41</span><span>5G ▮</span></div>
+            <b class="d-t" data-i18n="nSearch">Search</b>
+            <div class="d-field"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg><span class="d-type" id="typed"></span></div>
+            <div class="d-chips"><span class="sel">Platform</span><span>Date</span><span>Playlist</span></div>
+            <ul class="d-res" id="dres">
+              <li><div class="th"><img src="assets/p-lisbon.webp" alt="" loading="lazy" width="40" height="40"></div><div><b data-i18n="vLisbon">Lisbon in 3 days: my itinerary</b><s>Instagram · 🧳 <span data-i18n="plAway">Getaways</span></s></div></li>
+              <li><div class="th">🥐</div><div><b data-i18n="vBelem">Pastéis de Belém, worth the queue</b><s>TikTok · 🧳 <span data-i18n="plAway">Getaways</span></s></div></li>
+              <li><div class="th">🌅</div><div><b data-i18n="vSunset">Sunset at the best miradouro</b><s>YouTube · 🧳 <span data-i18n="plAway">Getaways</span></s></div></li>
+            </ul>
+          </div></div>
+          <div><h3 data-i18n="s4h">Find it in a second</h3><p data-i18n="s4p">Titles, tags, accounts, places.</p></div>
+        </article>
       </div>
-      <div class="hint" id="hint" data-i18n="hint">Drag to spin · pinch to zoom</div>
-      <div class="ui ui-chips" id="filters" role="group" aria-label="Filter by place type" data-i18n-aria="filters"></div>
-      <label class="ui ui-search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="search" type="search" placeholder="Where to?" autocomplete="off" aria-label="Search for a place" data-i18n-ph="where" data-i18n-aria="searchA"></label>
-      <div class="place" id="place" aria-live="polite">
-        <button class="x" id="placeX" aria-label="Close" data-i18n-aria="close">×</button>
-        <div class="top"><div class="ic" id="pIc"></div><div><b id="pName"></b><span class="meta" id="pMeta"></span></div></div>
-        <div class="others" id="pOthers"></div>
-        <div class="row"><a class="primary" id="pRoute" href="#" target="_blank" rel="noopener" data-i18n="route">Directions</a><a id="pReviews" href="#" target="_blank" rel="noopener" data-i18n="reviews">Reviews &amp; ratings</a></div>
+      <div class="dots" id="dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+    </div>
+  </section>
+
+  <!-- GLOBE -->
+  <section class="sec world" id="carte">
+    <div class="wrap">
+      <div>
+        <p class="eyebrow rv" data-i18n="eyWorld">Places</p>
+        <h2 class="rv" style="--i:1" data-i18n="worldH">All your places, on a globe.</h2>
+        <p class="sub rv" style="--i:2" data-i18n="worldP">The restaurants, beaches and cafés in your videos become pins. Spin the Earth, tap a place: the video, directions and reviews are right there.</p>
+        <p class="hint rv" style="--i:3" data-i18n="hint">Drag to spin · pinch to zoom</p>
+      </div>
+      <div class="globe-big rv" style="--i:2">
+        <canvas id="globe" aria-label="Interactive globe with pins" data-i18n-aria="globeA"></canvas>
+        <span class="fl a">🍝 Rome<small data-i18n="plCook">To cook</small></span>
+        <span class="fl b">🧳 <span data-i18n="cLisbon">Lisbon</span><small data-i18n="plAway">Getaways</small></span>
+        <span class="fl c">☕ Lyon<small data-i18n="plCook">To cook</small></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- FONCTIONS -->
+  <section class="sec" id="features">
+    <div class="wrap">
+      <p class="eyebrow rv" data-i18n="eyFeat">Why Nutkin</p>
+      <h2 class="rv" style="--i:1" data-i18n="featH">Built for the stash you never reopen.</h2>
+      <div class="feats">
+        <div class="feat rv"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><h3 data-i18n="f1h">Sorts itself</h3><p data-i18n="f1p">Share a video. Nutkin reads the caption and picks the right playlist.</p></div>
+        <div class="feat rv" style="--i:1"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><h3 data-i18n="f2h">Your rules</h3><p data-i18n="f2p">Say what goes where, and what never does. New finds follow.</p></div>
+        <div class="feat rv" style="--i:2"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3.2 3.4 3.2 13.6 0 17M12 3.5c-3.2 3.4-3.2 13.6 0 17"/></svg><h3 data-i18n="f3h">Places on a globe</h3><p data-i18n="f3p">Every address in a video becomes a pin, with directions one tap away.</p></div>
+        <div class="feat rv"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg><h3 data-i18n="f4h">Find anything</h3><p data-i18n="f4p">Search titles, #tags, @accounts, places and dates.</p></div>
+        <div class="feat rv" style="--i:1"><svg viewBox="0 0 24 24"><path d="M4 20l9-9M13 11l4-4 3 3-4 4M15 5l.7 1.6L17.3 7l-1.6.7L15 9.3l-.7-1.6L12.7 7l1.6-.4z"/></svg><h3 data-i18n="f5h">Tidy up & decide</h3><p data-i18n="f5p">Swipe to clean old saves. Can't choose? Let Nutkin pick one.</p></div>
+        <div class="feat rv" style="--i:2"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8 10.5V8a4 4 0 018 0v2.5"/></svg><h3 data-i18n="f6h">Private by design</h3><p data-i18n="f6p">No account needed. Your finds stay on your phone.</p></div>
       </div>
     </div>
   </section>
@@ -442,6 +606,35 @@ footer a{text-decoration:none}
     </div>
   </section>
 
+  <!-- IMPORT -->
+  <section class="sec" id="import">
+    <div class="wrap">
+      <div class="soonbox rv">
+        <div>
+          <p class="eyebrow" data-i18n="eySoon">Coming soon</p>
+          <h2 data-i18n="impH">Bring in everything you already saved.</h2>
+          <p class="sub" data-i18n="impP">Your saved and liked videos, sorted for you.</p>
+        </div>
+        <div class="srcs"><span>TikTok</span><span>Instagram</span><span>YouTube</span><span>Pinterest</span><span>Google</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="sec" id="faq">
+    <div class="wrap">
+      <p class="eyebrow rv" data-i18n="eyFaq">Questions</p>
+      <h2 class="rv" style="--i:1" data-i18n="faqH">Good to know.</h2>
+      <div class="faq">
+        <details class="rv"><summary data-i18n="q1">Is Nutkin free?</summary><p data-i18n="a1">You can save 30 finds for free. Nutkin Pro removes the limit.</p></details>
+        <details class="rv"><summary data-i18n="q2">When can I get it?</summary><p data-i18n="a2">Android and iOS are coming soon. People on the waitlist get access first.</p></details>
+        <details class="rv"><summary data-i18n="q3">Which apps can I save from?</summary><p data-i18n="a3">TikTok, Instagram, YouTube, Reddit, Pinterest, Spotify, X, websites and more: anything you can share.</p></details>
+        <details class="rv"><summary data-i18n="q4">Do I need an account?</summary><p data-i18n="a4">No. Your finds stay on your phone. Syncing across devices will be optional.</p></details>
+        <details class="rv"><summary data-i18n="q5">Which languages?</summary><p data-i18n="a5">Nutkin works in English and French, and understands captions in 17 languages.</p></details>
+      </div>
+    </div>
+  </section>
+
   <section class="final" id="rejoindre">
     <div class="wrap">
       <h2 data-i18n="finalH">Your next find deserves better than <span>“Saved”.</span></h2>
@@ -451,9 +644,9 @@ footer a{text-decoration:none}
           <input type="tel" id="phone-bottom" name="phone" placeholder="Phone (optional)" autocomplete="tel" inputmode="tel" aria-label="Phone number, optional" data-i18n-ph="tel" data-i18n-aria="telA">
           <fieldset class="plat"><legend><span data-i18n="platQ">Which phone do you use?</span> <small data-i18n="platHint">So we build yours first.</small></legend>
             <div class="opts">
-              <label><input type="radio" name="platform-bottom" value="android"><span class="tile"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="5" width="20" height="38" rx="5"/><circle class="dot" cx="24" cy="11" r="1.6"/><path d="M21 38h6"/></svg><span>Android</span></span></label>
-              <label><input type="radio" name="platform-bottom" value="ios"><span class="tile"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="5" width="20" height="38" rx="5"/><rect x="20.5" y="9" width="7" height="2.6" rx="1.3" class="dot"/><path d="M21 38h6"/></svg><span data-i18n="platIos">iPhone</span></span></label>
-              <label><input type="radio" name="platform-bottom" value="both"><span class="tile"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="9" width="17" height="31" rx="4.5"/><circle class="dot" cx="14.5" cy="14" r="1.3"/><rect x="25" y="8" width="17" height="31" rx="4.5"/><rect x="29.2" y="11.6" width="8.6" height="2.2" rx="1.1" class="dot"/></svg><span data-i18n="platBoth">Both</span></span></label>
+              <label><input type="radio" name="platform-bottom" value="android"><span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4395 5.5586c-.675 1.1664-1.352 2.3318-2.0274 3.498-.0366-.0155-.0742-.0286-.1113-.043-1.8249-.6957-3.484-.8-4.42-.787-1.8551.0185-3.3544.4643-4.2597.8203-.084-.1494-1.7526-3.021-2.0215-3.4864a1.1451 1.1451 0 0 0-.1406-.1914c-.3312-.364-.9054-.4859-1.379-.203-.475.282-.7136.9361-.3886 1.5019 1.9466 3.3696-.0966-.2158 1.9473 3.3593.0172.031-.4946.2642-1.3926 1.0177C2.8987 12.176.452 14.772 0 18.9902h24c-.119-1.1108-.3686-2.099-.7461-3.0683-.7438-1.9118-1.8435-3.2928-2.7402-4.1836a12.1048 12.1048 0 0 0-2.1309-1.6875c.6594-1.122 1.312-2.2559 1.9649-3.3848.2077-.3615.1886-.7956-.0079-1.1191a1.1001 1.1001 0 0 0-.8515-.5332c-.5225-.0536-.9392.3128-1.0488.5449zm-.0391 8.461c.3944.5926.324 1.3306-.1563 1.6503-.4799.3197-1.188.0985-1.582-.4941-.3944-.5927-.324-1.3307.1563-1.6504.4727-.315 1.1812-.1086 1.582.4941zM7.207 13.5273c.4803.3197.5506 1.0577.1563 1.6504-.394.5926-1.1038.8138-1.584.4941-.48-.3197-.5503-1.0577-.1563-1.6504.4008-.6021 1.1087-.8106 1.584-.4941z"/></svg><span>Android</span></span></label>
+              <label><input type="radio" name="platform-bottom" value="ios"><span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span data-i18n="platIos">iPhone</span></span></label>
+              <label><input type="radio" name="platform-bottom" value="both"><span class="tile"><span class="pair"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4395 5.5586c-.675 1.1664-1.352 2.3318-2.0274 3.498-.0366-.0155-.0742-.0286-.1113-.043-1.8249-.6957-3.484-.8-4.42-.787-1.8551.0185-3.3544.4643-4.2597.8203-.084-.1494-1.7526-3.021-2.0215-3.4864a1.1451 1.1451 0 0 0-.1406-.1914c-.3312-.364-.9054-.4859-1.379-.203-.475.282-.7136.9361-.3886 1.5019 1.9466 3.3696-.0966-.2158 1.9473 3.3593.0172.031-.4946.2642-1.3926 1.0177C2.8987 12.176.452 14.772 0 18.9902h24c-.119-1.1108-.3686-2.099-.7461-3.0683-.7438-1.9118-1.8435-3.2928-2.7402-4.1836a12.1048 12.1048 0 0 0-2.1309-1.6875c.6594-1.122 1.312-2.2559 1.9649-3.3848.2077-.3615.1886-.7956-.0079-1.1191a1.1001 1.1001 0 0 0-.8515-.5332c-.5225-.0536-.9392.3128-1.0488.5449zm-.0391 8.461c.3944.5926.324 1.3306-.1563 1.6503-.4799.3197-1.188.0985-1.582-.4941-.3944-.5927-.324-1.3307.1563-1.6504.4727-.315 1.1812-.1086 1.582.4941zM7.207 13.5273c.4803.3197.5506 1.0577.1563 1.6504-.394.5926-1.1038.8138-1.584.4941-.48-.3197-.5503-1.0577-.1563-1.6504.4008-.6021 1.1087-.8106 1.584-.4941z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg></span><span data-i18n="platBoth">Both</span></span></label>
             </div>
           </fieldset>
           <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -472,7 +665,7 @@ footer a{text-decoration:none}
 
 <footer>
   <div class="wrap">
-    <span data-i18n="foot">© 2026 Nutkin · base map Natural Earth, rendered with MapLibre</span>
+    <span>© 2026 Nutkin</span>
     <nav><a href="privacy.html" data-i18n="privacy">Privacy</a><span>contact@nutkin.app</span></nav>
   </div>
 </footer>
@@ -501,7 +694,26 @@ const FR = {
   // attributs
   demo: "Démonstration : partager une vidéo vers Nutkin", picker: "Choisir un exemple", globe: "Globe interactif des lieux enregistrés", globeAlt: "Le globe de Nutkin",
   north: "Remettre le nord en haut", all: "Voir tous mes lieux", filters: "Filtrer par type de lieu", where: "Où veux-tu aller ?", searchA: "Rechercher un lieu",
-  close: "Fermer", platQ: "Quel téléphone as-tu ?", platHint: "Pour faire le tien en premier.", platBoth: "Les deux", mail: "ton@email.com", mailA: "Adresse e-mail", tel: "Téléphone (facultatif)", telA: "Numéro de téléphone, facultatif",
+  close: "Fermer",
+  eyApp: "L'app", appH: "Tout ce que tu enregistres, au même endroit.", appP: "Fini les 800 vidéos enregistrées qu'on n'ouvre plus jamais.",
+  tDecide: "Décider", tTidy: "Nettoyer", tTrips: "Itinéraires", latest: "Les dernières", seeAll: "Tout voir", library: "Bibliothèque", allFinds: "Toutes mes trouvailles", finds: "trouvailles",
+  vPasta: "Pâtes crémeuses au citron en 15 min", vLisbon: "Lisbonne en 3 jours : mon itinéraire", vBistro: "Le bistrot qu'on garde pour nous", vBelem: "Pastéis de Belém, ça vaut la queue", vSunset: "Coucher de soleil au meilleur miradouro",
+  plCook: "À cuisiner", plAway: "Escapades", plEats: "Bonnes tables", cLisbon: "Lisbonne", nFinds: "Trouvailles", nSearch: "Chercher", nMe: "Moi",
+  s1h: "Tes trouvailles, rangées", s1p: "Chaque vidéo atterrit dans la bonne playlist.",
+  wallArt: "Affiches", editPl: "Modifier la playlist", autoP: "Les nouvelles trouvailles qui correspondent s'y rangent toutes seules", postersDesc: "Affiches à accrocher chez moi", goesHere: "Y vont", neverHere: "N'y vont jamais",
+  c1: "des idées d'affiches", c2: "décoration murale", c3: "cadres vides", c4: "peintures originales", addCond: "Ajouter une condition",
+  s2h: "Ajout automatique", s2p: "Décris une playlist, Nutkin la remplit.", where: "Où veux-tu aller ?", places: "lieux", s3h: "Tes lieux sur le globe", s3p: "Tourne la Terre, touche une épingle, c'est parti.",
+  s4h: "Retrouve-la en une seconde", s4p: "Titres, tags, comptes, lieux.",
+  eyWorld: "Lieux", globeA: "Globe interactif avec des épingles", eyFeat: "Pourquoi Nutkin", featH: "Fait pour ce qu'on enregistre sans jamais rouvrir.",
+  f1h: "Il range tout seul", f1p: "Partage une vidéo. Nutkin lit la légende et choisit la bonne playlist.", f2h: "Tes règles", f2p: "Dis ce qui va où, et ce qui n'y va jamais. Les nouvelles trouvailles suivent.",
+  f3h: "Tes lieux sur un globe", f3p: "Chaque adresse citée dans une vidéo devient une épingle, l'itinéraire à un tap.", f4h: "Retrouve tout", f4p: "Cherche un titre, un #tag, un @compte, un lieu, une date.",
+  f5h: "Trie et décide", f5p: "Glisse pour trier les vieux liens. Pas décidé ? Nutkin en tire un au hasard.", f6h: "Privé par défaut", f6p: "Pas de compte obligatoire. Tes trouvailles restent sur ton téléphone.",
+  eySoon: "Bientôt", impH: "Importe tout ce que tu as déjà enregistré.", impP: "Tes vidéos enregistrées et aimées, rangées pour toi.",
+  eyFaq: "Questions", faqH: "Bon à savoir.", q1: "Nutkin est gratuit ?", a1: "Tu peux enregistrer 30 trouvailles gratuitement. Nutkin Pro retire la limite.",
+  q2: "Quand est-ce que je peux l'avoir ?", a2: "Android et iOS arrivent bientôt. Les inscrits à la liste d'attente y accèdent en premier.",
+  q3: "Depuis quelles applis je peux enregistrer ?", a3: "TikTok, Instagram, YouTube, Reddit, Pinterest, Spotify, X, sites web et plus : tout ce qui se partage.",
+  q4: "Il faut un compte ?", a4: "Non. Tes trouvailles restent sur ton téléphone. La synchro entre appareils sera facultative.", q5: "Quelles langues ?", a5: "Nutkin existe en anglais et en français, et comprend les légendes en 17 langues.",
+   platQ: "Quel téléphone as-tu ?", platHint: "Pour faire le tien en premier.", platBoth: "Les deux", mail: "ton@email.com", mailA: "Adresse e-mail", tel: "Téléphone (facultatif)", telA: "Numéro de téléphone, facultatif",
 };
 if (LANG === "fr") {
   document.querySelectorAll("[data-i18n]").forEach((el) => { const v = FR[el.dataset.i18n]; if (v != null) el.innerHTML = v; });
@@ -522,7 +734,6 @@ if (LANG === "fr") {
   });
 })();
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.6.0/maplibre-gl.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -648,7 +859,6 @@ function reset(ex) {
 }
 let play = async function (i) {
   const my = ++token, ex = EX[i];
-  document.querySelectorAll(".picker button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.ex === i)));
   reset(ex); stepTo(0);
   await sleep(1800); if (my !== token) return;
   // 2. Partager
@@ -692,7 +902,6 @@ let play = async function (i) {
 let inView = false, current = 0;
 const _play = play;
 play = (i) => { current = i; return _play(i); };
-document.querySelectorAll(".picker button").forEach((b) => b.addEventListener("click", () => play(+b.dataset.ex)));
 reset(EX[0]); stepTo(0);
 const dio = "IntersectionObserver" in window ? new IntersectionObserver(([e]) => {
   if (e.isIntersecting && !inView) { inView = true; play(current); }
@@ -701,7 +910,7 @@ const dio = "IntersectionObserver" in window ? new IntersectionObserver(([e]) =>
 dio ? dio.observe(document.querySelector(".demo .phone")) : (inView = true, play(0));
 
 // ---------- Défilement : une seule boucle, des variables CSS ----------
-const root = document.documentElement, hero = $("hero"), stage = $("stage"), sources = $("sources");
+const root = document.documentElement, hero = $("hero"), sources = $("sources");
 const rules = $("rulesText");
 rules.innerHTML = rules.textContent.split(" ").map((w) => `<span>${w}</span>`).join(" ");
 const words = [...rules.querySelectorAll("span")];
@@ -713,8 +922,6 @@ function onScroll() {
   if (reduce) return;
   const hr = hero.getBoundingClientRect();
   hero.style.setProperty("--hp", clamp01(-hr.top / (hr.height * 0.9)).toFixed(3));
-  const gr = stage.getBoundingClientRect();
-  stage.style.setProperty("--gp", clamp01((vh - gr.top) / (vh * 0.75)).toFixed(3));
   const mr = sources.getBoundingClientRect();
   sources.style.setProperty("--mp", clamp01((vh - mr.top) / (vh + mr.height)).toFixed(3));
   const rr = rules.getBoundingClientRect(), rp = clamp01((vh * 0.85 - rr.top) / (rr.height + vh * 0.35));
@@ -724,220 +931,119 @@ function onScroll() {
 addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
 addEventListener("resize", onScroll);
 onScroll();
-// ---------- Globe, comme dans l'app ----------
-// type de lieu : clé (celle des données) → émoji et nom affiché
-const CATS = { Restaurant: "🍽️", Café: "☕", Pâtisserie: "🥐", Plage: "🏖️", Monument: "🏛️", Nature: "🌿" };
-const CAT_EN = { Restaurant: "Restaurant", Café: "Café", Pâtisserie: "Bakery", Plage: "Beach", Monument: "Landmark", Nature: "Nature" };
-const catName = (c) => T(c, CAT_EN[c] || c);
-const GOOD = T("Bonnes tables", "Good eats"), AWAY = T("Escapades", "Getaways");
-const PLACES = [
-  { n: "Tonnarello", c: "Rome", cat: "Restaurant", e: "🍝", ll: [12.4697, 41.8899], v: T("Les meilleures adresses pour manger à Rome", "The best places to eat in Rome"), pl: GOOD, g: "rome" },
-  { n: "Two Sizes", c: "Rome", cat: "Pâtisserie", e: "🍰", ll: [12.4723, 41.8994], v: T("Les meilleures adresses pour manger à Rome", "The best places to eat in Rome"), pl: GOOD, g: "rome" },
-  { n: "All'Antico Vinaio", c: "Florence", cat: "Restaurant", e: "🥪", ll: [11.2566, 43.7684], v: T("Florence en un week-end", "Florence in a weekend"), pl: AWAY, g: "flo" },
-  { n: "L'Antica Pizzeria da Michele", c: "Naples", cat: "Restaurant", e: "🍕", ll: [14.2633, 40.8497], v: T("La pizza de Naples, la vraie", "Real Neapolitan pizza"), pl: GOOD, g: "nap" },
-  { n: "Rialto", c: T("Venise", "Venice"), cat: "Monument", e: "🌉", ll: [12.3359, 45.438], v: T("Venise sans la foule", "Venice without the crowds"), pl: AWAY, g: "ven" },
-  { n: "Pastéis de Belém", c: T("Lisbonne", "Lisbon"), cat: "Pâtisserie", e: "🥐", ll: [-9.2032, 38.6975], v: T("Lisbonne en 3 jours : mon itinéraire", "Lisbon in 3 days: my itinerary"), pl: AWAY, g: "lis" },
-  { n: "Time Out Market", c: T("Lisbonne", "Lisbon"), cat: "Restaurant", e: "🍽️", ll: [-9.1459, 38.7071], v: T("Lisbonne en 3 jours : mon itinéraire", "Lisbon in 3 days: my itinerary"), pl: AWAY, g: "lis" },
-  { n: "Café Lomi", c: "Paris", cat: "Café", e: "☕", ll: [2.357, 48.8913], v: T("Le meilleur brunch du 18e", "The best brunch in the 18th"), pl: GOOD, g: "par" },
-  { n: "Bunkers del Carmel", c: T("Barcelone", "Barcelona"), cat: "Monument", e: "🌄", ll: [2.1578, 41.4184], v: T("Barcelone : le plus beau coucher de soleil", "Barcelona's best sunset"), pl: AWAY, g: "bcn" },
-  { n: "Borough Market", c: T("Londres", "London"), cat: "Restaurant", e: "🥧", ll: [-0.0906, 51.5055], v: T("Londres : 10 adresses pour manger", "London: 10 places to eat"), pl: GOOD, g: "lon" },
-  { n: "Nyhavn", c: T("Copenhague", "Copenhagen"), cat: "Monument", e: "⛵", ll: [12.5906, 55.6798], v: T("Copenhague en 48 h", "Copenhagen in 48 hours"), pl: AWAY, g: "cph" },
-  { n: "Oia", c: T("Santorin", "Santorini"), cat: "Monument", e: "🌅", ll: [25.3753, 36.4618], v: T("Santorin hors saison", "Santorini off-season"), pl: AWAY, g: "san" },
-  { n: "Karaköy Güllüoğlu", c: "Istanbul", cat: "Pâtisserie", e: "🍯", ll: [28.9772, 41.0236], v: T("Istanbul côté gourmand", "Istanbul for foodies"), pl: GOOD, g: "ist" },
-  { n: "Jardin Majorelle", c: "Marrakech", cat: "Nature", e: "🌿", ll: [-8.0033, 31.6417], v: T("Marrakech : les adresses d'un week-end", "Marrakech: a weekend's worth of spots"), pl: AWAY, g: "rak" },
-  { n: "Blue Lagoon", c: T("Islande", "Iceland"), cat: "Nature", e: "♨️", ll: [-22.4495, 63.8804], v: T("Road trip en Islande, jour 1", "Iceland road trip, day 1"), pl: AWAY, g: "isl" },
-  { n: "Ichiran Shibuya", c: "Tokyo", cat: "Restaurant", e: "🍜", ll: [139.701, 35.6614], v: T("Ramen à Tokyo, la meilleure adresse", "The best ramen in Tokyo"), pl: GOOD, g: "tok" },
-  { n: "Fushimi Inari", c: "Kyoto", cat: "Monument", e: "⛩️", ll: [135.7727, 34.9671], v: T("Kyoto sans la foule : 5 conseils", "Kyoto without the crowds: 5 tips"), pl: AWAY, g: "kyo" },
-  { n: "Gwangjang Market", c: T("Séoul", "Seoul"), cat: "Restaurant", e: "🥟", ll: [126.9997, 37.57], v: T("Séoul : le marché qu'il ne faut pas rater", "Seoul: the market you can't miss"), pl: GOOD, g: "sel" },
-  { n: "Jay Fai", c: "Bangkok", cat: "Restaurant", e: "🍳", ll: [100.5049, 13.7525], v: "Bangkok street food", pl: GOOD, g: "bkk" },
-  { n: T("Rizières de Tegallalang", "Tegallalang Rice Terraces"), c: "Bali", cat: "Nature", e: "🌴", ll: [115.2795, -8.4312], v: T("Bali en 4 jours, itinéraire complet", "Bali in 4 days, full itinerary"), pl: AWAY, g: "bal" },
-  { n: "Bondi Beach", c: "Sydney", cat: "Plage", e: "🏖️", ll: [151.2767, -33.8915], v: T("La balade Bondi–Coogee au lever du soleil", "The Bondi to Coogee walk at sunrise"), pl: AWAY, g: "syd" },
-  { n: "Joe's Pizza", c: "New York", cat: "Restaurant", e: "🍕", ll: [-73.9893, 40.7306], v: T("La part de pizza à 4 $ qui vaut le détour", "The $4 slice worth the trip"), pl: GOOD, g: "nyc" },
-  { n: "Griffith Observatory", c: "Los Angeles", cat: "Monument", e: "🔭", ll: [-118.3004, 34.1184], v: T("Los Angeles en 3 jours", "Los Angeles in 3 days"), pl: AWAY, g: "lax" },
-  { n: "Tacos El Califa", c: T("Mexico", "Mexico City"), cat: "Restaurant", e: "🌮", ll: [-99.1678, 19.4147], v: T("Mexico : les meilleurs tacos", "Mexico City's best tacos"), pl: GOOD, g: "mex" },
-  { n: "Escadaria Selarón", c: "Rio de Janeiro", cat: "Monument", e: "🎨", ll: [-43.1791, -22.9152], v: T("Rio en 48 h", "Rio in 48 hours"), pl: AWAY, g: "rio" },
-  { n: "Table Mountain", c: T("Le Cap", "Cape Town"), cat: "Nature", e: "⛰️", ll: [18.4098, -33.9628], v: T("Le Cap : la randonnée à faire", "Cape Town: the hike to do"), pl: AWAY, g: "cpt" },
-];
-let map = null, spinning = !reduce, sel = -1, filter = null;
+// ---------- Apparition au défilement ----------
+const rvIo = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => {
+  if (e.isIntersecting) { e.target.classList.add("in"); rvIo.unobserve(e.target); if (e.target.id === "shotSearch") typeLoop(); }
+}), { threshold: 0.18 }) : null;
+document.querySelectorAll(".rv").forEach((el) => (rvIo ? rvIo.observe(el) : el.classList.add("in")));
 
-function hasWebGL() { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (_) { return false; } }
-function b64(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+// ---------- Rail horizontal des écrans (mobile) : l'écran au centre grandit, les autres reculent ----------
+(() => {
+  const rail = $("shots"), dots = [...$("dots").children], items = [...rail.children];
+  function upd() {
+    const scrolls = rail.scrollWidth > rail.clientWidth + 4;
+    $("dots").style.display = scrolls ? "flex" : "none";
+    if (!scrolls) { items.forEach((it) => it.style.removeProperty("--d")); return; }
+    const mid = rail.getBoundingClientRect().left + rail.clientWidth / 2;
+    let best = 0, bd = 1e9;
+    items.forEach((it, k) => {
+      const r = it.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - mid);
+      if (d < bd) { bd = d; best = k; }
+      it.style.setProperty("--d", Math.min(1, d / (rail.clientWidth * 0.6)).toFixed(3));
+    });
+    dots.forEach((dt, k) => dt.classList.toggle("on", k === best));
+  }
+  rail.addEventListener("scroll", () => requestAnimationFrame(upd), { passive: true });
+  addEventListener("resize", upd); upd();
+})();
 
-// même autocollant que dans l'app : émoji, contour blanc, ombre, petit drapeau bleu
-function sticker(emoji) {
-  const ratio = 2, size = 30 * ratio, pad = 7 * ratio, full = size + pad * 2;
-  const out = document.createElement("canvas"), em = document.createElement("canvas"), sil = document.createElement("canvas");
-  out.width = out.height = full; em.width = em.height = sil.width = sil.height = size;
-  const g = out.getContext("2d"), e = em.getContext("2d"), s = sil.getContext("2d");
-  e.textAlign = "center"; e.textBaseline = "middle";
-  e.font = Math.round(size * 0.74) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-  e.fillText(emoji, size / 2, size / 2 + size * 0.04);
-  s.drawImage(em, 0, 0); s.globalCompositeOperation = "source-in"; s.fillStyle = "#fff"; s.fillRect(0, 0, size, size);
-  const cx = full / 2, cy = full / 2;
-  g.save(); g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 6 * ratio; g.shadowOffsetY = 2 * ratio; g.drawImage(sil, cx - size / 2, cy - size / 2); g.restore();
-  for (let k = 0; k < 14; k++) { const a = Math.PI * 2 * k / 14; g.drawImage(sil, cx - size / 2 + Math.cos(a) * 2.2 * ratio, cy - size / 2 + Math.sin(a) * 2.2 * ratio); }
-  g.drawImage(em, cx - size / 2, cy - size / 2);
-  const fx = cx + size * 0.3, fy = cy - size * 0.5, fw = 9 * ratio, fh = 12 * ratio;
-  const flag = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r); g.lineTo(x + w, y + h); g.lineTo(x + w / 2, y + h * 0.72); g.lineTo(x, y + h); g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath(); g.fill(); };
-  g.fillStyle = "#fff"; flag(fx - 1.5 * ratio, fy - 1.5 * ratio, fw + 3 * ratio, fh + 3 * ratio, 2 * ratio);
-  g.fillStyle = "#3d7bff"; flag(fx, fy, fw, fh, 1.5 * ratio);
-  return { data: g.getImageData(0, 0, full, full), ratio };
+// ---------- Recherche qui se tape toute seule ----------
+let typing = false;
+async function typeLoop() {
+  if (typing) return; typing = true;
+  const el = $("typed"), res = $("dres"), word = T("lisbonne", "lisbon") + " #" + T("voyage", "travel");
+  if (reduce) { el.textContent = word; res.classList.add("shown"); return; }
+  for (;;) {
+    el.textContent = ""; res.classList.remove("shown");
+    await sleep(900);
+    for (const ch of word) { el.textContent += ch; await sleep(110); }
+    await sleep(250); res.classList.add("shown");
+    await sleep(4200);
+    for (let k = word.length; k > 0; k--) { el.textContent = word.slice(0, k - 1); await sleep(35); }
+    await sleep(300);
+  }
 }
 
-function features() {
-  return { type: "FeatureCollection", features: PLACES.map((p, i) => ({ type: "Feature", id: i, geometry: { type: "Point", coordinates: p.ll },
-    properties: { i, name: p.n, cat: catName(p.cat), icon: "e" + i, sel: i === sel, on: !filter || p.cat === filter } })).filter((f) => f.properties.on) };
+// ---------- Globes (points de terre, épingles) ----------
+const LAND = (() => {
+  const b = atob("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACaA/oAAAAAAAAAAAAAAAAAAD/////gAGALwA8AAAAAAAAAE/////+AD+AIAAfgAAAAAAAB//+P//+AAAAB4BP8AxAAAAAD/f+Af/+AAAAHBP//g9AAgNAH///4P/8AANAGH/////0Bx//////8P/wAB/4/////////9/////5+P+PgB///////////H//////+HwPAH///////////B////+D8DgAAP//////////8AfD//+B+AAADP////////9XAAYA/////AAAGH////////wOABgAf////wAAfP////////4OgAAAP////wAAP/////////8IAAAAH///+4AAD/////////8AAAAAD////IAAB///n/////9AAAAAD///+AAAN//fH/////uAAAAAD///wAAAP3/7j////8IAAAAAD///AAAQPB//z////8YAAAAAB///AAAAH8H//////twAAAAAA//+AAAAH+Ef/////PgAAAAAAf/8AAAAP////////iAAAAAAAf/MAAAB/////////gAAAAAAAP4HAAAA/////////gAAAAAAAH4PAAAB/////H///gAAAAEAAB4/gAAB///7/D//4AAAAAAAAA/h4AAB///7+B8fwAAAAAAAAAPgBAAJ////4B4PwgAAAAAAAAA4AAAB////wAwHwwAAAAAAAAAY/AAB////8AwFx4AAAAAAAAAP/AAA////4A4Eg4AAAAAAAAAD/wAAf///wAIOD4AAAAAAAAAD/8AAAH//gAAPHAAAAAAAAAAD/+AAAH//AAAHP8AAAAAAAABD//gAAH/+AAAH//wAAAAAAAAH//4AAD/8AAADnv8gAAAAAAAD//8AAB/8AAAA0hfoAAAAAAAD//8AAB/8AAAAf6PmAAAAAAAB//4AAB/8AAAAAjJCAMAAAAAB//4AAB/+wAAAAPkAAAAAAAAA//wAAB/8wAAAAf+AwAAAAAAAf/wAAB/4wAAAA/+ARAAAAAAAP/wAAB/xyAAAD//AgAAAAAAAP/gAAA/xgAAAH//gAAAAAAAAf+AAAA/wAAAAH//wAAAAAAAAf+AAAA/gAAAAH//gAAAAAAAAf8AAAAfAAAAAD//gAAAAAAAAf4AAAAeAAAAADw/gAAAAAAAAfwAAAAAAAAAAAAfAGAAAAAAA/gAAAAAAAAAAAAPACAAAAAAA+AAAAAAAAAAAAACAGQAAAAAA8AAAAAAAAAAAAAAAcAAAAAAA8AAAAAAAAAAAAAAAQAAAAAAB8AAAAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAABwAAAAAAAAAAAAAAAAAAAAAAHAAAAAAAOAC/9XoAAAAAAAAAeAAAAAAf/8/////4AAAAAAAB/AAAf///////////wAAAvA///AAF////////////gAF/////8AA/////////////AAn/////8Dn/////////////QA///////P/////////////+Af//////////////////////9////////////////////////////////////////////////"), W = 144, H = 72, bits = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) bits[i] = (b.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1;
+  return (lat, lon) => bits[Math.min(H - 1, Math.floor((90 - lat) / 180 * H)) * W + Math.min(W - 1, Math.floor((lon + 180) / 360 * W))];
+})();
+function landDots(n) {
+  const pts = [], ga = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < n; i++) {
+    const y = 1 - 2 * (i + 0.5) / n, lat = Math.asin(y) * 180 / Math.PI, lon = (((ga * i) * 180 / Math.PI) % 360 + 540) % 360 - 180;
+    if (LAND(lat, lon)) pts.push([lat * Math.PI / 180, lon * Math.PI / 180]);
+  }
+  return pts;
 }
-function refresh() { const src = map && map.getSource("places"); if (src) src.setData(features()); }
-
-async function startGlobe() {
-  if (!window.maplibregl || !hasWebGL()) { stage.classList.add("no-webgl"); return; }
-  let pack;
-  try { pack = await (await fetch("assets/globe-pack.json")).json(); } catch (_) { stage.classList.add("no-webgl"); return; }
-  maplibregl.addProtocol("nk", async (params) => {
-    const path = params.url.replace("nk://", "");
-    if (path.startsWith("t/")) { const t = pack.tiles[path.slice(2)]; if (!t) throw new Error("tuile absente"); return { data: b64(t) }; }
-    if (path.startsWith("f/")) { const name = decodeURIComponent(path.split("/")[1]).split(",")[0]; return { data: b64(pack.fonts[name] || pack.fonts["NotoSans-Regular"]) }; }
-    throw new Error("introuvable");
-  });
-  const font = ["NotoSans-Regular"], bold = ["NotoSans-Bold"];
-  const CONT = [[T("AFRIQUE", "AFRICA"), 18, 4], ["EUROPE", 15, 52], [T("ASIE", "ASIA"), 90, 45], [T("AMÉRIQUE DU NORD", "NORTH AMERICA"), -100, 45], [T("AMÉRIQUE DU SUD", "SOUTH AMERICA"), -60, -18], [T("OCÉANIE", "OCEANIA"), 135, -25]];
-  map = new maplibregl.Map({
-    container: "globe", attributionControl: false, renderWorldCopies: false, maxZoom: 8.5, minZoom: 0.6, maxPitch: 55,
-    center: [20, 34], zoom: innerWidth < 700 ? 1.05 : 1.95, pitch: 18, fadeDuration: 0,
-    style: {
-      version: 8, projection: { type: "globe" }, glyphs: "nk://f/{fontstack}/{range}",
-      sky: { "sky-color": "#0a1a3a", "horizon-color": "#4f8fe6", "fog-color": "#0d1b38", "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 5, 1, 7, 0] },
-      sources: {
-        base: { type: "raster", tiles: ["nk://t/{z}/{x}/{y}"], tileSize: 256, minzoom: 0, maxzoom: 3 },
-        borders: { type: "geojson", data: pack.borders },
-        labels: { type: "geojson", data: pack.labels },
-        cont: { type: "geojson", data: { type: "FeatureCollection", features: CONT.map((c) => ({ type: "Feature", geometry: { type: "Point", coordinates: [c[1], c[2]] }, properties: { n: c[0] } })) } },
-        places: { type: "geojson", data: { type: "FeatureCollection", features: [] }, cluster: true, clusterMaxZoom: 2.6, clusterRadius: 30 },
-      },
-      layers: [
-        { id: "bg", type: "background", paint: { "background-color": "#10234a" } },
-        { id: "base", type: "raster", source: "base", paint: { "raster-brightness-max": 0.86, "raster-saturation": 0.06, "raster-contrast": 0.06, "raster-fade-duration": 0, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 3.6, 1, 5.2, 0.35] } },
-        { id: "borders", type: "line", source: "borders", paint: { "line-color": "rgba(205,218,240,.38)", "line-width": ["interpolate", ["linear"], ["zoom"], 1, 0.45, 4, 1.1] } },
-        { id: "cont", type: "symbol", source: "cont", maxzoom: 2.4, layout: { "text-field": ["get", "n"], "text-font": font, "text-size": 14, "text-letter-spacing": 0.28 }, paint: { "text-color": "rgba(214,224,242,.55)" } },
-        { id: "countries", type: "symbol", source: "labels", minzoom: 1.4, filter: ["==", ["get", "k"], "c"], layout: { "text-field": LANG === "en" ? ["coalesce", ["get", "e"], ["get", "n"]] : ["get", "n"], "text-font": font, "text-size": ["interpolate", ["linear"], ["zoom"], 1.4, 11, 4, 15], "text-max-width": 7, "text-padding": 8 }, paint: { "text-color": "#e3e8f2", "text-halo-color": "rgba(8,16,36,.85)", "text-halo-width": 1.3 } },
-        { id: "cities", type: "symbol", source: "labels", minzoom: 3.1, filter: ["==", ["get", "k"], "p"], layout: { "text-field": LANG === "en" ? ["coalesce", ["get", "e"], ["get", "n"]] : ["get", "n"], "text-font": font, "text-size": 12 }, paint: { "text-color": "#cfd8ea", "text-halo-color": "rgba(8,16,36,.9)", "text-halo-width": 1.3 } },
-        { id: "clusters", type: "circle", source: "places", filter: ["has", "point_count"], paint: { "circle-color": "#fff", "circle-radius": ["step", ["get", "point_count"], 18, 4, 22], "circle-stroke-color": "rgba(255,255,255,.25)", "circle-stroke-width": 7 } },
-        { id: "cluster-n", type: "symbol", source: "places", filter: ["has", "point_count"], layout: { "text-field": ["to-string", ["get", "point_count"]], "text-font": bold, "text-size": 16, "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": "#0b0b0c" } },
-        ...[false, true].map((s) => ({
-          id: s ? "pin-sel" : "pins", type: "symbol", source: "places", filter: ["all", ["!", ["has", "point_count"]], ["==", ["get", "sel"], s]],
-          layout: { "icon-image": ["get", "icon"], "icon-size": s ? 1.25 : 0.95, "icon-allow-overlap": true, "icon-ignore-placement": true,
-            "text-field": ["format", ["get", "name"], { "text-font": ["literal", bold] }, "\n", {}, ["get", "cat"], { "font-scale": 0.82, "text-color": "#c3cbda" }],
-            "text-font": font, "text-size": s ? 16 : 14, "text-anchor": "left", "text-justify": "left", "text-offset": [s ? 1.9 : 1.55, 0.1], "text-optional": true, "text-max-width": 11, "text-allow-overlap": s },
-          paint: { "text-color": "#fff", "text-halo-color": "#0b1428", "text-halo-width": 1.8 },
-        })),
-      ],
-    },
-  });
-  map.on("load", () => {
-    PLACES.forEach((p, i) => { const img = sticker(p.e); map.addImage("e" + i, img.data, { pixelRatio: img.ratio }); });
-    refresh();
-    if (!reduce) spin();
-    loadDetail();
-  });
-  map.on("click", (ev) => {
-    const hits = map.queryRenderedFeatures(ev.point, { layers: ["pin-sel", "pins", "clusters"] });
-    if (!hits.length) return deselect();
-    const f = hits[0];
-    if (f.properties.cluster) {
-      map.getSource("places").getClusterExpansionZoom(f.properties.cluster_id).then((z) => map.easeTo({ center: f.geometry.coordinates, zoom: Math.min(z + 0.6, 8), duration: 900 }));
-    } else select(+f.properties.i);
-  });
-  ["pins", "pin-sel", "clusters"].forEach((l) => { map.on("mouseenter", l, () => (map.getCanvas().style.cursor = "pointer")); map.on("mouseleave", l, () => (map.getCanvas().style.cursor = "")); });
-  const stop = () => { if (spinning) { spinning = false; $("hint").classList.add("gone"); } };
-  ["mousedown", "touchstart", "wheel"].forEach((t) => map.on(t, stop));
-  map.on("rotate", () => { $("compass").querySelector("svg").style.transform = `rotate(${-map.getBearing()}deg)`; });
+const PINS = [[43.48, -1.56, "🚐"], [48.86, 2.38, "🍷"], [45.76, 4.84, "☕"], [38.72, -9.14, "🧳"], [41.9, 12.5, "🍝"], [51.5, -0.12, "🎭"], [40.71, -74, "🍕"], [35.68, 139.7, "🍜"], [-8.4, 115.2, "🌴"], [-33.9, 151.2, "🏖️"], [19.4, -99.1, "🌮"], [-22.9, -43.2, "🎨"], [31.6, -8, "🌿"], [41, 29, "🥙"]];
+function makeGlobe(cv, o) {
+  const ctx = cv.getContext("2d"), dots = landDots(o.n), pins = o.pins;
+  let yaw = o.yaw, pitch = o.pitch, vy = 0, vp = 0, drag = false, last = 0, vis = false, raf = 0, W = 0, H = 0, dp = 1, idle = 0;
+  function size() { const r = cv.getBoundingClientRect(); dp = Math.min(devicePixelRatio || 1, 2); W = r.width; H = r.height; cv.width = Math.round(W * dp); cv.height = Math.round(H * dp); }
+  const rot = (lat, lon) => {
+    const cl = Math.cos(lat), x = cl * Math.sin(lon + yaw), y = Math.sin(lat), z = cl * Math.cos(lon + yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    return [x, y * cp - z * sp, y * sp + z * cp];
+  };
+  function draw(t) {
+    ctx.setTransform(dp, 0, 0, dp, 0, 0); ctx.clearRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2, R = Math.min(W, H) * (o.r || 0.4);
+    let g = ctx.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.28);
+    g.addColorStop(0, "rgba(94,155,234,.55)"); g.addColorStop(0.35, "rgba(60,110,200,.18)"); g.addColorStop(1, "rgba(60,110,200,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 1.28, 0, 7); ctx.fill();
+    g = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R);
+    g.addColorStop(0, "#1b4a8a"); g.addColorStop(0.6, "#0d2a57"); g.addColorStop(1, "#06142c");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
+    const dr = R * (o.dot || 0.011);
+    for (let i = 0; i < dots.length; i++) {
+      const p = rot(dots[i][0], dots[i][1]); if (p[2] <= 0) continue;
+      ctx.fillStyle = "rgba(244,228,200," + (0.3 + 0.7 * p[2]).toFixed(2) + ")";
+      ctx.beginPath(); ctx.arc(cx + R * p[0], cy - R * p[1], dr * (0.55 + 0.6 * p[2]), 0, 7); ctx.fill();
+    }
+    pins.forEach((pn, k) => {
+      const p = rot(pn[0] * Math.PI / 180, pn[1] * Math.PI / 180); if (p[2] <= 0.08) return;
+      const x = cx + R * p[0], y = cy - R * p[1], s = R * (o.pin || 0.05), a = Math.min(1, (p[2] - 0.08) * 5);
+      const ph = ((t / 1600) + k * 0.37) % 1;
+      ctx.globalAlpha = a * (1 - ph) * 0.6; ctx.strokeStyle = "#FF7A33"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, s * (0.8 + ph * 1.8), 0, 7); ctx.stroke();
+      ctx.globalAlpha = a; ctx.fillStyle = "#E8590C"; ctx.beginPath(); ctx.arc(x, y, s, 0, 7); ctx.fill();
+      ctx.lineWidth = 1.6; ctx.strokeStyle = "#fff"; ctx.stroke();
+      if (o.emoji) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, s * 0.68, 0, 7); ctx.fill(); ctx.font = Math.round(s * 0.95) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(pn[2], x, y + s * 0.06); }
+      ctx.globalAlpha = 1;
+    });
+  }
+  function loop(t) {
+    raf = 0; if (!vis) return;
+    const dt = Math.min(50, t - (last || t)); last = t;
+    if (!drag) { yaw += (vy + (idle > 0 ? 0 : 0.00022 * dt)) * 1; pitch = Math.max(-0.1, Math.min(0.9, pitch + vp)); vy *= 0.94; vp *= 0.9; if (idle > 0) idle -= dt; else vy *= 0.5; }
+    draw(t); raf = requestAnimationFrame(loop);
+  }
+  function start() { if (!raf) { last = 0; raf = requestAnimationFrame(loop); } }
+  size(); draw(0);
+  new ResizeObserver(() => { size(); draw(performance.now()); }).observe(cv);
+  if (!reduce) new IntersectionObserver(([e]) => { vis = e.isIntersecting; if (vis) start(); }, { rootMargin: "120px" }).observe(cv);
+  if (o.drag) {
+    let px = 0, py = 0;
+    cv.addEventListener("pointerdown", (e) => { drag = true; px = e.clientX; py = e.clientY; vy = 0; vp = 0; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener("pointermove", (e) => { if (!drag) return; const dx = e.clientX - px, dy = e.clientY - py; px = e.clientX; py = e.clientY; yaw += dx * 0.006; pitch = Math.max(-0.1, Math.min(0.9, pitch + dy * 0.004)); vy = dx * 0.0009; if (reduce) draw(performance.now()); });
+    const up = () => { drag = false; idle = 1800; };
+    cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  }
 }
-// détails vectoriels Natural Earth : terres, zones urbaines, lacs, rivières, routes et villes, pour zoomer jusqu'aux villes
-async function loadDetail() {
-  let d;
-  try { d = await (await fetch("assets/globe-detail.json")).json(); } catch (_) { return; }
-  const font = ["NotoSans-Regular"], bold = ["NotoSans-Bold"], before = "clusters";
-  const add = (id, data) => map.addSource(id, { type: "geojson", data, tolerance: 0.6 });
-  add("d-land", d.land); add("d-urban", d.urban); add("d-lakes", d.lakes); add("d-rivers", d.rivers); add("d-roads", d.roads); add("d-places", d.places);
-  const fadeIn = (from, to, max) => ["interpolate", ["linear"], ["zoom"], from, 0, to, max];
-  map.addLayer({ id: "d-land", type: "fill", source: "d-land", minzoom: 3.6, paint: { "fill-color": "#2c3d5b", "fill-opacity": fadeIn(3.6, 5, 0.92) } }, "borders");
-  map.addLayer({ id: "d-urban", type: "fill", source: "d-urban", minzoom: 4, paint: { "fill-color": "#465b84", "fill-opacity": fadeIn(4, 5.5, 0.9) } }, "borders");
-  map.addLayer({ id: "d-lakes", type: "fill", source: "d-lakes", minzoom: 3.6, paint: { "fill-color": "#15284c", "fill-opacity": fadeIn(3.6, 4.6, 1) } }, "borders");
-  map.addLayer({ id: "d-rivers", type: "line", source: "d-rivers", minzoom: 4, paint: { "line-color": "#2b4f8f", "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.6, 8, 1.8], "line-opacity": fadeIn(4, 5, 1) } }, "borders");
-  map.addLayer({ id: "d-roads", type: "line", source: "d-roads", minzoom: 4.4, layout: { "line-cap": "round", "line-join": "round" },
-    paint: { "line-color": ["case", ["==", ["get", "m"], 1], "#8fa3c6", "#5f7398"], "line-width": ["interpolate", ["linear"], ["zoom"], 4.4, 0.5, 8, ["case", ["==", ["get", "m"], 1], 2.4, 1.3]], "line-opacity": fadeIn(4.4, 5.4, 0.9) } }, "borders");
-  // villes : les plus grandes d'abord ; les autres apparaissent en zoomant (une couche par niveau)
-  [[3.8, 2], [4.8, 4], [5.8, 6]].forEach(([z, r], k) => map.addLayer({ id: "d-places-" + k, type: "symbol", source: "d-places", minzoom: z,
-    filter: k === 0 ? ["<=", ["get", "r"], r] : ["all", [">", ["get", "r"], [[3.8, 2], [4.8, 4], [5.8, 6]][k - 1][1]], ["<=", ["get", "r"], r]],
-    layout: { "text-field": ["get", "n"], "text-font": k === 0 ? bold : font, "text-size": [13.5, 12.5, 11.5][k], "text-padding": 6, "symbol-sort-key": ["get", "r"] },
-    paint: { "text-color": "#e3e8f2", "text-halo-color": "rgba(8,16,36,.9)", "text-halo-width": 1.4 } }, before));
-  // les étiquettes de pays laissent la place aux villes quand on zoome
-  map.setLayerZoomRange("countries", 1.4, 5.2);
-  map.setLayoutProperty("cities", "visibility", "none");
-}
-function spin() {
-  if (!map || !spinning) return;
-  const c = map.getCenter();
-  map.easeTo({ center: [c.lng + 16, c.lat], duration: 6000, easing: (t) => t });
-  map.once("moveend", () => { if (spinning) spin(); });
-}
-function select(i) {
-  if (!map) return;
-  spinning = false; $("hint").classList.add("gone");
-  sel = i; refresh();
-  const p = PLACES[i];
-  map.flyTo({ center: p.ll, zoom: 7.2, pitch: 45, bearing: 0, duration: reduce ? 0 : 2200, essential: true, padding: { bottom: 260, top: 40, left: 0, right: 0 } });
-  $("pIc").textContent = p.e; $("pName").textContent = p.n;
-  $("pMeta").innerHTML = `${CATS[p.cat] || "📍"} ${catName(p.cat)} · ${p.c}<br><em>${p.pl}</em> · ${p.v}`;
-  const same = PLACES.map((q, k) => [q, k]).filter(([q]) => q.g === p.g);
-  $("pOthers").innerHTML = same.length > 1 ? same.map(([q, k]) => `<button type="button" data-i="${k}" aria-pressed="${k === i}">${q.e} ${q.n}</button>`).join("") : "";
-  $("pOthers").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => select(+b.dataset.i)));
-  const q = encodeURIComponent(p.n + " " + p.c);
-  $("pRoute").href = "https://www.google.com/maps/dir/?api=1&destination=" + q;
-  $("pReviews").href = "https://www.google.com/maps/search/?api=1&query=" + q;
-  $("place").classList.add("on");
-}
-function deselect() {
-  if (sel < 0) return;
-  sel = -1; refresh(); $("place").classList.remove("on");
-  if (map) map.easeTo({ zoom: Math.min(map.getZoom(), 2), pitch: 18, duration: reduce ? 0 : 1100, padding: { left: 0, right: 0, top: 0, bottom: 0 } });
-}
-function overview() {
-  if (!map) return;
-  deselect();
-  map.easeTo({ center: [20, 34], zoom: innerWidth < 700 ? 1.05 : 1.95, pitch: 18, bearing: 0, duration: reduce ? 0 : 1400 });
-}
-$("placeX").addEventListener("click", deselect);
-$("compass").addEventListener("click", () => map && map.easeTo({ bearing: 0, pitch: 0, duration: 600 }));
-$("recenter").addEventListener("click", overview);
-
-// filtres par type de lieu, avec compteurs (comme les puces de l'app)
-const counts = PLACES.reduce((m, p) => ((m[p.cat] = (m[p.cat] || 0) + 1), m), {});
-$("filters").innerHTML = `<button type="button" data-c="" aria-pressed="true">${T("Tout afficher", "Show all")} <span class="c">${PLACES.length}</span></button>` +
-  Object.keys(counts).map((c) => `<button type="button" data-c="${c}" aria-pressed="false">${CATS[c]} ${catName(c)} <span class="c">${counts[c]}</span></button>`).join("");
-const countSub = (n) => T("dans " + n + " villes · exemples", "in " + n + " cities · examples");
-$("countWord").textContent = T("lieux", "places"); $("countSub").textContent = countSub(new Set(PLACES.map((p) => p.c)).size);
-$("filters").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
-  filter = b.dataset.c || null;
-  $("filters").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-  const n = PLACES.filter((p) => !filter || p.cat === filter);
-  $("count").textContent = n.length; $("countWord").textContent = LANG === "fr" ? (n.length > 1 ? "lieux" : "lieu") : (n.length === 1 ? "place" : "places"); $("countSub").textContent = countSub(new Set(n.map((p) => p.c)).size);
-  if (sel >= 0 && filter && PLACES[sel].cat !== filter) deselect();
-  refresh();
-}));
-
-// recherche : premier lieu dont le nom ou la ville correspond
-$("search").addEventListener("keydown", (e) => {
-  if (e.key !== "Enter") return;
-  const q = e.target.value.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-  if (!q) return;
-  const i = PLACES.findIndex((p) => (p.n + " " + p.c + " " + p.cat + " " + catName(p.cat)).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").includes(q));
-  if (i >= 0) { e.target.blur(); select(i); } else { e.target.value = ""; e.target.placeholder = T("Aucun lieu pour « " + q + " »", "No place for “" + q + "”"); }
-});
-
-const gio = "IntersectionObserver" in window ? new IntersectionObserver((es) => { if (es[0].isIntersecting) { gio.disconnect(); startGlobe(); } }, { rootMargin: "400px" }) : null;
-gio ? gio.observe(stage) : startGlobe();
+document.querySelectorAll("canvas.gl").forEach((cv) => makeGlobe(cv, { n: 1700, pins: PINS.slice(0, 5), yaw: -0.1, pitch: 0.45, r: 0.36, dot: 0.014, pin: 0.07 }));
+makeGlobe($("globe"), { n: 5200, pins: PINS, yaw: -0.2, pitch: 0.35, r: 0.4, dot: 0.0105, pin: 0.056, emoji: true, drag: true });
 </script>
 </body>
 </html>
