@@ -247,6 +247,55 @@ class ScreenshotTest {
     @Test fun en_search() = english { seed(); ui.recentSearches = listOf("lisbon", "brunch", "tacos"); shot("en_search", light = true) { SearchScreen {} } }
     @Test fun en_collection() = english { seed(); shot("en_collection", light = true) { CollectionDetailScreen(1, {}, {}) } }
     @Test fun en_detail() = english { seed(); shot("en_detail", light = true) { DetailScreen(3, {}, {}) } }
+    // ---------- captures pour le site (anglais, thème clair, exemples avec photos) ----------
+
+    /** Vraies trouvailles (pas des exemples : ni pastille « Example », ni bandeau) avec les photos des exemples en vignette locale. */
+    private fun siteSeed() = runBlocking {
+        persona()
+        container.prefs.firstName = "Lucy"
+        val repo = container.repository
+        repo.seedCollections(container.prefs.goals)
+        val cols = repo.collectionList()
+        val res = RuntimeEnvironment.getApplication().resources
+        data class V(val photo: Int, val file: String, val slug: String, val p: Platform, val title: String, val tag: String, val author: String, val place: Place)
+        listOf(
+            V(app.nutkin.R.drawable.nk_photo_roadtrip, "roadtrip", "escapades", Platform.YouTube, "Road trip along the Basque coast", "Five stops between Biarritz and Saint-Jean-de-Luz #roadtrip", "@littletrips", Place("Biarritz", "France", 43.4832, -1.5586)),
+            V(app.nutkin.R.drawable.nk_photo_table, "table", "tables", Platform.TikTok, "The bistro we keep to ourselves", "Book ahead, it's tiny #restaurant", "@parisfoodie", Place("Paris 11th", "Paris, France", 48.8589, 2.3796)),
+            V(app.nutkin.R.drawable.nk_photo_coffee, "coffee", "cuisine", Platform.TikTok, "Homemade latte art in 2 minutes", "No fancy machine #diy #coffee", "@morningcoffee", Place("Lyon", "France", 45.7640, 4.8357)),
+            V(app.nutkin.R.drawable.nk_photo_lisbon, "lisbon", "escapades", Platform.Instagram, "Lisbon in 3 days: my itinerary", "Miradouros, pastéis and tram 28 #travel", "@littletrips", Place("Lisbon", "Portugal", 38.7223, -9.1393)),
+            V(app.nutkin.R.drawable.nk_photo_pasta, "pasta", "cuisine", Platform.TikTok, "Creamy lemon pasta in 15 min", "The weeknight dinner when you've planned nothing #recipe #pasta", "@easycooking", Place("Rome", "Italy", 41.9028, 12.4964)),
+        ).forEachIndexed { i, v ->
+            val bmp = android.graphics.BitmapFactory.decodeResource(res, v.photo)
+            val f = java.io.File(RuntimeEnvironment.getApplication().filesDir, "site_${v.file}.jpg")
+            f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }
+            val id = (repo.save(Draft(url = "https://www.${v.p.name.lowercase()}.com/${v.author.drop(1)}/video/${100 + i}", platform = v.p, title = v.title, caption = v.tag, author = v.author, collectionId = cols.first { it.slug == v.slug }.id, place = v.place, metaStatus = MetaStatus.DONE)) as app.nutkin.data.SaveOutcome.Saved).id
+            repo.get(id)?.let { container.db.saves().update(it.copy(thumbnailPath = f.absolutePath)) }
+        }
+        quiet(); ui.checklistDismissed = true; ui.coachAutoSortSeen = true; ui.coachSwipeSeen = true
+    }
+    private fun siteCol(slug: String): Long = runBlocking { container.repository.collectionList().first { it.slug == slug }.id }
+    @Test fun site_home() = english { siteSeed(); shot("site_home", light = true) { Home() } }
+    @Test fun site_playlist() = english { siteSeed(); val id = siteCol("escapades"); shot("site_playlist", light = true) { CollectionDetailScreen(id, {}, {}) } }
+    @Test fun site_detail() = english {
+        siteSeed()
+        val id = runBlocking { container.repository.observeAll().first().first { it.title.startsWith("Lisbon") }.id }
+        shot("site_detail", light = true) { DetailScreen(id, {}, {}) }
+    }
+    @Test fun site_decide() = english { siteSeed(); shot("site_decide", light = true) { DecideScreen(0, {}, {}, seed = 4) } }
+    @Test fun site_search() = english { siteSeed(); ui.recentSearches = listOf("lisbon", "brunch", "#travel"); shot("site_search", light = true) { SearchScreen {} } }
+    @Test fun site_rules() = english {
+        screen("site_rules", light = true) {
+            app.nutkin.ui.CollectionEditorSheet(
+                "Edit playlist", "Wall art", "🖼️", "Save", { _, _, _ -> }, {},
+                rules = app.nutkin.core.PlaylistRules(
+                    description = "Posters to hang at home",
+                    include = listOf("poster ideas", "wall decor"),
+                    exclude = listOf("empty frames", "original paintings"),
+                ),
+            )
+        }
+    }
+
     @Test fun en_o00() = english { persona(); shot("en_o00_welcome", light = true) { OnboardingScreen({}, 0) } }
     @Test fun en_o02() = english { persona(); shot("en_o02_goals", light = true) { OnboardingScreen({}, 2) } }
     @Test fun en_o04() = english { persona(); shot("en_o04_pain", light = true) { OnboardingScreen({}, 4) } }
