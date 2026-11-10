@@ -869,8 +869,6 @@
     pset('nk-continents', 'text-color', p.continent);
     LABEL_IDS.forEach(function (id) { pset(id, 'text-color', p.label); pset(id, 'text-halo-color', p.labelHalo); });
     pset('nk-me-halo', 'circle-color', p.blue);
-    pset('nk-clusters', 'circle-color', p.cluster); pset('nk-clusters', 'circle-stroke-color', p.ring);
-    pset('nk-cluster-count', 'text-color', p.clusterText);
     pset('nk-route-casing', 'line-color', p.halo);
     ['nk-pins', 'nk-pin-selected'].forEach(function (id) {
       pset(id, 'text-color', p.ink); pset(id, 'text-halo-color', p.halo); lset(id, 'text-field', pinTextField());
@@ -900,6 +898,7 @@
 
   // ---------- couches de l'app (ajoutées au style de départ, jamais retirées) ----------
 
+  var BADGE = [19, -50];   // pastille du nombre : coin haut droit de l'image du groupe (px écran)
   function addLayers() {
     var p = pal();
     map.addSource('nk-me', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -908,16 +907,23 @@
     map.addSource('nk-route', { type: 'geojson', data: routeData(), tolerance: 0.6 });
     map.addLayer({ id: 'nk-route-casing', type: 'line', source: 'nk-route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': p.halo, 'line-width': 6.5, 'line-opacity': 0.9 } });
     map.addLayer({ id: 'nk-route', type: 'line', source: 'nk-route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#E8590C', 'line-width': 3, 'line-dasharray': [1.4, 1.8] } });
-    map.addSource('nk-places', { type: 'geojson', data: features(), cluster: true, clusterMaxZoom: 11, clusterRadius: TD().cluster, buffer: 32, tolerance: 1 });
+    map.addSource('nk-places', { type: 'geojson', data: features(), cluster: true, clusterMaxZoom: 11, clusterRadius: TD().cluster, buffer: 32, tolerance: 1,
+      // l'image d'un des lieux du groupe (sa photo si elle est chargée, sinon sa goutte emoji) : c'est elle qu'on voit, pas un rond
+      clusterProperties: { ci: [['case', ['!=', ['accumulated'], ''], ['accumulated'], ['get', 'ci']], ['case', ['!=', ['get', 'ph'], ''], ['get', 'ph'], ['get', 'icon']]] } });
     map.addSource('nk-sel', { type: 'geojson', data: selFeatures() });
+    // groupe de lieux : la photo d'un des lieux, et le nombre dans une pastille blanche en haut à droite
+    map.addLayer({
+      id: 'nk-cluster-photo', type: 'symbol', source: 'nk-places', filter: ['has', 'point_count'],
+      layout: { 'icon-image': ['get', 'ci'], 'icon-size': 1.12, 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true }
+    });
     map.addLayer({
       id: 'nk-clusters', type: 'circle', source: 'nk-places', filter: ['has', 'point_count'],
-      paint: { 'circle-color': p.cluster, 'circle-radius': ['step', ['get', 'point_count'], 17, 5, 21, 15, 26, 50, 32], 'circle-stroke-color': p.ring, 'circle-stroke-width': 6 }
+      paint: { 'circle-color': '#FFFFFF', 'circle-radius': ['step', ['get', 'point_count'], 10.5, 10, 12.5, 100, 15], 'circle-stroke-color': 'rgba(35,28,21,0.18)', 'circle-stroke-width': 1.5, 'circle-translate': BADGE }
     });
     map.addLayer({
       id: 'nk-cluster-count', type: 'symbol', source: 'nk-places', filter: ['has', 'point_count'],
-      layout: { 'text-field': ['to-string', ['get', 'point_count']], 'text-font': boldFont, 'text-size': 15, 'text-allow-overlap': true, 'text-ignore-placement': true },
-      paint: { 'text-color': p.clusterText }
+      layout: { 'text-field': ['to-string', ['get', 'point_count']], 'text-font': boldFont, 'text-size': 12.5, 'text-allow-overlap': true, 'text-ignore-placement': true },
+      paint: { 'text-color': '#231C15', 'text-translate': BADGE }
     });
     function pinLayer(id, sel) {
       var spec = {
@@ -1497,7 +1503,7 @@
       if (!loadedAt) loadedAt = now;
       if (pins.length && now - loadedAt < 400) {
         var n = 0;
-        try { n = map.queryRenderedFeatures({ layers: ['nk-pins', 'nk-clusters'] }).length; } catch (e) { }
+        try { n = map.queryRenderedFeatures({ layers: ['nk-pins', 'nk-cluster-photo', 'nk-clusters'] }).length; } catch (e) { }
         if (!n) return;
       }
       map.off('render', firstFrameCheck);
@@ -1509,7 +1515,7 @@
       clearTimeout(spinFallback);
       markReady();
       var drawnPins = 0;
-      try { drawnPins = map.queryRenderedFeatures({ layers: ['nk-pins', 'nk-clusters'] }).length; } catch (e) { }
+      try { drawnPins = map.queryRenderedFeatures({ layers: ['nk-pins', 'nk-cluster-photo', 'nk-clusters'] }).length; } catch (e) { }
       send({ type: 'idle', ms: Math.round(performance.now()), pins: drawnPins });
       eng.idleAt = performance.now();
       if (!touched && shown && !spun) { spun = true; startSpin(TD().spin); }
@@ -1582,7 +1588,7 @@
       var r = 24;
       var box = [[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]];
       var hits = [];
-      try { hits = map.queryRenderedFeatures(box, { layers: ['nk-pin-selected', 'nk-pins', 'nk-clusters'] }); } catch (err) { }
+      try { hits = map.queryRenderedFeatures(box, { layers: ['nk-pin-selected', 'nk-pins', 'nk-cluster-photo', 'nk-clusters'] }); } catch (err) { }
       if (!hits.length) { if (selected != null) { selected = null; applySelection(); send({ type: 'deselect' }); } return; }
       var f = hits[0];
       if (f.properties && f.properties.cluster) {
