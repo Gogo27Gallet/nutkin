@@ -702,7 +702,7 @@
         map.addSource(id, satSpec(lo));
         map.addLayer({
           id: id, type: 'raster', source: id, minzoom: 2.3,
-          paint: { 'raster-fade-duration': 200, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 2.5, 0, 3.2, 1] }
+          paint: { 'raster-fade-duration': 90, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 2.5, 0, 3.2, 1] }
         }, before);
       });
     } catch (e) { }
@@ -753,7 +753,7 @@
     // du tout (MapLibre saute le dessin quand atmosphere-blend vaut 0) mais le fond « espace » de la page garde le globe lisible
     var blend = TD().atmo;
     // satellite : l'atmosphère bleue de la Terre vue de l'espace
-    if (sat()) return { 'sky-color': '#071428', 'horizon-color': '#5E9BEA', 'fog-color': '#0B1E3A', 'atmosphere-blend': blend };
+    if (sat()) return { 'sky-color': '#050d1f', 'horizon-color': '#7DB4FF', 'fog-color': '#0A1B36', 'atmosphere-blend': blend };
     return light
       ? { 'sky-color': '#f4dfc4', 'horizon-color': '#fff8ee', 'fog-color': '#fff8ee', 'atmosphere-blend': blend }
       : { 'sky-color': '#2a1a10', 'horizon-color': '#d98a52', 'fog-color': '#1c130c', 'atmosphere-blend': blend };
@@ -1132,8 +1132,8 @@
     0
   ];
   var TIERS = [
-    { name: 'riche', atmo: ATMO[0], aa: true, cluster: 50, photos: 150, cache: 80, cancelZoom: false, fade: 100, poi: 13, minorRoad: 11, majorRoad: 5, building: 14, textPad: 4, minorSym: 0, places: true, casings: true, bridges: true, extras: true, chunk: 24, anim: 1, spin: 8000, fly: 0 },
-    { name: 'équilibré', atmo: ATMO[1], aa: true, cluster: 60, photos: 100, cache: 60, cancelZoom: true, fade: 120, poi: 14, minorRoad: 12, majorRoad: 6, building: 15, textPad: 6, minorSym: 0, places: true, casings: true, bridges: true, extras: true, chunk: 16, anim: 1, spin: 8000, fly: 0 },
+    { name: 'riche', atmo: ATMO[0], aa: true, cluster: 50, photos: 150, cache: 180, cancelZoom: true, fade: 100, poi: 13, minorRoad: 11, majorRoad: 5, building: 14, textPad: 4, minorSym: 0, places: true, casings: true, bridges: true, extras: true, chunk: 24, anim: 1, spin: 8000, fly: 0 },
+    { name: 'équilibré', atmo: ATMO[1], aa: true, cluster: 60, photos: 100, cache: 110, cancelZoom: true, fade: 120, poi: 14, minorRoad: 12, majorRoad: 6, building: 15, textPad: 6, minorSym: 0, places: true, casings: true, bridges: true, extras: true, chunk: 16, anim: 1, spin: 8000, fly: 0 },
     { name: 'sobre', atmo: ATMO[2], aa: false, cluster: 72, photos: 60, cache: 40, cancelZoom: true, fade: 150, poi: 15, minorRoad: 13, majorRoad: 7, building: 15, textPad: 8, minorSym: 6, places: false, casings: false, bridges: false, extras: false, chunk: 10, anim: 0.8, spin: 4000, fly: 4500 },
     { name: 'minimal', atmo: ATMO[3], aa: false, cluster: 90, photos: 36, cache: 24, cancelZoom: true, fade: 200, poi: 16, minorRoad: 14, majorRoad: 8, building: 16, textPad: 10, minorSym: 8, places: false, casings: false, bridges: false, extras: false, chunk: 6, anim: 0.65, spin: 0, fly: 3200 }
   ];
@@ -1641,7 +1641,7 @@
 
   function camera(fn) { if (map && styleLoaded) fn(); else pendingCamera = fn; }
   /** Les paliers économes bornent la durée d'un vol (moins d'images à dessiner, moins de tuiles à charger en route). */
-  function flyOpts(o) { var m = TD().fly; if (m) o.maxDuration = m; return o; }
+  function flyOpts(o) { var m = TD().fly; o.maxDuration = m ? Math.min(m, 2600) : 2600; if (!o.speed) o.speed = 1.9; return o; }   // jamais plus de 2,6 s de vol
 
   document.addEventListener('visibilitychange', function () { if (document.hidden) NutkinMap.pause(); });
 
@@ -1731,7 +1731,7 @@
         var w = cv.clientWidth, h = cv.clientHeight;
         var near = pt.x > -w * 0.25 && pt.x < w * 1.25 && pt.y > -h * 0.25 && pt.y < h * 1.25;
         if (near) map.easeTo({ center: c, duration: dur(450), essential: true });
-        else map.flyTo(flyOpts({ center: c, zoom: Math.max(map.getZoom(), 10), speed: 1.6, curve: 1.3, essential: true }));
+        else map.flyTo(flyOpts({ center: c, zoom: Math.max(map.getZoom(), 10), speed: 2.2, curve: 1.3, essential: true }));
       });
     },
     setRoute: function (points) {
@@ -1745,7 +1745,7 @@
       stopSpin(false);
       camera(function () {
         var z = zoom == null ? map.getZoom() : num(zoom, map.getZoom());
-        map.flyTo(flyOpts({ center: [num(lon, 0), num(lat, 0)], zoom: Math.min(z, 17), pitch: z > 12 ? 40 : map.getPitch(), speed: 1.2, curve: 1.4, essential: true }));
+        map.flyTo(flyOpts({ center: [num(lon, 0), num(lat, 0)], zoom: Math.min(z, 17), pitch: z > 12 ? 40 : map.getPitch(), speed: 1.9, curve: 1.35, essential: true }));
       });
     },
     fitBounds: function (points, animate) {

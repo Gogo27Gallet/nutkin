@@ -116,7 +116,7 @@ fun HomeScreen(
     val nativeMap = app.nutkin.ui.map.LocalMapMode.current == app.nutkin.ui.map.MapMode.Native
     LaunchedEffect(Unit) {
         if (nativeMap && app.nutkin.core.Features.PLACES) {
-            kotlinx.coroutines.delay(1_500)
+            kotlinx.coroutines.delay(350)   // juste après la première image de l'accueil : la carte est prête avant qu'on y aille
             app.nutkin.ui.map.MapWebHost.warmUp(warmContext, warmDark)
         }
     }

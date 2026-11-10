@@ -18,6 +18,18 @@ body.dark #space {
 body.sat #space {
   background: radial-gradient(ellipse at 50% 42%, #0d1d33 0%, #060d19 55%, #02050b 100%);
 }
+/* Étoiles : trois semis de points fixes (dégradés CSS, dessinés une fois, aucune animation), coupés aux paliers économes. */
+body.sat #space::after {
+  content: ""; position: absolute; inset: 0; opacity: .85;
+  background-image:
+    radial-gradient(1.1px 1.1px at 23px 41px, #fff 50%, transparent 51%), radial-gradient(1px 1px at 131px 17px, #cfe0ff 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 187px 163px, #fff 50%, transparent 51%), radial-gradient(.9px .9px at 71px 199px, #ffe9c9 50%, transparent 51%),
+    radial-gradient(1px 1px at 59px 83px, rgba(255,255,255,.7) 50%, transparent 51%), radial-gradient(1.2px 1.2px at 251px 121px, rgba(207,224,255,.8) 50%, transparent 51%),
+    radial-gradient(.8px .8px at 97px 277px, rgba(255,255,255,.6) 50%, transparent 51%), radial-gradient(1px 1px at 301px 59px, rgba(255,255,255,.55) 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 211px 347px, rgba(255,255,255,.9) 50%, transparent 51%);
+  background-size: 233px 233px, 233px 233px, 233px 233px, 233px 233px, 311px 311px, 311px 311px, 311px 311px, 419px 419px, 419px 419px;
+}
+body.t3 #space::after { display: none; }
 body.light #space {
   background: radial-gradient(ellipse at 50% 42%, #fffaf2 0%, #f5e9d8 55%, #ead9c1 100%);
 }
