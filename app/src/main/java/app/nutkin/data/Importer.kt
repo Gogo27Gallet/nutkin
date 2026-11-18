@@ -1,0 +1,276 @@
+package app.nutkin.data
+
+import android.content.Context
+import android.net.Uri
+import app.nutkin.core.ImportParser
+import app.nutkin.core.Platform
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * Import de tous les enregistrés (TikTok, Instagram, YouTube, Pinterest) depuis les fichiers d'export officiels.
+ *
+ * Tout se fait sans rien demander : chaque lien passe par la même chaîne qu'un partage (aperçu, lieux, playlist
+ * choisie automatiquement ; dans le doute « En vrac »). La seule question vient à la toute fin : garder ou annuler.
+ * L'état est écrit sur le disque après chaque lien : si l'app est fermée, l'import reprend à la prochaine ouverture.
+ */
+class Importer(
+    private val context: Context,
+    private val repo: SaveRepository,
+    private val saver: LinkSaver,
+    private val prefs: Prefs,
+    private val scope: CoroutineScope,
+) {
+    enum class Phase { IDLE, READING, RUNNING, DONE }
+
+    data class Recent(val id: Long, val title: String, val thumb: String?, val platform: Platform, val collectionId: Long?)
+
+    data class State(
+        val phase: Phase = Phase.IDLE,
+        val total: Int = 0,
+        val processed: Int = 0,
+        val saved: Int = 0,
+        val duplicates: Int = 0,
+        val failed: Int = 0,
+        /** Au-delà des [FREE_IMPORT] gratuits : en attente de Nutkin Pro. */
+        val locked: Int = 0,
+        val perPlatform: Map<Platform, Int> = emptyMap(),
+        /** Nombre de liens rangés par playlist (id ; null = En vrac). */
+        val perCollection: Map<Long?, Int> = emptyMap(),
+        val recent: List<Recent> = emptyList(),
+        val error: String? = null,
+    ) {
+        val remaining get() = (total - processed - locked).coerceAtLeast(0)
+        val fraction get() = if (total - locked <= 0) 0f else processed / (total - locked).toFloat()
+    }
+
+    private data class Pending(val url: String, val platform: Platform, val savedAt: Long?)
+
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private val file = File(context.filesDir, "import.json")
+    private val lock = Mutex()
+    private var queue = ArrayDeque<Pending>()
+    private val createdIds = mutableListOf<Long>()
+    private var job: Job? = null
+
+    init {
+        scope.launch(Dispatchers.IO) {
+            restore()
+            if (_state.value.phase == Phase.RUNNING) start()
+        }
+        // Nutkin Pro pris pendant ou après l'import : la suite se range sans rien demander
+        scope.launch { prefs.isPro.drop(1).filter { it }.collect { unlockAll() } }
+    }
+
+    /** Fichiers choisis ou partagés (zip, json, csv, html, txt) : lus tout de suite, puis rangés en arrière-plan. */
+    fun addFiles(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        scope.launch {
+            val before = _state.value
+            _state.value = before.copy(phase = if (before.phase == Phase.RUNNING) Phase.RUNNING else Phase.READING, error = null)
+            val items = withContext(Dispatchers.IO) {
+                uris.flatMap { uri ->
+                    runCatching {
+                        val name = displayName(uri)
+                        context.contentResolver.openInputStream(uri)?.use { ImportParser.parse(name, it) }.orEmpty()
+                    }.getOrDefault(emptyList())
+                }
+            }
+            addItems(items)
+        }
+    }
+
+    suspend fun addItems(items: List<ImportParser.Item>) {
+        lock.withLock {
+            val known = queue.map { it.url }.toHashSet()
+            // les plus récents d'abord : ce sont eux que les 100 gratuits doivent couvrir
+            val fresh = ImportParser.dedup(items).filter { it.url !in known && repo.findByUrl(it.url) == null }
+                .sortedByDescending { it.savedAt ?: 0L }
+                .map { Pending(it.url, it.platform, it.savedAt) }
+            val s = _state.value
+            if (fresh.isEmpty() && s.phase != Phase.RUNNING) {
+                _state.value = s.copy(
+                    phase = if (s.total > 0) Phase.DONE else Phase.IDLE,
+                    error = if (items.isEmpty()) ERR_NOTHING else ERR_ALREADY,
+                )
+                return
+            }
+            queue.addAll(fresh)
+            val per = s.perPlatform.toMutableMap()
+            fresh.forEach { per[it.platform] = (per[it.platform] ?: 0) + 1 }
+            val freeLeft = if (prefs.isPro.value) Int.MAX_VALUE else (FREE_IMPORT - prefs.importedFree).coerceAtLeast(0)
+            _state.value = s.copy(phase = Phase.RUNNING, total = s.total + fresh.size, perPlatform = per, error = null, locked = (queue.size - freeLeft).coerceAtLeast(0))
+            persist()
+        }
+        start()
+    }
+
+    private fun start() {
+        if (job?.isActive == true) return
+        job = scope.launch(Dispatchers.IO) { runQueue() }
+    }
+
+    private suspend fun runQueue() = coroutineScope {
+        val ch = Channel<Pending>(Channel.UNLIMITED)
+        val workers = List(PARALLEL) {
+            launch {
+                for (p in ch) process(p)
+            }
+        }
+        while (true) {
+            val next = lock.withLock {
+                val s = _state.value
+                val freeLeft = if (prefs.isPro.value) Int.MAX_VALUE else FREE_IMPORT - prefs.importedFree
+                if (freeLeft <= 0) {
+                    // la suite attend Nutkin Pro
+                    _state.value = s.copy(locked = queue.size)
+                    null
+                } else queue.removeFirstOrNull()?.also { if (!prefs.isPro.value) prefs.importedFree = prefs.importedFree + 1 }
+            } ?: break
+            ch.send(next)
+        }
+        ch.close()
+        workers.forEach { it.join() }
+        lock.withLock {
+            val s = _state.value
+            _state.value = s.copy(phase = Phase.DONE, locked = queue.size)
+            persist()
+        }
+    }
+
+    private suspend fun process(p: Pending) {
+        val r = runCatching { saver.save(p.url, enrichBudgetMs = 0, ignoreLimit = true) }.getOrNull()
+        val outcome = (r as? LinkSaver.Result.Done)?.outcome
+        val saved = (outcome as? SaveOutcome.Saved)?.id?.let { repo.get(it) }
+        lock.withLock {
+            val s = _state.value
+            _state.value = when {
+                saved != null -> {
+                    createdIds += saved.id
+                    val rec = Recent(saved.id, saved.title, saved.thumbnailUrl, p.platform, saved.collectionId)
+                    val per = s.perCollection.toMutableMap().also { it[saved.collectionId] = (it[saved.collectionId] ?: 0) + 1 }
+                    s.copy(processed = s.processed + 1, saved = s.saved + 1, perCollection = per, recent = (listOf(rec) + s.recent).take(12))
+                }
+                outcome is SaveOutcome.Duplicate -> s.copy(processed = s.processed + 1, duplicates = s.duplicates + 1)
+                else -> s.copy(processed = s.processed + 1, failed = s.failed + 1)
+            }
+            persist()
+        }
+        // les réseaux n'aiment pas les rafales : un petit souffle entre deux liens
+        delay(250)
+    }
+
+    private suspend fun unlockAll() {
+        val s = lock.withLock { _state.value }
+        if (s.locked > 0 || queue.isNotEmpty()) {
+            lock.withLock { _state.value = _state.value.copy(phase = Phase.RUNNING, locked = 0) }
+            start()
+        }
+    }
+
+    /** « Garder » : l'import est terminé, on oublie son suivi (les liens restent). */
+    fun finish() {
+        scope.launch {
+            lock.withLock {
+                if (queue.isNotEmpty()) {
+                    // des liens attendent Nutkin Pro : on les garde de côté sans bloquer l'écran
+                    _state.value = State(phase = Phase.IDLE, locked = queue.size, total = queue.size)
+                } else {
+                    _state.value = State()
+                }
+                createdIds.clear()
+                persist()
+            }
+        }
+    }
+
+    /** « Annuler l'import » : retire tout ce que cet import a rangé. */
+    fun cancel() {
+        scope.launch {
+            job?.cancel()
+            job?.join()
+            val ids = lock.withLock {
+                queue.clear()
+                createdIds.toList().also { createdIds.clear() }
+            }
+            if (!prefs.isPro.value) prefs.importedFree = prefs.importedFree - ids.size
+            withContext(Dispatchers.IO) { ids.forEach { runCatching { repo.delete(it) } } }
+            lock.withLock { _state.value = State(); persist() }
+        }
+    }
+
+    private fun displayName(uri: Uri): String {
+        runCatching {
+            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) return c.getString(0) ?: ""
+            }
+        }
+        return uri.lastPathSegment.orEmpty()
+    }
+
+    private fun persist() {
+        val s = _state.value
+        if (s.phase == Phase.IDLE && queue.isEmpty()) { file.delete(); return }
+        val o = JSONObject()
+            .put("phase", s.phase.name).put("total", s.total).put("processed", s.processed).put("saved", s.saved)
+            .put("duplicates", s.duplicates).put("failed", s.failed)
+            .put("perPlatform", JSONObject(s.perPlatform.mapKeys { it.key.name }))
+            .put("perCollection", JSONObject(s.perCollection.mapKeys { (it.key ?: -1L).toString() }))
+            .put("created", JSONArray(createdIds))
+            .put("queue", JSONArray(queue.map { JSONObject().put("u", it.url).put("p", it.platform.name).put("t", it.savedAt ?: 0L) }))
+        runCatching {
+            val tmp = File(file.path + ".tmp")
+            tmp.writeText(o.toString())
+            tmp.renameTo(file)
+        }
+    }
+
+    private suspend fun restore() = lock.withLock {
+        val o = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return@withLock
+        runCatching {
+            val q = o.optJSONArray("queue") ?: JSONArray()
+            queue = ArrayDeque((0 until q.length()).map { i ->
+                val j = q.getJSONObject(i)
+                Pending(j.getString("u"), runCatching { Platform.valueOf(j.getString("p")) }.getOrDefault(Platform.Web), j.optLong("t").takeIf { it > 0 })
+            })
+            val c = o.optJSONArray("created") ?: JSONArray()
+            createdIds.clear(); for (i in 0 until c.length()) createdIds += c.getLong(i)
+            val pp = o.optJSONObject("perPlatform") ?: JSONObject()
+            val pc = o.optJSONObject("perCollection") ?: JSONObject()
+            val phase = runCatching { Phase.valueOf(o.getString("phase")) }.getOrDefault(Phase.IDLE)
+            _state.value = State(
+                phase = if (phase == Phase.READING) Phase.RUNNING else phase,
+                total = o.optInt("total"), processed = o.optInt("processed"), saved = o.optInt("saved"),
+                duplicates = o.optInt("duplicates"), failed = o.optInt("failed"),
+                perPlatform = pp.keys().asSequence().mapNotNull { k -> runCatching { Platform.valueOf(k) to pp.getInt(k) }.getOrNull() }.toMap(),
+                perCollection = pc.keys().asSequence().map { k -> k.toLong().takeIf { it >= 0 } to pc.getInt(k) }.toMap(),
+            )
+        }
+    }
+
+    companion object {
+        /** Sans Nutkin Pro : les 100 enregistrés les plus récents sont rangés, la suite attend. */
+        const val FREE_IMPORT = 100
+        private const val PARALLEL = 3
+        const val ERR_NOTHING = "nothing"
+        const val ERR_ALREADY = "already"
+    }
+}

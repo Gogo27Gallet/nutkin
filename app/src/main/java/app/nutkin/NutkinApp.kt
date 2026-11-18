@@ -3,6 +3,7 @@ package app.nutkin
 import android.app.Application
 import app.nutkin.billing.BillingManager
 import app.nutkin.core.MetadataFetcher
+import app.nutkin.data.Importer
 import app.nutkin.data.LinkSaver
 import app.nutkin.data.NutkinDb
 import app.nutkin.data.Prefs
@@ -25,6 +26,7 @@ class AppContainer(app: Application) {
     val repository = SaveRepository(app, db, prefs, http)
     val billing = BillingManager(app, prefs)
     val linkSaver = LinkSaver(repository, fetcher)
+    val importer = Importer(app, repository, linkSaver, prefs, CoroutineScope(SupervisorJob() + Dispatchers.Default))
 
     /** Base locale seule tant que SUPABASE_URL / SUPABASE_ANON_KEY ne sont pas fournis (local.properties). */
     val sync: SyncManager = run {

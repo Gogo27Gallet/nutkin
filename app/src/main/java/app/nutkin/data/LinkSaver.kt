@@ -26,14 +26,23 @@ class LinkSaver(private val repo: SaveRepository, private val fetcher: MetadataF
         data object NoLink : Result
     }
 
-    suspend fun save(text: String, collectionId: Long? = null): Result {
+    /**
+     * [enrichBudgetMs] : temps laissé au géocodage avant de rendre la main (le reste se fait en arrière-plan) ;
+     * l'import en masse passe 0. [ignoreLimit] : l'import gère lui-même sa limite gratuite.
+     */
+    suspend fun save(text: String, collectionId: Long? = null, enrichBudgetMs: Long = ENRICH_BUDGET_MS, ignoreLimit: Boolean = false): Result {
         val raw = LinkExtractor.firstUrl(text, lenient = true) ?: return Result.NoLink
         val platform = PlatformDetector.detect(raw)
-        val url = UrlNormalizer.normalize(raw, platform)
+        var url = UrlNormalizer.normalize(raw, platform)
         repo.findByUrl(url)?.let { return Result.Done(SaveOutcome.Duplicate(it.id)) }
         val caption = LinkExtractor.textAround(text, raw)
         val result = withTimeoutOrNull(9_000) { fetcher.fetch(url, platform) }
         val md = (result as? FetchResult.Success)?.metadata
+        // les exports TikTok ne donnent que l'identifiant : le vrai lien (avec le créateur) une fois l'auteur connu
+        if ("/@/video/" in url) md?.author?.trim()?.removePrefix("@")?.takeIf { it.matches(Regex("[A-Za-z0-9._]+")) }?.let { a ->
+            url = url.replace("/@/video/", "/@$a/video/")
+            repo.findByUrl(url)?.let { return Result.Done(SaveOutcome.Duplicate(it.id)) }
+        }
         val title = md?.title ?: caption.takeIf { it.isNotBlank() }?.let { MetadataParser.deriveTitle(it) }.orEmpty()
 
         // tous les lieux de la vidéo ; ceux qui ne sont pas géocodés à temps le seront en arrière-plan
@@ -50,7 +59,7 @@ class LinkSaver(private val repo: SaveRepository, private val fetcher: MetadataF
         }.filter { a -> found.none { it.key == a.key } }
         // une ville ou un pays n'est jamais écarté par l'IA (elle juge des adresses précises) : la vidéo garderait sinon son épingle
         val kept = found.filter { it.kind == PlaceKind.AREA || it.key !in doubtful }
-        val choices = enrichSelected(repo.geocoder, PlaceChoices.fromCandidates(kept + aiPlaces), ENRICH_BUDGET_MS)
+        val choices = enrichSelected(repo.geocoder, PlaceChoices.fromCandidates(kept + aiPlaces), enrichBudgetMs)
         val places = PlaceChoices.selected(choices)
 
         val auto = if (collectionId == null) {
@@ -67,6 +76,7 @@ class LinkSaver(private val repo: SaveRepository, private val fetcher: MetadataF
                     else -> MetaStatus.PENDING
                 },
             ),
+            ignoreLimit = ignoreLimit,
         )
         return Result.Done(outcome)
     }

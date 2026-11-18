@@ -77,7 +77,7 @@ class SettingsViewModel(private val repo: SaveRepository, private val billing: B
 }
 
 @Composable
-fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit) {
+fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit, onImport: () -> Unit = {}) {
     val vm = appViewModel { SettingsViewModel(it.repository, it.billing, it.prefs) }
     val isPro by vm.isPro.collectAsStateWithLifecycle()
     val count by vm.count.collectAsStateWithLifecycle()
@@ -111,6 +111,7 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit) {
         Group(tr("Apparence", "Appearance"), Modifier.enter(100)) { ThemePicker(ui.themeMode, { ui.themeMode = it }) }
         Group(tr("Langue", "Language"), Modifier.enter(105)) { LanguagePicker(ui.language, { ui.language = it }) }
         Group(tr("Bien démarrer", "Getting started"), Modifier.enter(120)) {
+            SettingRow(tr("Importer mes enregistrés", "Import my saved posts"), tr("TikTok, Instagram, YouTube, Pinterest : tout rangé d'un coup", "TikTok, Instagram, YouTube, Pinterest: all sorted in one go"), emoji = "📦", onClick = onImport)
             SettingRow(tr("Comment ranger", "How to save"), tr("Revoir le geste Partager, Nutkin", "See the Share, Nutkin move again"), emoji = "👆", onClick = { showHow = true })
             SettingRow(tr("Revoir les astuces", "Show tips again"), tr("La carte des premiers pas et les conseils dans l'app", "The getting-started card and the tips in the app"), emoji = "💡", onClick = {
                 ui.replayTips(); vm.message.value = tr("Les astuces reviendront au bon endroit.", "Tips will come back in the right places.")

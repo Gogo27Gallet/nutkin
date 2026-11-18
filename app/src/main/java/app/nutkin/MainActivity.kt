@@ -1,5 +1,7 @@
 package app.nutkin
 
+import android.content.Intent
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -35,13 +37,45 @@ import app.nutkin.ui.screens.*
 import app.nutkin.ui.theme.NK
 import app.nutkin.ui.theme.NutkinTheme
 
+/** Demande d'ouvrir l'écran d'import (fichier partagé avec Nutkin). */
+object ImportNav { val pending = kotlinx.coroutines.flow.MutableStateFlow(false) }
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         app.nutkin.ui.theme.Theming.init(this)
+        takeImport(intent)
         setContent { NutkinTheme { NutkinNav() } }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeImport(intent)
+    }
+
+    /** Un export (zip, json…) partagé ou ouvert avec Nutkin : lu tout de suite (la permission ne dure pas), puis l'écran d'import. */
+    private fun takeImport(intent: Intent?) {
+        val i = intent ?: return
+        val uris = when (i.action) {
+            Intent.ACTION_SEND -> listOfNotNull(streamOf(i))
+            Intent.ACTION_SEND_MULTIPLE -> streamsOf(i)
+            Intent.ACTION_VIEW -> listOfNotNull(i.data)
+            else -> emptyList()
+        }
+        if (uris.isEmpty()) return
+        (application as NutkinApp).container.importer.addFiles(uris)
+        ImportNav.pending.value = true
+        setIntent(Intent(this, MainActivity::class.java))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun streamOf(i: Intent): android.net.Uri? =
+        if (android.os.Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java) else i.getParcelableExtra(Intent.EXTRA_STREAM)
+
+    @Suppress("DEPRECATION")
+    private fun streamsOf(i: Intent): List<android.net.Uri> =
+        (if (android.os.Build.VERSION.SDK_INT >= 33) i.getParcelableArrayListExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java) else i.getParcelableArrayListExtra(Intent.EXTRA_STREAM)).orEmpty()
 
     override fun onResume() {
         super.onResume()
@@ -62,6 +96,7 @@ private object Route {
     const val TRIPS = "trips/{id}"
     const val DETAIL = "detail/{id}"
     const val PAYWALL = "paywall"
+    const val IMPORT = "import"
 }
 
 // getters : les intitulés suivent la langue de l'interface
@@ -118,6 +153,14 @@ private fun NutkinNav() {
     // Un seul thème pour tout l'écran (réglage « Apparence » de Profil) : plus de bascule clair/sombre entre
     // l'onboarding et la bibliothèque, qui faisait clignoter la sortie de l'onboarding. Barres système : NutkinTheme.
     var leftOnboarding by remember { mutableStateOf(false) }
+    val importAsked by ImportNav.pending.collectAsState()
+    LaunchedEffect(importAsked) {
+        if (importAsked) {
+            ImportNav.pending.value = false
+            // pendant l'onboarding, l'import tourne quand même ; l'écran viendra à la sortie
+            if (container.prefs.onboardingDone) nav.navigate(Route.IMPORT) { launchSingleTop = true }
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(NK.canvas)) {
         NavHost(
@@ -133,6 +176,8 @@ private fun NutkinNav() {
                     if (!leftOnboarding) {
                         leftOnboarding = true
                         nav.navigate(Route.HOME) { popUpTo(Route.ONBOARDING) { inclusive = true }; launchSingleTop = true }
+                        // première ouverture : on propose tout de suite d'importer ses enregistrés
+                        if (container.importer.state.value.phase == app.nutkin.data.Importer.Phase.IDLE) nav.navigate(Route.IMPORT)
                     }
                 })
             }
@@ -142,6 +187,14 @@ private fun NutkinNav() {
                     onCollection = { nav.navigate("collection/$it") }, onAll = { nav.navigate("collection/0") },
                     onMap = { id -> nav.navigate(if (id != null) "map?focus=$id" else Route.MAP_TAB) },
                     onTool = { t -> nav.tool(t, 0L) },
+                    onImport = { nav.navigate(Route.IMPORT) { launchSingleTop = true } },
+                )
+            }
+            composable(Route.IMPORT) {
+                ImportScreen(
+                    onBack = { nav.popBackStack() },
+                    onLibrary = { if (!nav.popBackStack(Route.HOME, false)) nav.navigate(Route.HOME) },
+                    onPaywall = { nav.navigate(Route.PAYWALL) },
                 )
             }
             composable(Route.SEARCH) { SearchScreen(onOpen = { nav.navigate("detail/$it") }) }
@@ -180,6 +233,7 @@ private fun NutkinNav() {
             composable(Route.SETTINGS) {
                 SettingsScreen(
                     onPaywall = { nav.navigate(Route.PAYWALL) },
+                    onImport = { nav.navigate(Route.IMPORT) { launchSingleTop = true } },
                     onWiped = { leftOnboarding = false; nav.navigate(Route.ONBOARDING) { popUpTo(0) { inclusive = true } } },
                 )
             }

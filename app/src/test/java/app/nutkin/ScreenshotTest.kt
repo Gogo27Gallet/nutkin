@@ -750,6 +750,27 @@ class ScreenshotTest {
         val u = app.nutkin.ui.MapsIntents.reviewsUrl("Tonnarello", "Roma")
         org.junit.Assert.assertEquals("https://www.google.com/maps/search/?api=1&query=Tonnarello%20Roma", u)
     }
+
+    // ---------- import des enregistrés ----------
+
+    private fun importState(done: Boolean): app.nutkin.data.Importer.State {
+        seed()
+        val cols = runBlocking { container.repository.collectionList() }
+        return app.nutkin.data.Importer.State(
+            phase = if (done) app.nutkin.data.Importer.Phase.DONE else app.nutkin.data.Importer.Phase.RUNNING,
+            total = 412, processed = if (done) 312 else 187, saved = if (done) 287 else 171, duplicates = 14, failed = 11,
+            locked = if (done) 100 else 0,
+            perCollection = mapOf(cols[0].id to 96, cols[1].id to 71, cols[2].id to 58, cols.last().id to 32),
+            recent = listOf("Pâtes crémeuses au citron", "Lisbonne en 3 jours", "Bistrot Paris 19", "Tacos croustillants").mapIndexed { i, t ->
+                app.nutkin.data.Importer.Recent(i + 1L, t, null, listOf(Platform.TikTok, Platform.Instagram, Platform.YouTube, Platform.Pinterest)[i], cols[0].id)
+            },
+        )
+    }
+
+    @Test fun import_start() = shot("import_start") { Column(Modifier.padding(top = 40.dp)) { ImportStart(app.nutkin.data.Importer.State()) {} } }
+    @Test fun import_running() { val st = importState(false); shot("import_running") { Column(Modifier.padding(top = 40.dp)) { ImportRunning(st) } } }
+    @Test fun import_done() { val st = importState(true); shot("import_done") { Column(Modifier.padding(top = 40.dp)) { ImportDone(st, {}, {}, {}, {}) } } }
+    @Test fun import_start_en() = english { import_start() }
 }
 
 private fun Modifier.verticalScrollForTest(): Modifier = this

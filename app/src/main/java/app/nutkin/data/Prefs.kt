@@ -51,6 +51,16 @@ class Prefs(context: Context, name: String = "nutkin") {
         get() = sp.getBoolean(KEY_AI, app.nutkin.BuildConfig.OPENROUTER_API_KEY.isNotBlank())
         set(v) = sp.edit().putBoolean(KEY_AI, v).apply()
 
+    /** Liens rangés par l'import sans Nutkin Pro (100 offerts). */
+    var importedFree: Int
+        get() = sp.getInt("imported_free", 0)
+        set(v) = sp.edit().putInt("imported_free", v.coerceAtLeast(0)).apply()
+
+    /** Carte « Importe tes enregistrés » de l'accueil fermée. */
+    var importCardHidden: Boolean
+        get() = sp.getBoolean("import_card_hidden", false)
+        set(v) = sp.edit().putBoolean("import_card_hidden", v).apply()
+
     // ---------- synchro (Supabase) ----------
 
     var syncEmail: String

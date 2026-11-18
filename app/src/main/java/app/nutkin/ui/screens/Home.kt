@@ -105,8 +105,12 @@ fun HomeScreen(
     onAll: () -> Unit,
     onMap: (Long?) -> Unit,
     onTool: (HomeTool) -> Unit = {},
+    onImport: () -> Unit = {},
 ) {
     val vm = appViewModel { HomeViewModel(it.repository, it.prefs) }
+    val prefs = LocalContext.current.container.prefs
+    val importState by LocalContext.current.container.importer.state.collectAsStateWithLifecycle()
+    var importHidden by remember { mutableStateOf(prefs.importCardHidden) }
     val state by vm.state.collectAsStateWithLifecycle()
     val examplesCleared by vm.examplesCleared.collectAsStateWithLifecycle()
     val ui = LocalContext.current.uiPrefs
@@ -208,6 +212,10 @@ fun HomeScreen(
             }
             if (examplesCleared && !hasExamples) item(key = "cleared") {
                 NoticeCard(tr("Les exemples sont partis : place à tes vraies trouvailles.", "The examples are gone: make room for your real finds."), { vm.examplesCleared.value = false }, Modifier.padding(horizontal = 20.dp).animateItem())
+            }
+            val importBusy = importState.phase != app.nutkin.data.Importer.Phase.IDLE
+            if (state.loaded && (importBusy || !importHidden)) item(key = "import") {
+                ImportHomeCard(importState, onImport, { importHidden = true; prefs.importCardHidden = true }, Modifier.padding(horizontal = 20.dp).animateItem().enter(140, 14.dp))
             }
             if (showChecklist) item(key = "checklist") {
                 StartChecklistCard(steps, { ui.checklistDismissed = true }, Modifier.padding(horizontal = 20.dp).animateItem().enter(160, 14.dp))
