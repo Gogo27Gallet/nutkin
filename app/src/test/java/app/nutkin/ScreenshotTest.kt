@@ -767,7 +767,7 @@ class ScreenshotTest {
         )
     }
 
-    @Test fun import_start() = shot("import_start") { Column(Modifier.padding(top = 40.dp)) { ImportStart(app.nutkin.data.Importer.State()) {} } }
+    @Test fun import_start() = shot("import_start") { Column(Modifier.padding(top = 40.dp)) { ImportStart(app.nutkin.data.Importer.State(), {}, mapOf(app.nutkin.data.Connectors.Kind.PINTEREST to app.nutkin.data.Connectors.Status.Found(214), app.nutkin.data.Connectors.Kind.TIKTOK to app.nutkin.data.Connectors.Status.Waiting(0L)), pinterestReady = true, tiktokReady = true) } }
     @Test fun import_running() { val st = importState(false); shot("import_running") { Column(Modifier.padding(top = 40.dp)) { ImportRunning(st) } } }
     @Test fun import_done() { val st = importState(true); shot("import_done") { Column(Modifier.padding(top = 40.dp)) { ImportDone(st, {}, {}, {}, {}) } } }
     @Test fun import_start_en() = english { import_start() }

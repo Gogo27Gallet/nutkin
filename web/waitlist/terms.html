@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terms · Nutkin</title>
+<style>body{margin:0;background:#0b0b0d;color:#fff;font:16px/1.6 system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:48px 20px}a{color:#fff}h1{font-size:30px}p,li{color:#c9c9d0}</style>
+<style>html[lang="en"] [lang="fr"],html[lang="fr"] [lang="en"]{display:none}</style>
+<script>
+(function () {
+  var pick = null;
+  try { pick = localStorage.getItem("nk-lang"); } catch (_) {}
+  var q = /[?&]lang=(fr|en)\b/.exec(location.search);
+  if (q) pick = q[1];
+  var nav = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
+  var fr = pick === "fr" || (pick !== "en" && /^fr\b/i.test(nav));
+  document.documentElement.lang = fr ? "fr" : "en";
+  if (fr) document.title = "Conditions · Nutkin";
+})();
+</script>
+</head>
+<body><main>
+<div lang="en">
+<h1>Terms of use</h1>
+<p><b>The service.</b> Nutkin lets you save links (videos, posts, places) and sorts them into playlists. You can import what you saved on TikTok, Instagram, YouTube and Pinterest, from their official data export or by connecting your account.</p>
+<p><b>Your content.</b> Nutkin stores links to content; the content itself belongs to its creators and stays on the original platform. Use Nutkin for your personal, non-commercial use.</p>
+<p><b>Connected accounts.</b> Connecting an account is optional and only reads your saved posts (see <a href="privacy.html?lang=en">Privacy</a>). You can disconnect at any time from the platform's settings.</p>
+<p><b>Subscription.</b> Nutkin Pro is billed through Google Play and can be cancelled at any time from Google Play.</p>
+<p><b>Liability.</b> The app is provided as is. We do our best to keep it working, but the platforms can change their exports or APIs at any time.</p>
+<p><b>Contact.</b> <a href="mailto:contact@nutkin.app">contact@nutkin.app</a></p>
+<p><a href="index.html?lang=en">← Back</a></p>
+</div>
+<div lang="fr">
+<h1>Conditions d'utilisation</h1>
+<p><b>Le service.</b> Nutkin te permet d'enregistrer des liens (vidéos, publications, lieux) et les range en playlists. Tu peux importer ce que tu as enregistré sur TikTok, Instagram, YouTube et Pinterest, depuis leur export officiel ou en connectant ton compte.</p>
+<p><b>Ton contenu.</b> Nutkin garde des liens vers des contenus ; les contenus appartiennent à leurs créateurs et restent sur la plateforme d'origine. Nutkin est destiné à un usage personnel et non commercial.</p>
+<p><b>Comptes connectés.</b> Connecter un compte est facultatif et sert uniquement à lire tes enregistrés (voir <a href="privacy.html?lang=fr">Confidentialité</a>). Tu peux déconnecter à tout moment depuis les réglages de la plateforme.</p>
+<p><b>Abonnement.</b> Nutkin Pro est facturé par Google Play et résiliable à tout moment depuis Google Play.</p>
+<p><b>Responsabilité.</b> L'app est fournie telle quelle. Nous faisons de notre mieux, mais les plateformes peuvent changer leurs exports ou leurs API à tout moment.</p>
+<p><b>Contact.</b> <a href="mailto:contact@nutkin.app">contact@nutkin.app</a></p>
+<p><a href="index.html?lang=fr">← Retour</a></p>
+</div>
+</main></body></html>

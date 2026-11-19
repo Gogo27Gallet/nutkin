@@ -57,6 +57,14 @@ class MainActivity : ComponentActivity() {
     /** Un export (zip, json…) partagé ou ouvert avec Nutkin : lu tout de suite (la permission ne dure pas), puis l'écran d'import. */
     private fun takeImport(intent: Intent?) {
         val i = intent ?: return
+        val c = (application as NutkinApp).container
+        if (i.action == app.nutkin.data.Connectors.ACTION_OPEN_IMPORT) {
+            ImportNav.pending.value = true; setIntent(Intent(this, MainActivity::class.java)); return
+        }
+        if (i.action == Intent.ACTION_VIEW && i.data?.scheme == "nutkin") {
+            c.connectors.handleCallback(i.data!!)
+            ImportNav.pending.value = true; setIntent(Intent(this, MainActivity::class.java)); return
+        }
         val uris = when (i.action) {
             Intent.ACTION_SEND -> listOfNotNull(streamOf(i))
             Intent.ACTION_SEND_MULTIPLE -> streamsOf(i)

@@ -94,7 +94,7 @@ object ImportParser {
         val trimmed = text.trimStart('\uFEFF', ' ', '\n', '\r', '\t')
         val out = mutableListOf<Item>()
         // TikTok (JSON) : la liste des favoris seulement (le même fichier contient l'historique et les j'aime)
-        if (trimmed.startsWith("{") && (text.contains("FavoriteVideoList", true) || text.contains("Favorite Videos", true))) {
+        if (trimmed.startsWith("{") && Regex("favou?rite ?video", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
             runCatching { JSONObject(trimmed) }.getOrNull()?.let { root ->
                 walk(root, inFavorites = false) { link, date -> item(link, date)?.let { out += it } }
                 if (out.isNotEmpty()) return dedup(out)
@@ -134,7 +134,8 @@ object ImportParser {
         return dedup(out)
     }
 
-    private val notFavorites = Regex("like|history|browsing|sound|hashtag|effect|comment|search|share|message", RegexOption.IGNORE_CASE)
+    private val hardSkip = Regex("history|browsing|sound|hashtag|effect|comment|search|share|message|collection", RegexOption.IGNORE_CASE)
+    private val favWord = Regex("favou?rite", RegexOption.IGNORE_CASE)
 
     /** Parcourt le JSON TikTok ; [onLink] reçoit les liens rangés sous une clé « Favorite… » (vidéos, pas sons ni hashtags). */
     private fun walk(node: Any?, inFavorites: Boolean, onLink: (String, Long?) -> Unit) {
@@ -145,9 +146,11 @@ object ImportParser {
                     if (link.isNotBlank()) { onLink(link, parseDate(node.optString("Date").ifBlank { node.optString("date") })); return }
                 }
                 for (k in node.keys()) {
-                    // « Like List » contient… « ItemFavoriteList » : ces branches-là sont ignorées entièrement
-                    if (notFavorites.containsMatchIn(k)) continue
-                    walk(node.opt(k), inFavorites || k.contains("favorite", true), onLink)
+                    // « Like List » contient… « ItemFavoriteList » : ces branches-là sont ignorées entièrement ;
+                    // le groupe « Likes and Favourites » (archive complète) est parcouru, sans être pris pour la liste
+                    val fav = favWord.containsMatchIn(k)
+                    if (hardSkip.containsMatchIn(k) || (k.contains("like", true) && !fav)) continue
+                    walk(node.opt(k), inFavorites || (fav && k.contains("video", true)), onLink)
                 }
             }
             is JSONArray -> for (i in 0 until node.length()) walk(node.opt(i), inFavorites, onLink)

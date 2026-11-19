@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Back to Nutkin</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#0b0b0d;--ink:#fff;--muted:#a6a6ad;--accent:#ff7a2f}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#fbf7f2;--ink:#0b0b0d;--muted:#6b6b72}}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif;text-align:center}
+main{padding:32px 16px;max-width:420px}
+h1{font-size:26px;margin:16px 0 6px}p{color:var(--muted);margin:0 0 28px}
+a.btn{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;padding:16px 28px;border-radius:999px}
+.dot{width:56px;height:56px;border-radius:50%;background:var(--accent);margin:0 auto;display:grid;place-items:center;color:#fff;font-size:28px}
+</style></head>
+<body><main>
+<div class="dot">✓</div>
+<h1 id="t">Connected</h1>
+<p id="s">Going back to Nutkin…</p>
+<a class="btn" id="go" href="#">Open Nutkin</a>
+</main>
+<script>
+(function () {
+  var fr = /^fr\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || "");
+  var q = location.search.replace(/^\?/, "");
+  var err = /(^|&)error=/.test(q);
+  if (fr) {
+    document.documentElement.lang = "fr";
+    document.title = "Retour à Nutkin";
+    document.getElementById("t").textContent = err ? "Connexion annulée" : "C'est connecté";
+    document.getElementById("s").textContent = "Retour dans Nutkin…";
+    document.getElementById("go").textContent = "Ouvrir Nutkin";
+  } else if (err) {
+    document.getElementById("t").textContent = "Connection cancelled";
+  }
+  // Android : l'intent ouvre directement l'app (et seulement elle) avec le code ; sinon le schéma nutkin://
+  var android = /android/i.test(navigator.userAgent);
+  var url = android
+    ? "intent://connect?" + q + "#Intent;scheme=nutkin;package=app.nutkin;end"
+    : "nutkin://connect?" + q;
+  var go = document.getElementById("go");
+  go.href = url;
+  setTimeout(function () { location.href = url; }, 150);
+})();
+</script>
+</body></html>

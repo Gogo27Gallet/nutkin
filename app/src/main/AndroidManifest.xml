@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- « Tes favoris TikTok sont arrivés » : demandée seulement quand on connecte TikTok. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- « Ma position » sur la carte : demandée seulement quand on touche le bouton ; tout marche sans. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -42,6 +44,13 @@
                 <data android:mimeType="text/csv" />
                 <data android:mimeType="text/html" />
                 <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+            <!-- Retour de connexion Pinterest / TikTok (page « connect » du site) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="nutkin" android:host="connect" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

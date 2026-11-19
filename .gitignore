@@ -13,3 +13,4 @@ __pycache__/
 # archives et APK de test : pas dans le dépôt
 *.zip
 *.apk
+app/signing/

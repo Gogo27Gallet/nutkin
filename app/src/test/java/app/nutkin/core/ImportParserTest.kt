@@ -75,4 +75,14 @@ class ImportParserTest {
         val items = ImportParser.parse("links.txt", ByteArrayInputStream(txt.toByteArray()))
         assertEquals(3, items.size)
     }
+
+    @Test fun tiktokFullArchiveFavouriteSpelling() {
+        val j = """{"Your Activity":{"Watch History":{"VideoList":[{"Date":"2024-01-01","Link":"https://www.tiktokv.com/share/video/7364000000000000201/"}]}},
+          "Likes and Favourites":{"Like List":{"ItemFavoriteList":[{"date":"2024-01-01","link":"https://www.tiktokv.com/share/video/7364000000000000202/"}]},
+            "Favourite Videos":{"FavoriteVideoList":[{"Date":"2024-02-01 10:00:00","Link":"https://www.tiktokv.com/share/video/7364000000000000203/"}]},
+            "Favorite Sounds":{"FavoriteSoundList":[{"Date":"2024-01-01","Link":"https://www.tiktokv.com/share/video/7364000000000000204/"}]}},
+          "Direct Message":{"Chat":[{"Link":"https://www.tiktokv.com/share/video/7364000000000000205/"}]}}"""
+        val items = ImportParser.parse("user_data_tiktok.json", ByteArrayInputStream(j.toByteArray()))
+        assertEquals(listOf("https://www.tiktok.com/@/video/7364000000000000203"), items.map { it.url })
+    }
 }

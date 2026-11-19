@@ -49,7 +49,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.nutkin.core.Platform
 import app.nutkin.core.tr
+import app.nutkin.data.Connectors
 import app.nutkin.data.Importer
+import androidx.activity.result.IntentSenderRequest
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
 import app.nutkin.ui.components.*
 import app.nutkin.ui.container
 import app.nutkin.ui.theme.NK
@@ -104,6 +109,37 @@ fun ImportScreen(onBack: () -> Unit, onLibrary: () -> Unit, onPaywall: () -> Uni
         importer.addFiles(uris)
     }
     val pick = { picker.launch(arrayOf("application/zip", "application/json", "text/*", "application/octet-stream", "application/x-zip-compressed")) }
+    val connectors = context.container.connectors
+    val conn by connectors.status.collectAsStateWithLifecycle()
+    val activity = context as? android.app.Activity
+
+    // YouTube : la feuille de connexion Google, puis le jeton (aucun mot de passe ni secret dans l'app)
+    val googleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
+        val token = runCatching { Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(res.data).accessToken }.getOrNull()
+        if (token != null) connectors.importYouTube(token) else connectors.set(Connectors.Kind.YOUTUBE, Connectors.Status.Idle)
+    }
+    fun connectYouTube() {
+        connectors.set(Connectors.Kind.YOUTUBE, Connectors.Status.Working(tr("Connexion…", "Connecting…")))
+        val req = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(Connectors.YOUTUBE_SCOPE))).build()
+        Identity.getAuthorizationClient(context).authorize(req)
+            .addOnSuccessListener { r ->
+                val pi = r.pendingIntent
+                if (r.hasResolution() && pi != null) googleLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+                else r.accessToken?.let(connectors::importYouTube)
+            }
+            .addOnFailureListener {
+                connectors.set(Connectors.Kind.YOUTUBE, Connectors.Status.Failed(tr("Connexion Google pas encore activée pour Nutkin : passe par le fichier Takeout.", "Google sign-in isn't enabled for Nutkin yet: use the Takeout file.")))
+            }
+    }
+    // TikTok prévient par une notification quand l'export arrive : on la demande à ce moment-là
+    val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { connectors.open(Connectors.Kind.TIKTOK, context) }
+    val onConnect: (Connectors.Kind) -> Unit = { k ->
+        when (k) {
+            Connectors.Kind.YOUTUBE -> connectYouTube()
+            Connectors.Kind.TIKTOK -> if (android.os.Build.VERSION.SDK_INT >= 33 && activity != null) notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS) else connectors.open(k, context)
+            Connectors.Kind.PINTEREST -> connectors.open(k, context)
+        }
+    }
 
     // l'écran reste allumé pendant le rangement : on regarde la bibliothèque se remplir
     val view = LocalView.current
@@ -128,7 +164,7 @@ fun ImportScreen(onBack: () -> Unit, onLibrary: () -> Unit, onPaywall: () -> Uni
             modifier = Modifier.weight(1f),
         ) { phase ->
             when (phase) {
-                0 -> ImportStart(state, pick)
+                0 -> ImportStart(state, pick, conn, connectors.pinterestReady, connectors.tiktokReady, onConnect)
                 1 -> Reading()
                 2 -> ImportRunning(state)
                 else -> ImportDone(
@@ -144,11 +180,20 @@ fun ImportScreen(onBack: () -> Unit, onLibrary: () -> Unit, onPaywall: () -> Uni
 }
 
 @Composable
-internal fun ImportStart(state: Importer.State, pick: () -> Unit) {
+internal fun ImportStart(
+    state: Importer.State,
+    pick: () -> Unit,
+    conn: Map<Connectors.Kind, Connectors.Status> = emptyMap(),
+    pinterestReady: Boolean = false,
+    tiktokReady: Boolean = false,
+    onConnect: (Connectors.Kind) -> Unit = {},
+) {
     val context = LocalContext.current
+    var showHow by remember { mutableStateOf(false) }
+    fun openExport(s: Source) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.url))) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.enter(0, 10.dp), horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
             sources.forEach { PlatformGlyph(it, 52.dp) }
@@ -156,8 +201,8 @@ internal fun ImportStart(state: Importer.State, pick: () -> Unit) {
         Text(tr("Tous tes enregistrés, rangés d'un coup", "All your saved posts, sorted in one go"), style = NkText.title1, color = NK.ink, modifier = Modifier.semantics { heading() }.enter(60, 10.dp))
         Text(
             tr(
-                "TikTok, Instagram, YouTube et Pinterest te donnent tes données en un fichier. Demande-le, choisis-le ici : je range tout tout seul, chaque vidéo dans la bonne playlist. Aucune question avant la fin.",
-                "TikTok, Instagram, YouTube and Pinterest hand you your data as a file. Request it, pick it here: I sort everything myself, each video in the right playlist. No questions until the end.",
+                "Connecte tes comptes : je récupère tout et je range chaque vidéo dans la bonne playlist. Aucune question avant la fin.",
+                "Connect your accounts: I fetch everything and sort each video into the right playlist. No questions until the end.",
             ),
             style = NkText.body, color = NK.muted, modifier = Modifier.enter(100, 10.dp),
         )
@@ -166,40 +211,106 @@ internal fun ImportStart(state: Importer.State, pick: () -> Unit) {
         }
         state.error?.let { err ->
             Text(
-                if (err == Importer.ERR_ALREADY) tr("Tout ce fichier est déjà dans Nutkin.", "Everything in this file is already in Nutkin.")
+                if (err == Importer.ERR_ALREADY) tr("Tout ça est déjà dans Nutkin.", "All of this is already in Nutkin.")
                 else tr("Je n'ai trouvé aucun enregistré dans ce fichier. Choisis le .zip reçu par mail (ou le fichier JSON).", "I found no saved posts in this file. Pick the .zip you got by email (or the JSON file)."),
                 style = NkText.small, color = NK.red, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-        Text("1 · " + tr("Demande tes fichiers", "Request your files"), style = NkText.label, color = NK.ink, modifier = Modifier.padding(top = 6.dp))
+        Spacer(Modifier.height(2.dp))
         sources.forEachIndexed { i, s ->
-            Row(
-                Modifier.fillMaxWidth().clip(NkShapes.card).background(NK.surface)
-                    .clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.url))) } }
-                    .padding(14.dp).enter(140 + i * 50, 10.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                PlatformGlyph(s)
-                Column(Modifier.weight(1f)) {
-                    Text(s.name, style = NkText.bodyStrong, color = NK.ink)
-                    Text(s.how, style = NkText.small, color = NK.muted)
+            val kind = when (s.platform) {
+                Platform.Pinterest -> Connectors.Kind.PINTEREST.takeIf { pinterestReady }
+                Platform.YouTube -> Connectors.Kind.YOUTUBE
+                Platform.TikTok -> Connectors.Kind.TIKTOK.takeIf { tiktokReady }
+                else -> null
+            }
+            ConnectRow(
+                s, kind?.let { conn[it] ?: Connectors.Status.Idle },
+                hint = when (s.platform) {
+                    Platform.Pinterest -> if (kind != null) tr("Toutes tes épingles, en quelques secondes", "All your pins, in seconds") else tr("Par fichier : demande tes données", "By file: request your data")
+                    Platform.YouTube -> tr("Tes playlists et tes « J'aime », en quelques secondes", "Your playlists and likes, in seconds")
+                    Platform.TikTok -> if (kind != null) tr("TikTok prépare ton export (souvent quelques heures). Je n'y lis que tes favoris, je range tout seul et je te préviens", "TikTok prepares your export (often a few hours). I only read your favourites, sort them myself and let you know") else tr("Par fichier : demande tes données", "By file: request your data")
+                    else -> tr("Pas de connexion possible : demande le fichier « Enregistré »", "No direct connection: request your “Saved” file")
+                },
+                onAction = { if (kind != null) onConnect(kind) else openExport(s) },
+                modifier = Modifier.enter(140 + i * 50, 10.dp),
+            )
+        }
+
+        // ---------- par fichier ----------
+        Spacer(Modifier.height(10.dp))
+        Text(tr("Tu as un fichier d'export ?", "Got an export file?"), style = NkText.title3, color = NK.ink)
+        Text(
+            tr(
+                "Le .zip reçu par mail, tel quel (plusieurs à la fois si tu veux), ou Partager → Nutkin depuis Fichiers. Pour YouTube, le fichier Takeout ajoute « À regarder plus tard ».",
+                "The .zip you got by email, as is (several at once if you like), or Share → Nutkin from Files. For YouTube, the Takeout file adds “Watch later”.",
+            ),
+            style = NkText.small, color = NK.muted,
+        )
+        NkButton(tr("Choisir mes fichiers", "Pick my files"), pick, full = true, icon = "folder", variant = ButtonVariant.Secondary)
+        Text(
+            if (showHow) tr("Masquer", "Hide") else tr("Comment obtenir le fichier ?", "How do I get the file?"),
+            style = NkText.label, color = NK.accent,
+            modifier = Modifier.clip(NkShapes.pill).clickable { showHow = !showHow }.padding(vertical = 8.dp),
+        )
+        AnimatedVisibility(showHow) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                sources.forEach { s ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(NkShapes.tile).clickable { openExport(s) }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        PlatformGlyph(s, 32.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(s.name, style = NkText.label, color = NK.ink)
+                            Text(s.how, style = NkText.small, color = NK.muted)
+                        }
+                        NkIcon("open_in_new", size = 18.dp, tint = NK.muted)
+                    }
                 }
-                NkIcon("open_in_new", size = 20.dp, tint = NK.muted)
+                Text(
+                    tr("Le fichier arrive par mail, en quelques minutes ou jusqu'à 2 jours selon le réseau.", "The file arrives by email, within minutes or up to 2 days depending on the app."),
+                    style = NkText.small, color = NK.muted,
+                )
             }
         }
         Text(
-            tr("Le fichier arrive par mail, en quelques minutes ou jusqu'à 2 jours selon le réseau.", "The file arrives by email, within minutes or up to 2 days depending on the app."),
-            style = NkText.small, color = NK.muted,
+            tr("Tes 100 enregistrés les plus récents sont offerts.", "Your 100 most recent saved posts are free."),
+            style = NkText.small, color = NK.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
         )
-        Text("2 · " + tr("Donne-les à Nutkin", "Give them to Nutkin"), style = NkText.label, color = NK.ink, modifier = Modifier.padding(top = 6.dp))
-        NkButton(tr("Choisir mes fichiers", "Pick my files"), pick, full = true, icon = "folder", variant = ButtonVariant.Accent)
-        Text(
-            tr(
-                "Le .zip tel quel, plusieurs à la fois si tu veux. Ou depuis Fichiers : Partager → Nutkin. Les 100 plus récents sont offerts.",
-                "The .zip as is, several at once if you like. Or from Files: Share → Nutkin. Your 100 most recent are free.",
-            ),
-            style = NkText.small, color = NK.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-        )
+    }
+}
+
+/** Une ligne par réseau : « Connecter » (ou « Fichier »), puis l'état en direct. */
+@Composable
+private fun ConnectRow(s: Source, status: Connectors.Status?, hint: String, onAction: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().clip(NkShapes.card).background(NK.surface).animateContentSize().padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        PlatformGlyph(s)
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+            Text(s.name, style = NkText.bodyStrong, color = NK.ink)
+            val (line, color) = when (status) {
+                is Connectors.Status.Working -> status.text to NK.accent
+                is Connectors.Status.Found -> tr("${status.count} trouvés ✓", "${status.count} found ✓") to NK.green
+                is Connectors.Status.Waiting -> tr("TikTok prépare tes favoris… je te préviens dès qu'ils arrivent", "TikTok is preparing your favourites… I'll let you know when they arrive") to NK.accent
+                is Connectors.Status.Failed -> status.text to NK.red
+                else -> hint to NK.muted
+            }
+            AnimatedContent(line, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "conn") { t -> Text(t, style = NkText.small, color = color) }
+        }
+        when (status) {
+            is Connectors.Status.Working, is Connectors.Status.Waiting ->
+                CircularProgressIndicator(color = NK.accent, strokeWidth = 3.dp, modifier = Modifier.size(26.dp))
+            is Connectors.Status.Found ->
+                Box(Modifier.size(32.dp).clip(NkShapes.pill).background(NK.green), contentAlignment = Alignment.Center) { DrawCheck(size = 20.dp, color = NK.white, stroke = 2.6.dp) }
+            null -> NkButton(tr("Fichier", "File"), onAction, size = ButtonSize.Md, variant = ButtonVariant.Ghost, trailingIcon = "open_in_new")
+            else -> NkButton(
+                if (status is Connectors.Status.Failed) tr("Réessayer", "Retry") else tr("Connecter", "Connect"),
+                onAction, size = ButtonSize.Md, variant = ButtonVariant.Accent,
+            )
+        }
     }
 }
 

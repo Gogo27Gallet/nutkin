@@ -16,6 +16,11 @@ val openRouterKey: String = localProps.getProperty("OPENROUTER_API_KEY") ?: Syst
 val supabaseUrl: String = localProps.getProperty("SUPABASE_URL") ?: System.getenv("SUPABASE_URL") ?: ""
 val shareBaseUrl: String = localProps.getProperty("SHARE_BASE_URL") ?: System.getenv("SHARE_BASE_URL") ?: "https://nutkin.app/p"
 val supabaseAnonKey: String = localProps.getProperty("SUPABASE_ANON_KEY") ?: System.getenv("SUPABASE_ANON_KEY") ?: ""
+// Connexion directe (import des enregistrés) : identifiants PUBLICS des apps Pinterest / TikTok. Les secrets restent
+// côté serveur (supabase/functions/connect). Vides = boutons « Connecter » masqués, l'import par fichier reste.
+val pinterestClientId: String = localProps.getProperty("PINTEREST_CLIENT_ID") ?: ""
+val tiktokClientKey: String = localProps.getProperty("TIKTOK_CLIENT_KEY") ?: ""
+val connectRedirect: String = localProps.getProperty("CONNECT_REDIRECT") ?: "https://nutkin-login.netlify.app/connect/"
 
 android {
     namespace = "app.nutkin"
@@ -34,13 +39,29 @@ android {
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SHARE_BASE_URL", "\"$shareBaseUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
+        buildConfigField("String", "PINTEREST_CLIENT_ID", "\"$pinterestClientId\"")
+        buildConfigField("String", "TIKTOK_CLIENT_KEY", "\"$tiktokClientKey\"")
+        buildConfigField("String", "CONNECT_REDIRECT", "\"$connectRedirect\"")
+    }
+
+    signingConfigs {
+        create("nutkinTest") {
+            storeFile = rootProject.file("app/signing/nutkin-test.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
         release {
             // Pas encore de clé de publication : la version optimisée (R8, sans débogage, nettement plus fluide) est signée
             // avec la clé de debug, ce qui permet de l'installer par-dessus l'APK de debug sans perdre ses données.
-            if (localProps.getProperty("RELEASE_STORE_FILE") == null) signingConfig = signingConfigs.getByName("debug")
+            // Clé de test gardée DANS le projet (app/signing, hors git) : sans elle, une nouvelle machine signerait avec une
+            // autre clé (impossible de mettre l'app à jour, empreinte Google changée). Pour le Play Store : clé d'envoi dédiée.
+            if (localProps.getProperty("RELEASE_STORE_FILE") == null) {
+                signingConfig = if (rootProject.file("app/signing/nutkin-test.keystore").exists()) signingConfigs.getByName("nutkinTest") else signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -82,6 +103,8 @@ dependencies {
     ksp("androidx.room:room-compiler:2.6.1")
 
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+    // Connexion Google (YouTube : playlists et « J'aime ») sans mot de passe ni secret dans l'app
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.revenuecat.purchases:purchases:8.10.6")
