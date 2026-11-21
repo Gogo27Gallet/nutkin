@@ -118,8 +118,10 @@ internal fun NativeGlobeMap(
         controller.engine = state.engine
         onDispose {
             controller.engine = null
-            NativeGlobe.lastCamera = map.cameraState.let {
-                CameraOptions.Builder().center(it.center).zoom(it.zoom).bearing(it.bearing).pitch(it.pitch).build()
+            runCatching {
+                NativeGlobe.lastCamera = map.cameraState.let {
+                    CameraOptions.Builder().center(it.center).zoom(it.zoom).bearing(it.bearing).pitch(it.pitch).build()
+                }
             }
             state.detach()
             // arrêt et libération : le module « lifecycle » de Mapbox s'en charge quand la vue quitte l'écran
