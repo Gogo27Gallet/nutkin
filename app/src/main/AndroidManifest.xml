@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Réseau : métadonnées du lien partagé, géocodage, tuiles de la carte. Pas de READ_MEDIA. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -7,6 +8,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- « Tes favoris TikTok sont arrivés » : demandée seulement quand on connecte TikTok. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- L'import de tous les enregistrés continue app fermée, avec sa notification de progression. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- « Ma position » sur la carte : demandée seulement quand on touche le bouton ; tout marche sans. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -99,5 +103,10 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- service de WorkManager pour l'import : type « synchronisation de données » (obligatoire depuis Android 14) -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
     </application>
 </manifest>

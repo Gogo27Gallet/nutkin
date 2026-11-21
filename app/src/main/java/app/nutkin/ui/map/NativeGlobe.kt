@@ -1,0 +1,385 @@
+package app.nutkin.ui.map
+
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.view.animation.LinearInterpolator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelChildren
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import app.nutkin.BuildConfig
+import app.nutkin.core.Lang
+import com.mapbox.common.MapboxOptions
+import com.mapbox.geojson.Feature
+import com.mapbox.geojson.FeatureCollection
+import com.mapbox.geojson.LineString
+import com.mapbox.geojson.Point
+import com.mapbox.maps.CameraOptions
+import com.mapbox.maps.EdgeInsets
+import com.mapbox.maps.MapInitOptions
+import com.mapbox.maps.MapView
+import com.mapbox.maps.MapboxMap
+import com.mapbox.maps.RenderedQueryGeometry
+import com.mapbox.maps.RenderedQueryOptions
+import com.mapbox.maps.ScreenBox
+import com.mapbox.maps.ScreenCoordinate
+import com.mapbox.maps.Style
+import com.mapbox.maps.extension.style.expressions.dsl.generated.literal
+import com.mapbox.maps.extension.style.expressions.generated.Expression
+import com.mapbox.maps.extension.style.layers.addLayer
+import com.mapbox.maps.extension.style.layers.generated.circleLayer
+import com.mapbox.maps.extension.style.layers.generated.lineLayer
+import com.mapbox.maps.extension.style.layers.generated.symbolLayer
+import com.mapbox.maps.extension.style.layers.getLayerAs
+import com.mapbox.maps.extension.style.layers.generated.SymbolLayer
+import com.mapbox.maps.extension.style.layers.properties.generated.IconAnchor
+import com.mapbox.maps.extension.style.layers.properties.generated.LineCap
+import com.mapbox.maps.extension.style.layers.properties.generated.ProjectionName
+import com.mapbox.maps.extension.style.atmosphere.generated.atmosphere
+import com.mapbox.maps.extension.style.atmosphere.generated.setAtmosphere
+import com.mapbox.maps.extension.style.projection.generated.projection
+import com.mapbox.maps.extension.style.projection.generated.setProjection
+import com.mapbox.maps.extension.style.sources.addSource
+import com.mapbox.maps.extension.style.sources.generated.GeoJsonSource
+import com.mapbox.maps.extension.style.sources.generated.geoJsonSource
+import com.mapbox.maps.extension.style.sources.getSourceAs
+import com.mapbox.maps.extension.localization.localizeLabels
+import com.mapbox.maps.plugin.animation.MapAnimationOptions
+import com.mapbox.maps.plugin.animation.easeTo
+import com.mapbox.maps.plugin.animation.flyTo
+import com.mapbox.maps.plugin.gestures.addOnMapClickListener
+import com.mapbox.maps.plugin.gestures.addOnMoveListener
+import com.mapbox.maps.plugin.gestures.OnMoveListener
+import com.mapbox.maps.plugin.gestures.gestures
+import com.mapbox.android.gestures.MoveGestureDetector
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
+/**
+ * Le globe NATIF (Mapbox, rendu OpenGL comme Google Maps) : plus de WebView, plus de globe en points.
+ * Ouverture immédiate, zoom fluide jusqu'à la rue, imagerie satellite avec routes et noms, vrai globe 3D avec étoiles.
+ * Actif dès qu'un jeton public Mapbox est fourni (MAPBOX_TOKEN) ; sinon l'ancienne carte (WebView) reste.
+ */
+object NativeGlobe {
+    val enabled: Boolean get() = BuildConfig.MAPBOX_TOKEN.isNotBlank()
+
+    /** Dernière caméra vue : la carte rouvre exactement là (même après avoir changé d'écran). */
+    @Volatile internal var lastCamera: CameraOptions? = null
+
+    internal const val SRC = "nk-places"
+    internal const val SRC_ROUTE = "nk-route"
+    internal const val SRC_ME = "nk-me"
+    internal const val L_PINS = "nk-pins"
+    internal const val L_CLUSTER = "nk-cluster-photo"
+    internal const val L_BADGE = "nk-cluster-badge"
+    internal const val L_COUNT = "nk-cluster-count"
+    internal const val L_ROUTE = "nk-route"
+    internal const val L_ME = "nk-me"
+}
+
+@Composable
+internal fun NativeGlobeMap(
+    pins: List<MapPin>,
+    selectedKey: String?,
+    onSelect: (String?) -> Unit,
+    controller: MapController,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val select by rememberUpdatedState(onSelect)
+    val state = remember { GlobeState(context) }
+    val mapView = remember {
+        MapboxOptions.accessToken = BuildConfig.MAPBOX_TOKEN
+        val start = NativeGlobe.lastCamera ?: CameraOptions.Builder()
+            .center(Point.fromLngLat(10.0, 30.0)).zoom(1.4).pitch(0.0).bearing(0.0).build()
+        MapView(context, MapInitOptions(context, cameraOptions = start, styleUri = Style.SATELLITE_STREETS))
+    }
+    val map = mapView.mapboxMap
+
+    DisposableEffect(mapView) {
+        state.attach(map, controller) { select(it) }
+        controller.engine = state.engine
+        onDispose {
+            controller.engine = null
+            NativeGlobe.lastCamera = map.cameraState.let {
+                CameraOptions.Builder().center(it.center).zoom(it.zoom).bearing(it.bearing).pitch(it.pitch).build()
+            }
+            state.detach()
+            // arrêt et libération : le module « lifecycle » de Mapbox s'en charge quand la vue quitte l'écran
+        }
+    }
+    LaunchedEffect(pins, state.styleReady) { if (state.styleReady) state.setPins(pins) }
+    LaunchedEffect(selectedKey, state.styleReady) { if (state.styleReady) state.setSelected(selectedKey) }
+    LaunchedEffect(selectedKey) { state.spinAllowed = selectedKey == null }
+    LaunchedEffect(Lang.code, state.styleReady) {
+        if (state.styleReady) runCatching { map.style?.localizeLabels(Locale(Lang.code)) }
+    }
+
+    AndroidView({ mapView }, modifier, onReset = null)
+}
+
+/** Tout l'état de la carte native (sources, images d'épingles, rotation du globe, caméra). */
+internal class GlobeState(private val context: Context) {
+    private var map: MapboxMap? = null
+    private var controller: MapController? = null
+    private var onSelect: (String?) -> Unit = {}
+    var styleReady by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    var spinAllowed = true
+    private var touched = false
+    private var spinning = false
+    private var bottomPad = 0.0
+    private var pins: List<MapPin> = emptyList()
+    private var selected: String? = null
+    private val images = HashMap<String, String>()   // clé d'épingle → id d'image déjà ajoutée
+    private val density = context.resources.displayMetrics.density
+    private val thumbs by lazy { ThumbPathHandler(context.applicationContext) }
+    private val cancels = ArrayList<com.mapbox.common.Cancelable>()
+
+    fun attach(m: MapboxMap, c: MapController, select: (String?) -> Unit) {
+        map = m; controller = c; onSelect = select
+        cancels += m.subscribeStyleLoaded { onStyle() }
+        cancels += m.subscribeCameraChanged { ev ->
+            val b = ev.cameraState.bearing.toFloat()
+            if (kotlin.math.abs((controller?.bearing ?: 0f) - b) > 0.5f) controller?.bearing = b
+        }
+        cancels += m.subscribeMapIdle { if (!touched && spinAllowed && !spinning) spin() }
+        m.addOnMapClickListener { p -> onClick(p); true }
+        m.addOnMoveListener(object : OnMoveListener {
+            override fun onMoveBegin(detector: MoveGestureDetector) { touched = true; spinning = false }
+            override fun onMove(detector: MoveGestureDetector) = false
+            override fun onMoveEnd(detector: MoveGestureDetector) = Unit
+        })
+        if (m.style?.isStyleLoaded() == true) onStyle()
+    }
+
+    fun detach() { scope.coroutineContext[kotlinx.coroutines.Job]?.cancelChildren(); cancels.forEach { runCatching { it.cancel() } }; cancels.clear(); map = null; styleReady = false; images.clear() }
+
+    private fun onStyle() {
+        val style = map?.style ?: return
+        runCatching {
+            // le vrai globe, un ciel d'espace étoilé autour
+            style.setProjection(projection(ProjectionName.GLOBE))
+            style.setAtmosphere(atmosphere {
+                color(Color.rgb(186, 210, 235)); highColor(Color.rgb(36, 92, 223)); horizonBlend(0.02)
+                spaceColor(Color.rgb(4, 8, 18)); starIntensity(0.65)
+            })
+        }
+        if (!style.styleSourceExists(NativeGlobe.SRC)) {
+            style.addSource(geoJsonSource(NativeGlobe.SRC) {
+                featureCollection(FeatureCollection.fromFeatures(emptyList()))
+                cluster(true); clusterRadius(48); clusterMaxZoom(14)
+                // la photo du groupe : celle du lieu le plus récent (rang le plus haut)
+                clusterProperty("ci", Expression.max(Expression.accumulated(), Expression.get("ci")), Expression.get("r"))
+            })
+            style.addSource(geoJsonSource(NativeGlobe.SRC_ROUTE) { featureCollection(FeatureCollection.fromFeatures(emptyList())) })
+            style.addSource(geoJsonSource(NativeGlobe.SRC_ME) { featureCollection(FeatureCollection.fromFeatures(emptyList())) })
+            style.addLayer(lineLayer(NativeGlobe.L_ROUTE, NativeGlobe.SRC_ROUTE) {
+                lineColor(Color.WHITE); lineWidth(3.0); lineDasharray(listOf(1.2, 1.6)); lineCap(LineCap.ROUND); lineOpacity(0.9)
+            })
+            style.addLayer(circleLayer(NativeGlobe.L_ME, NativeGlobe.SRC_ME) {
+                circleRadius(8.0); circleColor(Color.rgb(61, 123, 255)); circleStrokeColor(Color.WHITE); circleStrokeWidth(3.0)
+            })
+            style.addLayer(symbolLayer(NativeGlobe.L_CLUSTER, NativeGlobe.SRC) {
+                filter(Expression.has("point_count"))
+                iconImage(Expression.concat(Expression.literal("nk-p-"), Expression.toString(Expression.get("ci"))))
+                iconSize(1.12); iconAllowOverlap(true); iconIgnorePlacement(true); iconAnchor(IconAnchor.BOTTOM)
+            })
+            style.addLayer(circleLayer(NativeGlobe.L_BADGE, NativeGlobe.SRC) {
+                filter(Expression.has("point_count"))
+                circleRadius(12.0); circleColor(Color.WHITE); circleTranslate(listOf(24.0, -60.0))
+            })
+            style.addLayer(symbolLayer(NativeGlobe.L_COUNT, NativeGlobe.SRC) {
+                filter(Expression.has("point_count"))
+                textField(Expression.toString(Expression.get("point_count_abbreviated")))
+                textFont(listOf("DIN Pro Bold", "Arial Unicode MS Bold")); textSize(12.0); textColor(Color.rgb(17, 17, 17))
+                textTranslate(listOf(24.0, -60.0)); textAllowOverlap(true); textIgnorePlacement(true)
+            })
+            style.addLayer(symbolLayer(NativeGlobe.L_PINS, NativeGlobe.SRC) {
+                filter(Expression.not(Expression.has("point_count")))
+                iconImage(Expression.concat(Expression.literal("nk-p-"), Expression.toString(Expression.get("r"))))
+                iconAllowOverlap(true); iconIgnorePlacement(true); iconAnchor(IconAnchor.BOTTOM)
+                symbolSortKey(Expression.get("r"))
+            })
+        }
+        runCatching { style.localizeLabels(Locale(Lang.code)) }
+        images.clear()
+        styleReady = true
+        controller?.status = MapStatus.Ready
+        // épingles arrivées avant le style : posées maintenant (le style rechargé perd les images)
+        if (pins.isNotEmpty()) { val p = pins; scope.launch { setPins(p) } }
+    }
+
+    private val scope = kotlinx.coroutines.MainScope()
+
+    /** Épingles : d'abord l'emoji (immédiat), puis la photo dès qu'elle est décodée (hors du fil principal). */
+    suspend fun setPins(list: List<MapPin>) {
+        val style = map?.style ?: run { pins = list; return }
+        pins = list
+        list.forEachIndexed { i, p ->
+            val id = "nk-p-$i"
+            if (images[p.key] != "e:$id" && images[p.key] != "p:$id") {
+                style.addImage(id, drawPin(null, p.emoji, false))
+                images[p.key] = "e:$id"
+            }
+        }
+        style.getSourceAs<GeoJsonSource>(NativeGlobe.SRC)?.featureCollection(features(list))
+        // les photos, par lots, sans bloquer les gestes
+        for ((i, p) in list.withIndex()) {
+            if (map == null) return
+            val id = "nk-p-$i"
+            if (images[p.key] == "p:$id") continue
+            val saveId = p.photo?.removePrefix(ThumbPathHandler.PREFIX)?.toLongOrNull() ?: continue
+            val bmp = withContext(Dispatchers.IO) { runCatching { thumbs.bitmap(saveId) }.getOrNull() } ?: continue
+            val s = map?.style ?: return
+            s.addImage(id, drawPin(bmp, p.emoji, false))
+            images[p.key] = "p:$id"
+        }
+    }
+
+    private fun features(list: List<MapPin>) = FeatureCollection.fromFeatures(list.mapIndexed { i, p ->
+        Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply {
+            addStringProperty("id", p.key); addNumberProperty("r", i); addNumberProperty("ci", i)
+        }
+    })
+
+    fun setSelected(key: String?) {
+        selected = key
+        val layer = map?.style?.getLayerAs<SymbolLayer>(NativeGlobe.L_PINS) ?: return
+        // l'épingle choisie grossit et passe devant
+        layer.iconSize(Expression.switchCase(Expression.eq(Expression.get("id"), Expression.literal(key ?: "")), Expression.literal(1.3), Expression.literal(1.0)))
+        layer.symbolSortKey(Expression.switchCase(Expression.eq(Expression.get("id"), Expression.literal(key ?: "")), Expression.literal(1e6), Expression.get("r")))
+    }
+
+    private fun onClick(p: Point) {
+        val m = map ?: return
+        val s = m.pixelForCoordinate(p)
+        val r = 28.0 * density
+        val box = ScreenBox(ScreenCoordinate(s.x - r, s.y - r * 1.6), ScreenCoordinate(s.x + r, s.y + r * 0.4))
+        m.queryRenderedFeatures(RenderedQueryGeometry(box), RenderedQueryOptions(listOf(NativeGlobe.L_PINS, NativeGlobe.L_CLUSTER, NativeGlobe.L_BADGE), null)) { res ->
+            val f = res.value?.firstOrNull()?.queriedFeature?.feature
+            if (f == null) { if (selected != null) onSelect(null); return@queryRenderedFeatures }
+            if (f.hasProperty("point_count")) {
+                m.getGeoJsonClusterExpansionZoom(NativeGlobe.SRC, f) { ext ->
+                    val z = (ext.value?.value?.contents as? Number)?.toDouble() ?: (m.cameraState.zoom + 2)
+                    m.easeTo(cam(f.geometry() as Point, minOf(z + 0.5, 16.0)), anim(650))
+                }
+            } else {
+                val id = f.getStringProperty("id") ?: return@queryRenderedFeatures
+                if (id != selected) onSelect(id)
+            }
+        }
+    }
+
+    // ---------- rotation douce du globe au repos (comme l'appli Mapbox / Google Earth) ----------
+
+    private fun spin() {
+        val m = map ?: return
+        val z = m.cameraState.zoom
+        if (z > 3.0 || touched || !spinAllowed) return
+        spinning = true
+        val c = m.cameraState.center
+        m.easeTo(
+            CameraOptions.Builder().center(Point.fromLngLat(c.longitude() - 6.0, c.latitude())).build(),
+            MapAnimationOptions.mapAnimationOptions { duration(1_000); interpolator(LinearInterpolator()) },
+            object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) { spinning = false; if (!touched && spinAllowed) spin() }
+                // annulée = un geste (pincer, tourner) : la rotation ne revient pas
+                override fun onAnimationCancel(animation: Animator) { spinning = false; touched = true }
+            },
+        )
+    }
+
+    private fun stopSpin() { touched = true; spinning = false }
+
+    // ---------- caméra ----------
+
+    private fun pad() = EdgeInsets(0.0, 0.0, bottomPad * density, 0.0)
+    private fun cam(p: Point, zoom: Double?) = CameraOptions.Builder().center(p).padding(pad()).apply { zoom?.let { zoom(it) } }.build()
+    private fun anim(ms: Long) = MapAnimationOptions.mapAnimationOptions { duration(ms) }
+
+    val engine = object : MapEngine {
+        override fun flyTo(lat: Double, lon: Double, zoom: Double?) { stopSpin(); map?.flyTo(cam(Point.fromLngLat(lon, lat), zoom ?: 13.5), anim(1_800)) }
+        override fun fit(points: List<Pair<Double, Double>>, animate: Boolean) {
+            val m = map ?: return
+            stopSpin()
+            if (points.size == 1) { flyTo(points[0].first, points[0].second, 13.5); return }
+            val pts = points.map { Point.fromLngLat(it.second, it.first) }
+            val edge = 64.0 * density
+            m.cameraForCoordinates(pts, CameraOptions.Builder().build(), EdgeInsets(edge, edge, edge + bottomPad * density, edge), 15.0, null) { c ->
+                if (animate) m.flyTo(c, anim(1_600)) else m.setCamera(c)
+            }
+        }
+        override fun resetNorth() { map?.easeTo(CameraOptions.Builder().bearing(0.0).build(), anim(500)) }
+        override fun setTilt(tilted: Boolean) { map?.easeTo(CameraOptions.Builder().pitch(if (tilted) 55.0 else 0.0).build(), anim(600)) }
+        override fun showMe(lat: Double, lon: Double) {
+            map?.style?.getSourceAs<GeoJsonSource>(NativeGlobe.SRC_ME)?.feature(Feature.fromGeometry(Point.fromLngLat(lon, lat)))
+            flyTo(lat, lon, 14.0)
+        }
+        override fun lookAt(lat: Double, lon: Double) { map?.setCamera(CameraOptions.Builder().center(Point.fromLngLat(lon, lat)).build()) }
+        override fun setPadding(bottomDp: Float) { bottomPad = bottomDp.toDouble() }
+        override fun panTo(lat: Double, lon: Double) {
+            val m = map ?: return
+            stopSpin()
+            val z = m.cameraState.zoom
+            m.easeTo(cam(Point.fromLngLat(lon, lat), if (z < 9) 13.0 else null), anim(if (z < 9) 1_200 else 500))
+        }
+        override fun setRoute(points: List<Pair<Double, Double>>) {
+            val src = map?.style?.getSourceAs<GeoJsonSource>(NativeGlobe.SRC_ROUTE) ?: return
+            if (points.size < 2) src.featureCollection(FeatureCollection.fromFeatures(emptyList()))
+            else src.geometry(LineString.fromLngLats(points.map { Point.fromLngLat(it.second, it.first) }))
+        }
+    }
+
+    // ---------- dessin des épingles : photo ronde (ou emoji) dans une goutte blanche avec ombre ----------
+
+    private fun drawPin(photo: Bitmap?, emoji: String, big: Boolean): Bitmap {
+        val d = density
+        val size = (if (big) 64 else 54) * d
+        val w = size + 8 * d
+        val h = size + 16 * d
+        val bmp = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val cx = w / 2
+        val cy = 4 * d + size / 2
+        val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; setShadowLayer(5 * d, 0f, 2 * d, Color.argb(110, 0, 0, 0)) }
+        // la pointe
+        val tip = android.graphics.Path().apply {
+            moveTo(cx - 8 * d, cy + size / 2 - 4 * d); lineTo(cx, h - 2 * d); lineTo(cx + 8 * d, cy + size / 2 - 4 * d); close()
+        }
+        c.drawPath(tip, shadow)
+        c.drawCircle(cx, cy, size / 2, shadow)
+        val inner = size / 2 - 3 * d
+        if (photo != null) {
+            val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            val m = android.graphics.Matrix()
+            val s = (inner * 2) / minOf(photo.width, photo.height)
+            m.setScale(s, s); m.postTranslate(cx - photo.width * s / 2, cy - photo.height * s / 2)
+            p.shader = BitmapShader(photo, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(m) }
+            c.drawCircle(cx, cy, inner, p)
+        } else {
+            c.drawCircle(cx, cy, inner, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(255, 244, 232) })
+            val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = inner * 1.05f; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT }
+            val fm = t.fontMetrics
+            c.drawText(emoji.ifBlank { "📍" }, cx, cy - (fm.ascent + fm.descent) / 2, t)
+        }
+        return bmp
+    }
+}

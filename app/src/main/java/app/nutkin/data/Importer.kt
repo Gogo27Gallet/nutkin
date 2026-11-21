@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -71,9 +72,14 @@ class Importer(
     private val createdIds = mutableListOf<Long>()
     private var job: Job? = null
 
+    private var startedAt = 0L
+    private var startedProcessed = 0
+    private val restored = kotlinx.coroutines.CompletableDeferred<Unit>()
+
     init {
         scope.launch(Dispatchers.IO) {
             restore()
+            restored.complete(Unit)
             if (_state.value.phase == Phase.RUNNING) start()
         }
         // Nutkin Pro pris pendant ou après l'import : la suite se range sans rien demander
@@ -125,8 +131,28 @@ class Importer(
 
     private fun start() {
         if (job?.isActive == true) return
+        startedAt = System.currentTimeMillis(); startedProcessed = _state.value.processed
         job = scope.launch(Dispatchers.IO) { runQueue() }
+        // garde le processus en vie (notification de progression) même si l'app est fermée
+        runCatching { ImportWorker.enqueue(context) }
     }
+
+
+    /** Temps restant estimé (ms), d'après la vitesse depuis le démarrage ; null tant qu'on ne sait pas. */
+    fun etaMs(): Long? {
+        val s = _state.value
+        val done = s.processed - startedProcessed
+        if (s.phase != Phase.RUNNING || done < 5 || startedAt == 0L) return null
+        val per = (System.currentTimeMillis() - startedAt) / done.toDouble()
+        return (per * s.remaining).toLong()
+    }
+
+    /** Pour le travail de fond : l'état restauré du disque est lu, et l'import relancé s'il était en cours. */
+    suspend fun ensureRunning() {
+        restored.await()
+        if (_state.value.phase == Phase.RUNNING) start()
+    }
+
 
     private suspend fun runQueue() = coroutineScope {
         val ch = Channel<Pending>(Channel.UNLIMITED)
@@ -157,7 +183,7 @@ class Importer(
     }
 
     private suspend fun process(p: Pending) {
-        val r = runCatching { saver.save(p.url, enrichBudgetMs = 0, ignoreLimit = true) }.getOrNull()
+        val r = runCatching { saver.save(p.url, enrichBudgetMs = 0, ignoreLimit = true, savedAt = p.savedAt) }.getOrNull()
         val outcome = (r as? LinkSaver.Result.Done)?.outcome
         val saved = (outcome as? SaveOutcome.Saved)?.id?.let { repo.get(it) }
         lock.withLock {
@@ -175,7 +201,7 @@ class Importer(
             persist()
         }
         // les réseaux n'aiment pas les rafales : un petit souffle entre deux liens
-        delay(250)
+        delay(80)
     }
 
     private suspend fun unlockAll() {
@@ -269,8 +295,104 @@ class Importer(
     companion object {
         /** Sans Nutkin Pro : les 100 enregistrés les plus récents sont rangés, la suite attend. */
         const val FREE_IMPORT = 100
-        private const val PARALLEL = 3
+        private const val PARALLEL = 5
         const val ERR_NOTHING = "nothing"
         const val ERR_ALREADY = "already"
+    }
+}
+
+/**
+ * Travail de fond de l'import : une notification qui montre la progression (« 128 sur 640 ») garde Nutkin en vie
+ * même app fermée ; à la fin, « 640 trouvailles rangées 🎉 ». Si Android avait arrêté l'app, il reprend l'import.
+ */
+class ImportWorker(ctx: Context, params: androidx.work.WorkerParameters) : androidx.work.CoroutineWorker(ctx, params) {
+
+    override suspend fun getForegroundInfo(): androidx.work.ForegroundInfo = info(applicationContext, null)
+
+    override suspend fun doWork(): Result {
+        val imp = (applicationContext as app.nutkin.NutkinApp).container.importer
+        imp.ensureRunning()
+        runCatching { setForeground(info(applicationContext, imp.state.value)) }
+        var last = 0L
+        imp.state.takeWhile { it.phase == Importer.Phase.RUNNING || it.phase == Importer.Phase.READING }.collect { s ->
+            val now = System.currentTimeMillis()
+            if (now - last > 1_500) { last = now; runCatching { setForeground(info(applicationContext, s, imp.etaMs())) } }
+        }
+        val s = imp.state.value
+        if (s.phase == Importer.Phase.DONE && s.saved > 0) ImportNotifs.done(applicationContext, s)
+        return Result.success()
+    }
+
+    companion object {
+        private const val NAME = "import"
+
+        fun enqueue(context: Context) {
+            val req = androidx.work.OneTimeWorkRequestBuilder<ImportWorker>()
+                .setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build()
+            androidx.work.WorkManager.getInstance(context).enqueueUniqueWork(NAME, androidx.work.ExistingWorkPolicy.KEEP, req)
+        }
+
+        private fun info(context: Context, s: Importer.State?, eta: Long? = null): androidx.work.ForegroundInfo {
+            val n = ImportNotifs.progress(context, s, eta)
+            return if (android.os.Build.VERSION.SDK_INT >= 29) androidx.work.ForegroundInfo(ImportNotifs.PROGRESS_ID, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            else androidx.work.ForegroundInfo(ImportNotifs.PROGRESS_ID, n)
+        }
+    }
+}
+
+/** Notifications de l'import : progression (silencieuse) et fin. */
+object ImportNotifs {
+    const val PROGRESS_ID = 41
+    private const val DONE_ID = 43
+    private const val CH_PROGRESS = "import-progress"
+    private const val CH_DONE = "import"
+
+    private fun channels(context: Context) {
+        if (android.os.Build.VERSION.SDK_INT < 26) return
+        val nm = context.getSystemService(android.app.NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(android.app.NotificationChannel(CH_PROGRESS, app.nutkin.core.tr("Import en cours", "Import in progress"), android.app.NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(android.app.NotificationChannel(CH_DONE, app.nutkin.core.tr("Import", "Import"), android.app.NotificationManager.IMPORTANCE_DEFAULT))
+    }
+
+    private fun openApp(context: Context) = android.app.PendingIntent.getActivity(
+        context, 2,
+        android.content.Intent(context, app.nutkin.MainActivity::class.java).setAction(Connectors.ACTION_OPEN_IMPORT).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    fun progress(context: Context, s: Importer.State?, eta: Long?): android.app.Notification {
+        channels(context)
+        val total = s?.let { (it.total - it.locked).coerceAtLeast(0) } ?: 0
+        val done = s?.processed ?: 0
+        val left = eta?.let { ms ->
+            val min = (ms / 60_000).toInt()
+            if (min < 1) app.nutkin.core.tr("moins d'une minute", "under a minute") else app.nutkin.core.tr("≈ $min min", "≈ $min min")
+        }
+        return androidx.core.app.NotificationCompat.Builder(context, CH_PROGRESS)
+            .setSmallIcon(app.nutkin.R.mipmap.ic_launcher)
+            .setContentTitle(app.nutkin.core.tr("Nutkin range tes enregistrés", "Nutkin is sorting your saved posts"))
+            .setContentText(if (total > 0) app.nutkin.core.tr("$done sur $total", "$done of $total") + (left?.let { " · $it" } ?: "") else app.nutkin.core.tr("Préparation…", "Getting ready…"))
+            .setProgress(total, done, total == 0)
+            .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
+            .setContentIntent(openApp(context))
+            .build()
+    }
+
+    fun done(context: Context, s: Importer.State) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+        channels(context)
+        val lists = s.perCollection.size
+        val n = androidx.core.app.NotificationCompat.Builder(context, CH_DONE)
+            .setSmallIcon(app.nutkin.R.mipmap.ic_launcher)
+            .setContentTitle(app.nutkin.core.tr("${s.saved} trouvailles rangées 🎉", "${s.saved} finds sorted 🎉"))
+            .setContentText(
+                if (lists > 1) app.nutkin.core.tr("Dans $lists playlists. Viens voir !", "Into $lists playlists. Come and see!")
+                else app.nutkin.core.tr("Viens voir !", "Come and see!"),
+            )
+            .setContentIntent(openApp(context)).setAutoCancel(true).build()
+        runCatching { context.getSystemService(android.app.NotificationManager::class.java)?.notify(DONE_ID, n) }
     }
 }

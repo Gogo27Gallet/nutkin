@@ -30,7 +30,7 @@ class LinkSaver(private val repo: SaveRepository, private val fetcher: MetadataF
      * [enrichBudgetMs] : temps laissé au géocodage avant de rendre la main (le reste se fait en arrière-plan) ;
      * l'import en masse passe 0. [ignoreLimit] : l'import gère lui-même sa limite gratuite.
      */
-    suspend fun save(text: String, collectionId: Long? = null, enrichBudgetMs: Long = ENRICH_BUDGET_MS, ignoreLimit: Boolean = false): Result {
+    suspend fun save(text: String, collectionId: Long? = null, enrichBudgetMs: Long = ENRICH_BUDGET_MS, ignoreLimit: Boolean = false, savedAt: Long? = null): Result {
         val raw = LinkExtractor.firstUrl(text, lenient = true) ?: return Result.NoLink
         val platform = PlatformDetector.detect(raw)
         var url = UrlNormalizer.normalize(raw, platform)
@@ -69,7 +69,7 @@ class LinkSaver(private val repo: SaveRepository, private val fetcher: MetadataF
             Draft(
                 url = url, platform = platform, title = title, caption = md?.caption ?: caption,
                 author = md?.author.orEmpty(), thumbnailUrl = md?.thumbnailUrl, place = places.firstOrNull()?.toPlace(),
-                places = places, collectionId = collectionId ?: auto?.id,
+                places = places, collectionId = collectionId ?: auto?.id, createdAt = savedAt,
                 metaStatus = when {
                     md != null -> MetaStatus.DONE
                     result is FetchResult.Failure && !result.offline -> MetaStatus.FAILED

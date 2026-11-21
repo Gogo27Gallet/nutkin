@@ -65,18 +65,16 @@ class OnboardingFlowTest {
             NutkinTheme {
                 var done by remember { mutableStateOf(false) }
                 Box(Modifier.fillMaxSize().background(NK.canvas)) {
-                    if (!done) OnboardingScreen(onDone = { doneCalls++; done = true; NK.light = false }, startPage = 8)
+                    if (!done) OnboardingScreen(onDone = { doneCalls++; done = true; NK.light = false }, startPage = 5)
                     else HomeScreen({}, {}, {}, {}, {}, {})
                 }
             }
         }
         // le tour du globe vise plusieurs épingles
         step(500, 16)
-        click("Continuer")                  // globe → « Essaie avec un lien »
-        click("Passer cette étape")         // → je prépare ta bibliothèque
-        step(700, 12)                       // les playlists se cochent une à une
-        click("Voir ma bibliothèque")       // → essai
-        click("Voir l'offre")               // → offre
+        click("Continuer")                  // globe → je prépare ta bibliothèque
+        step(400, 12)                       // les playlists se cochent une à une
+        click("Continuer")                  // → offre
         rule.onAllNodesWithContentDescription("Fermer l'offre").onFirst().performClick()
         // double appui : on ne doit sortir qu'une fois
         runCatching { rule.onAllNodesWithContentDescription("Fermer l'offre").onFirst().performClick() }

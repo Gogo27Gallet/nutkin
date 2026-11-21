@@ -164,7 +164,7 @@ class ScreenshotTest {
     @Test fun o00() = onboarding(0, "welcome")
     @Test fun o01() = onboarding(1, "name")
     @Test fun o02() = onboarding(2, "goals")
-    @Test fun o03() = onboarding(3, "sources")
+    @Test fun o03() = onboarding(3, "gesture")
     /** Réponses écrites à la main : envie, cachette et difficulté perso. */
     private fun custom(n: Int, name: String) {
         persona()
@@ -174,16 +174,9 @@ class ScreenshotTest {
         shot("o${"%02d".format(n)}_${name}_perso", light = true) { OnboardingScreen({}, n) }
     }
     @Test fun o02p() = custom(2, "goals")
-    @Test fun o03p() = custom(3, "sources")
-    @Test fun o04p() = custom(4, "pain")
-    @Test fun o04() = onboarding(4, "pain")
-    @Test fun o05() = onboarding(5, "great")
-    @Test fun o06() = onboarding(6, "gesture")
-    @Test fun o07() = onboarding(7, "autosort")
-    @Test fun o08() = onboarding(8, "globe")
-    @Test fun o09() = onboarding(9, "firstsave")
-    @Test fun o10() = onboarding(10, "setup")
-    @Test fun o11() = onboarding(11, "trial")
+    @Test fun o04() = onboarding(4, "autosort")
+    @Test fun o05() = onboarding(5, "globe")
+    @Test fun o06() = onboarding(6, "setup")
 
     private fun demo(at: Int, name: String) { persona(); shot("demo_$name", light = true) {
         Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { ShareDemo(height = 560.dp, frozenAtMs = at) }

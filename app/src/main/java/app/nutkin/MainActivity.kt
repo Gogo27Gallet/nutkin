@@ -154,6 +154,12 @@ private fun NutkinNav() {
     val nav = rememberNavController()
     val container = LocalContext.current.container
     val start = if (container.prefs.onboardingDone) Route.HOME else Route.ONBOARDING
+    // chaque écran ouvert rouvre la courte fenêtre des animations d'entrée (rien n'attend pendant un défilement)
+    DisposableEffect(nav) {
+        val l = androidx.navigation.NavController.OnDestinationChangedListener { _, _, _ -> app.nutkin.ui.components.EnterGate.screenOpened() }
+        nav.addOnDestinationChangedListener(l)
+        onDispose { nav.removeOnDestinationChangedListener(l) }
+    }
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route?.substringBefore('?') ?: start
     var adding by remember { mutableStateOf(false) }

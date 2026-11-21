@@ -135,7 +135,9 @@ fun MapSurface(
     LaunchedEffect(mode) {
         if (mode == MapMode.Fallback) controller.status = MapStatus.Ready
     }
-    if (native) {
+    if (mode == MapMode.Native && NativeGlobe.enabled) {
+        NativeGlobeMap(pins, selectedKey, onSelect, controller, modifier)
+    } else if (native) {
         WebMap(pins, selectedKey, onSelect, controller, dark, onFail = { controller.status = MapStatus.Offline }, modifier = modifier, dottedPlaceholder = dottedPlaceholder)
     } else {
         FallbackGlobe(pins, selectedKey, onSelect, controller, modifier)

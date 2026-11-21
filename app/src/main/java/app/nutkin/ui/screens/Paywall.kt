@@ -22,6 +22,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -147,47 +154,51 @@ fun PaywallScreen(vm: PaywallViewModel, onClose: () -> Unit, onUnlocked: () -> U
 
     Box(Modifier.fillMaxSize().background(NK.canvas)) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = topBarInset(), bottom = 210.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = topBarInset(), bottom = 190.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(22.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Nutkin Pro", Modifier.weight(1f).padding(start = 4.dp), style = NkText.label, color = NK.accent)
                 NkIconButton("close", tr("Fermer l'offre", "Close the offer"), onClose, style = IconButtonStyle.Gray)
             }
 
-            // rien rangé encore (fin d'onboarding) : un anneau vide ne dit rien, on montre plutôt des trouvailles
-            if (count == 0) WelcomeStack(Modifier.fillMaxWidth(0.95f).enter(60))
-            else UsageRing(count, Modifier.enter(60))
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                RevealText(
-                    if (name.isBlank()) tr("Garde tout. Sans limite.", "Keep everything. No limits.") else tr("$name, garde tout. Sans limite.", "$name, keep everything. No limits."),
-                    NkText.title1, NK.ink, center = true, delayMs = 120, stepMs = 70,
+            // en haut, petit : des trouvailles (ou ton compteur) ; l'essentiel (prix, offres) tient sur le premier écran
+            if (count == 0) PhotoFan(Modifier.enter(0))
+            else UsageRing(count, Modifier.enter(0))
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    if (name.isBlank()) tr("Tout garder, sans limite", "Keep it all, no limits") else tr("$name, garde tout", "$name, keep it all"),
+                    style = NkText.title1, color = NK.ink, textAlign = TextAlign.Center,
                 )
                 Text(
                     when {
-                        left == 0 -> tr("Tu as rempli tes $FREE_LIMIT trouvailles gratuites. Rien ne disparaît : Pro ouvre juste la suite.", "You've filled your $FREE_LIMIT free finds. Nothing disappears: Pro just opens up what's next.")
-                        count == 0 -> tr("Les $FREE_LIMIT premières trouvailles sont offertes. Pro enlève la limite, pour toujours.", "Your first $FREE_LIMIT finds are free. Pro removes the limit, for good.")
-                        else -> tr("Encore $left ${if (left > 1) "trouvailles gratuites" else "trouvaille gratuite"}. Avec Pro, plus jamais de compteur.", "$left free ${if (left == 1) "find" else "finds"} left. With Pro, no more counting.")
+                        left == 0 -> tr("Tes $FREE_LIMIT trouvailles gratuites sont pleines. Rien ne disparaît.", "Your $FREE_LIMIT free finds are full. Nothing disappears.")
+                        count == 0 -> tr("$FREE_LIMIT trouvailles offertes. Pro enlève la limite.", "$FREE_LIMIT finds free. Pro removes the limit.")
+                        else -> tr("Encore $left gratuites. Avec Pro, plus de compteur.", "$left free left. With Pro, no more counting.")
                     },
-                    style = NkText.body, color = NK.muted, textAlign = TextAlign.Center, modifier = Modifier.enter(380),
+                    style = NkText.body, color = NK.muted, textAlign = TextAlign.Center,
                 )
             }
 
-            WhatYouGet(syncAvailable, Modifier.enter(480))
+            ProGrid(Modifier.enter(80))
 
-            Column(Modifier.fillMaxWidth().enter(600), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                PlanRow(
-                    tr("Annuel", "Yearly"), annual, tr("par an", "per year"), perMonth, badge = discount?.let { tr("$it · Le plus choisi", "$it · Most popular") } ?: tr("Le plus choisi", "Most popular"),
-                    note = tr("3 jours gratuits", "3 days free"), selected = isAnnual,
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).enter(140), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PlanCard(
+                    tr("Annuel", "Yearly"), perMonthShort(annual) ?: annual, if (perMonthShort(annual) != null) tr("/mois", "/mo") else "",
+                    tr("$annual par an", "$annual a year"), discount ?: tr("Meilleur prix", "Best value"),
+                    tr("3 jours gratuits", "3 days free"), isAnnual, Modifier.weight(1f).fillMaxHeight(),
                 ) { haptics.tick(); vm.select(Plan.Annual) }
-                PlanRow(tr("Mensuel", "Monthly"), monthly, tr("par mois", "per month"), tr("Sans engagement", "No commitment"), badge = null, note = null, selected = !isAnnual) { haptics.tick(); vm.select(Plan.Monthly) }
+                PlanCard(
+                    tr("Mensuel", "Monthly"), monthly, tr("/mois", "/mo"), tr("Sans engagement", "No commitment"), null, null, !isAnnual,
+                    Modifier.weight(1f).fillMaxHeight(),
+                ) { haptics.tick(); vm.select(Plan.Monthly) }
             }
 
-            if (isAnnual) TrialSteps(annual, Modifier.enter(700))
+            if (isAnnual) TrialSteps(annual, Modifier.enter(200))
             Text(
                 tr("Sans Pro, tout reste à toi : tes trouvailles, la carte et le tri automatique, gratuitement.", "Without Pro, it's all still yours: your finds, the map and auto-sorting, for free."),
-                style = NkText.small, color = NK.muted, textAlign = TextAlign.Center, modifier = Modifier.enter(760),
+                style = NkText.small, color = NK.muted, textAlign = TextAlign.Center,
             )
         }
 
@@ -199,10 +210,12 @@ fun PaywallScreen(vm: PaywallViewModel, onClose: () -> Unit, onUnlocked: () -> U
             verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (state.message != null) Text(state.message!!, style = NkText.small, color = NK.red, textAlign = TextAlign.Center)
-            NkButton(
-                if (isAnnual) tr("Essayer 3 jours gratuits", "Try 3 days free") else tr("Passer à Pro", "Go Pro"), { haptics.tick(); context.findActivity()?.let(vm::buy) },
-                full = true, enabled = !state.busy, trailingIcon = "arrow_forward",
-            )
+            Box(Modifier.fillMaxWidth().shimmer()) {
+                NkButton(
+                    if (isAnnual) tr("Essayer 3 jours gratuits", "Try 3 days free") else tr("Passer à Pro", "Go Pro"), { haptics.tick(); context.findActivity()?.let(vm::buy) },
+                    full = true, enabled = !state.busy, trailingIcon = "arrow_forward",
+                )
+            }
             Text(
                 if (isAnnual) tr("Rien à payer aujourd'hui. Puis $annual par an, annulable à tout moment dans Google Play.", "Nothing to pay today. Then $annual per year, cancel anytime in Google Play.")
                 else tr("$monthly par mois, sans engagement. Annulable à tout moment dans Google Play.", "$monthly per month, no commitment. Cancel anytime in Google Play."),
@@ -242,42 +255,6 @@ private fun UsageRing(count: Int, modifier: Modifier = Modifier) {
             CountUp(count, NkText.title1, NK.ink, durationMs = 1_000)
             Text(tr("sur $FREE_LIMIT", "of $FREE_LIMIT"), style = NkText.small, color = NK.muted)
         }
-    }
-}
-
-/** Une offre : rond de sélection, nom, prix ; l'étiquette orange au-dessus pour l'annuelle. */
-@Composable
-private fun PlanRow(title: String, price: String, period: String, detail: String?, badge: String?, note: String?, selected: Boolean, onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val border by animateColorAsState(if (selected) NK.accent else NK.line, tween(180), label = "plan")
-    val tone by animateColorAsState(if (selected) NK.accentSoft.copy(alpha = 0.6f) else NK.paper, tween(180), label = "plan-tone")
-    Box(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(top = if (badge != null) 12.dp else 0.dp).fillMaxWidth().pressScale(source, 0.98f).clip(NkShapes.card).background(tone)
-                .border(if (selected) 2.dp else 1.dp, border, NkShapes.card)
-                .clickable(source, null, role = Role.RadioButton, onClick = onClick).semantics { this.selected = selected }
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(
-                Modifier.size(24.dp).clip(NkShapes.pill).background(if (selected) NK.accent else Color.Transparent)
-                    .border(2.dp, if (selected) NK.accent else NK.faint, NkShapes.pill),
-                contentAlignment = Alignment.Center,
-            ) { if (selected) NkIcon("check", size = 15.dp, tint = NK.white) }
-            Column(Modifier.weight(1f)) {
-                Text(title, style = NkText.bodyStrong, color = NK.ink)
-                if (detail != null) Text(detail, style = NkText.small, color = NK.muted)
-                if (note != null) Text(note, style = NkText.small, color = NK.accent)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(price, style = NkText.title3, color = NK.ink)
-                Text(period, style = NkText.small, color = NK.muted)
-            }
-        }
-        if (badge != null) Text(
-            badge, Modifier.align(Alignment.TopStart).padding(start = 16.dp).clip(NkShapes.pill).background(NK.accent).padding(horizontal = 10.dp, vertical = 3.dp),
-            style = NkText.caption, color = NK.white,
-        )
     }
 }
 
@@ -355,6 +332,123 @@ internal fun WhatYouGet(syncAvailable: Boolean, modifier: Modifier = Modifier) {
                     Text(body, style = NkText.small, color = NK.muted)
                 }
             }
+        }
+    }
+}
+
+/** « 39,99 € » par an → « 3,33 € » (prix mensuel équivalent), au format du prix d'origine. */
+internal fun perMonthShort(annual: String): String? {
+    val v = parsePrice(annual) ?: return null
+    val m = Math.floor(v / 12 * 100) / 100
+    val num = String.format(if (annual.contains(',')) java.util.Locale.FRANCE else java.util.Locale.US, "%.2f", m)
+    return Regex("(\\d+(?:[.,]\\d{1,2})?)").replaceFirst(annual.replace("\u00A0", " "), num)
+}
+
+/** Ce que Pro apporte, en 4 tuiles : lisible d'un coup d'œil. */
+@Composable
+private fun ProGrid(modifier: Modifier = Modifier) {
+    val items = listOf(
+        "♾️" to tr("Trouvailles sans limite", "Unlimited finds"),
+        "📦" to tr("Import TikTok, Insta, YouTube, Pinterest", "Import TikTok, Insta, YouTube, Pinterest"),
+        "🌍" to tr("Tous tes lieux sur le globe", "All your places on the globe"),
+        "✨" to tr("Rangé tout seul", "Sorted for you"),
+    )
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (e, t) ->
+                    Row(
+                        Modifier.weight(1f).fillMaxHeight().clip(NkShapes.tile).background(NK.surface).padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(e, fontSize = 22.sp)
+                        Text(t, style = NkText.label, color = NK.ink)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Une offre en carte : prix mensuel en grand, étiquette au-dessus, coche quand elle est choisie. */
+@Composable
+private fun PlanCard(
+    title: String, price: String, unit: String, detail: String, badge: String?, note: String?, selected: Boolean,
+    modifier: Modifier = Modifier, onClick: () -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val border by animateColorAsState(if (selected) NK.accent else NK.line, tween(180), label = "plan")
+    val tone by animateColorAsState(if (selected) NK.accentSoft.copy(alpha = 0.55f) else NK.paper, tween(180), label = "plan-tone")
+    val lift by androidx.compose.animation.core.animateFloatAsState(if (selected) 1f else 0.97f, spring(0.6f, Spring.StiffnessMedium), label = "plan-lift")
+    Box(modifier.graphicsLayer { scaleX = lift; scaleY = lift }) {
+        Column(
+            Modifier.padding(top = 11.dp).fillMaxSize().pressScale(source, 0.97f).clip(NkShapes.card).background(tone)
+                .border(if (selected) 2.dp else 1.dp, border, NkShapes.card)
+                .clickable(source, null, role = Role.RadioButton, onClick = onClick).semantics { this.selected = selected }
+                .padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = NkText.bodyStrong, color = NK.ink)
+                Box(
+                    Modifier.size(22.dp).clip(NkShapes.pill).background(if (selected) NK.accent else Color.Transparent)
+                        .border(2.dp, if (selected) NK.accent else NK.faint, NkShapes.pill),
+                    contentAlignment = Alignment.Center,
+                ) { if (selected) NkIcon("check", size = 14.dp, tint = NK.white) }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(price, style = NkText.title2, color = NK.ink, maxLines = 1)
+                Text(unit, style = NkText.small, color = NK.muted, modifier = Modifier.padding(start = 2.dp, bottom = 3.dp))
+            }
+            Text(detail, style = NkText.small, color = NK.muted)
+            if (note != null) Text(note, style = NkText.label, color = NK.accent)
+        }
+        if (badge != null) Text(
+            badge, Modifier.align(Alignment.TopCenter).clip(NkShapes.pill).background(NK.accent).padding(horizontal = 10.dp, vertical = 3.dp),
+            style = NkText.caption, color = NK.white, maxLines = 1,
+        )
+    }
+}
+
+/** Reflet qui traverse le bouton toutes les 3 s : l'œil va au bouton, sans clignoter. */
+private fun Modifier.shimmer(): Modifier = composed {
+    if (LocalReducedMotion.current) return@composed this
+    val t = rememberInfiniteTransition(label = "shine")
+    val x by t.animateFloat(-0.4f, 1.4f, infiniteRepeatable(tween(1_400, delayMillis = 1_800, easing = LinearEasing)), label = "shine-x")
+    drawWithContent {
+        drawContent()
+        val w = size.width
+        drawRect(
+            androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0f)),
+                start = androidx.compose.ui.geometry.Offset(w * x - 120f, 0f), end = androidx.compose.ui.geometry.Offset(w * x + 120f, size.height),
+            ),
+            blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop,
+        )
+    }
+}
+
+/** Éventail de trouvailles (photos seules, sans texte coupé) : compact, l'offre reste sur le premier écran. */
+@Composable
+private fun PhotoFan(modifier: Modifier = Modifier) {
+    val photos = listOf(
+        app.nutkin.R.drawable.nk_photo_pasta, app.nutkin.R.drawable.nk_photo_lisbon, app.nutkin.R.drawable.nk_photo_coffee,
+        app.nutkin.R.drawable.nk_photo_table, app.nutkin.R.drawable.nk_photo_roadtrip,
+    )
+    val angles = listOf(-14f, -7f, 0f, 7f, 14f)
+    val lifts = listOf(18, 6, 0, 6, 18)
+    val reduced = LocalReducedMotion.current
+    val t = rememberInfiniteTransition(label = "fan")
+    val bob by t.animateFloat(0f, 1f, infiniteRepeatable(tween(3_200, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "fan-bob")
+    Row(modifier.height(150.dp).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy((-22).dp), verticalAlignment = Alignment.CenterVertically) {
+        photos.forEachIndexed { i, res ->
+            val w = if (reduced) 0f else (bob - 0.5f) * (if (i % 2 == 0) 1f else -1f)
+            Box(
+                Modifier.size(if (i == 2) 104.dp else 86.dp)
+                    .graphicsLayer { rotationZ = angles[i] + w * 2f; translationY = (lifts[i] + w * 4f) * density }
+                    .softShadow(NkShapes.tile, 10.dp).clip(NkShapes.tile).background(NK.white).padding(4.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(11.dp)),
+            ) { DemoPhoto(res, Modifier.fillMaxSize()) }
         }
     }
 }

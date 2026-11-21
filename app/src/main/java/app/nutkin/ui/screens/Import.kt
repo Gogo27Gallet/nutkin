@@ -108,7 +108,13 @@ fun ImportScreen(onBack: () -> Unit, onLibrary: () -> Unit, onPaywall: () -> Uni
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
         importer.addFiles(uris)
     }
-    val pick = { picker.launch(arrayOf("application/zip", "application/json", "text/*", "application/octet-stream", "application/x-zip-compressed")) }
+    val launchPicker = { picker.launch(arrayOf("application/zip", "application/json", "text/*", "application/octet-stream", "application/x-zip-compressed")) }
+    // « 640 trouvailles rangées 🎉 » à la fin, même app fermée : la permission est demandée au moment où ça a du sens
+    val askThenPick = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { launchPicker() }
+    val pick = {
+        val need = android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (need) askThenPick.launch(android.Manifest.permission.POST_NOTIFICATIONS) else launchPicker()
+    }
     val connectors = context.container.connectors
     val conn by connectors.status.collectAsStateWithLifecycle()
     val activity = context as? android.app.Activity
@@ -339,6 +345,14 @@ internal fun ImportRunning(state: Importer.State) {
             Spacer(Modifier.height(8.dp))
             Text("$shown", style = NkText.stat.copy(fontSize = 72.sp, lineHeight = 74.sp), color = NK.ink)
             Text(tr("sur $target rangés", "of $target sorted"), style = NkText.body, color = NK.muted)
+            val eta = remember(state.processed) { context.container.importer.etaMs() }
+            if (eta != null) {
+                val min = (eta / 60_000).toInt()
+                Text(
+                    if (min < 1) tr("Presque fini", "Almost done") else tr("Encore ≈ $min min", "≈ $min min left"),
+                    style = NkText.label, color = NK.accent,
+                )
+            }
         }
         Box(Modifier.fillMaxWidth().height(10.dp).clip(NkShapes.pill).background(NK.surfaceDeep)) {
             Box(

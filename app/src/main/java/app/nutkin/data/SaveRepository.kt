@@ -50,6 +50,8 @@ data class Draft(
     val metaStatus: String = MetaStatus.PENDING,
     /** Lieux retenus (dans l'ordre ; le premier devient le lieu principal), géocodés ou non. */
     val places: List<PlaceCandidate> = emptyList(),
+    /** Date d'enregistrement d'origine (import : quand tu l'avais gardée sur TikTok, Insta…) ; null = maintenant. */
+    val createdAt: Long? = null,
 )
 
 /** Un lieu enregistré et sa distance (km) au point demandé. */
@@ -295,6 +297,7 @@ class SaveRepository(
                 lat = p?.lat,
                 lon = p?.lon,
                 metaStatus = draft.metaStatus,
+                createdAt = draft.createdAt?.takeIf { it in 1_000_000_000_000L..System.currentTimeMillis() } ?: System.currentTimeMillis(),
             ),
         )
         if (id == -1L) return saves.findByUrl(draft.url)?.let { SaveOutcome.Duplicate(it.id) } ?: SaveOutcome.LimitReached

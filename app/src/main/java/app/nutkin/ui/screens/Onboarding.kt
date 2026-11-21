@@ -125,10 +125,16 @@ class OnboardingViewModel(
 private fun decodeGoal(raw: String): Pair<String, String>? =
     raw.split('|', limit = 2).takeIf { it.size == 2 && it[1].isNotBlank() }?.let { it[0] to it[1] }
 
+/**
+ * 8 pages, chacune apporte quelque chose de neuf (plus de « Génial ! », de questions sans effet, de démo répétée ni
+ * d'annonce de l'essai avant l'offre qui le redit) : qui tu es, ce que tu gardes, le geste, le tri auto, la carte,
+ * ta bibliothèque se prépare, l'offre. Juste après : l'import de tous tes enregistrés.
+ */
 private object P {
-    const val WELCOME = 0; const val NAME = 1; const val GOALS = 2; const val SOURCES = 3; const val PAIN = 4
-    const val GREAT = 5; const val GESTURE = 6; const val AUTOSORT = 7; const val GLOBE = 8; const val FIRST = 9; const val SETUP = 10
-    const val TRIAL = 11; const val PAYWALL = 12
+    const val WELCOME = 0; const val NAME = 1; const val GOALS = 2; const val GESTURE = 3; const val AUTOSORT = 4
+    const val GLOBE = 5; const val SETUP = 6; const val PAYWALL = 7
+    /** Dernière page avant l'offre (barre de progression). */
+    const val LAST = SETUP
 }
 
 @Composable
@@ -138,13 +144,13 @@ fun OnboardingScreen(onDone: () -> Unit, startPage: Int = 0) {
     var page by rememberSaveable { mutableIntStateOf(startPage) }
     var forward by remember { mutableStateOf(true) }
     val haptics = rememberHaptics()
-    fun go(to: Int) { if (to == page) return; forward = to > page; page = to; haptics.step() }
+    fun go(to: Int) { if (to == page) return; forward = to > page; page = to; haptics.step(); EnterGate.screenOpened() }
     // le globe 3D du passage « Tes lieux » se prépare hors écran quelques pages avant : il s'affiche d'emblée, net
     val warmContext = LocalContext.current
     val warmDark = !NK.light
     val nativeMap = app.nutkin.ui.map.LocalMapMode.current == app.nutkin.ui.map.MapMode.Native
-    LaunchedEffect(page >= P.GREAT) {
-        if (page >= P.GREAT && nativeMap) {
+    LaunchedEffect(page >= P.GOALS) {
+        if (page >= P.GOALS && nativeMap) {
             delay(700)
             val ui = app.nutkin.ui.UiPrefs.get(warmContext)
             app.nutkin.ui.map.MapWebHost.warmUp(warmContext, warmDark)
@@ -166,7 +172,7 @@ fun OnboardingScreen(onDone: () -> Unit, startPage: Int = 0) {
 @Composable
 private fun OnboardingPages(vm: OnboardingViewModel, page: Int, forward: Boolean, go: (Int) -> Unit) {
     Column(Modifier.fillMaxSize().background(NK.canvas)) {
-        if (page != P.WELCOME) ProgressTop(page / P.TRIAL.toFloat(), { go(page - 1) }, Modifier.padding(top = topBarInset() - 8.dp).padding(horizontal = 8.dp))
+        if (page != P.WELCOME) ProgressTop(page / P.LAST.toFloat(), { go(page - 1) }, Modifier.padding(top = topBarInset() - 8.dp).padding(horizontal = 8.dp))
         AnimatedContent(
             page, Modifier.weight(1f),
             transitionSpec = {
@@ -188,7 +194,7 @@ private fun OnboardingPages(vm: OnboardingViewModel, page: Int, forward: Boolean
                 P.GOALS -> Question(
                     vm.name.ifBlank { null }?.let { tr("Qu'est-ce que tu aimes garder, $it ?", "What do you like to save, $it?") } ?: tr("Qu'est-ce que tu aimes garder ?", "What do you like to save?"),
                     tr("Choisis tout ce qui te parle. Je crée tes playlists avec ça.", "Pick everything that speaks to you. I'll build your playlists from it."),
-                    canContinue = vm.goals.isNotEmpty() || vm.customGoals.isNotEmpty(), onNext = { go(P.SOURCES) },
+                    canContinue = vm.goals.isNotEmpty() || vm.customGoals.isNotEmpty(), onNext = { go(P.GESTURE) },
                 ) {
                     DefaultCollections.goals.forEachIndexed { i, d ->
                         OptionCard(d.goal, d.key in vm.goals, { vm.toggleGoal(d.key) }, Modifier.enter(250 + i * 70, 18.dp), emoji = d.emoji, subtitle = d.hint, image = Demo.photoFor(d.key))
@@ -201,29 +207,15 @@ private fun OnboardingPages(vm: OnboardingViewModel, page: Int, forward: Boolean
                         withEmoji = true,
                     ) { text, emoji -> vm.addCustomGoal(text, emoji) }
                 }
-                P.SOURCES -> SourcesPage(vm) { go(P.PAIN) }
-                P.PAIN -> Question(tr("Qu'est-ce qui te complique la vie ?", "What makes it hard?"), tr("Une seule réponse, la plus fréquente.", "One answer, the one that happens most."), canContinue = vm.pain != null, onNext = { go(P.GREAT) }) {
-                    pains.forEachIndexed { i, (e, t) -> OptionCard(t, vm.pain == t, { vm.answerPain(t) }, Modifier.enter(250 + i * 80, 18.dp), emoji = e) }
-                    val own = vm.pain?.takeIf { p -> pains.none { it.second == p } }
-                    if (own != null) OptionCard(own, true, {}, Modifier.enter(0, 12.dp), emoji = "✏️")
-                    AddOwn(if (own == null) tr("Autre chose", "Something else") else tr("Changer ma réponse", "Change my answer"), tr("Dis-le avec tes mots", "Say it in your own words"), Modifier.enter(250 + pains.size * 80, 18.dp)) { text, _ ->
-                        vm.answerPain(text.trim().take(80))
-                    }
-                }
-                P.GREAT -> Great { go(P.GESTURE) }
                 P.GESTURE -> Gesture(vm) { go(P.AUTOSORT) }
                 P.AUTOSORT -> AutoSort(vm) { go(P.GLOBE) }
-                P.GLOBE -> GlobePage(active = settled) { go(P.FIRST) }
-                P.FIRST -> FirstSave(vm, active = settled) { go(P.SETUP) }
-                P.SETUP -> Setup(vm) { go(P.TRIAL) }
-                else -> TrialNotice(vm.name) { go(P.PAYWALL) }
+                P.GLOBE -> GlobePage(active = settled) { go(P.SETUP) }
+                else -> Setup(vm) { go(P.PAYWALL) }
             }
         }
     }
 }
 
-private val pains get() = listOf("🔎" to tr("Retrouver une vidéo", "Finding a video again"), "📍" to tr("Me souvenir où c'était", "Remembering where it was"), "🌀" to tr("Tout est éparpillé", "Everything is scattered"), "🗑️" to tr("Je perds tout quand le post disparaît", "I lose it all when the post disappears"))
-private val sourceChoices get() = listOf("TikTok", "Instagram", "YouTube", "Pinterest", tr("Captures d'écran", "Screenshots"), "Notes", "Messages", tr("Favoris du navigateur", "Browser bookmarks"))
 
 // ---------- gabarit ----------
 
@@ -373,21 +365,6 @@ private fun NamePage(vm: OnboardingViewModel, onNext: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SourcesPage(vm: OnboardingViewModel, onNext: () -> Unit) {
-    val haptics = rememberHaptics()
-    Page(tr("Continuer", "Continue"), onNext, enabled = vm.sources.isNotEmpty()) {
-        Heading(tr("Où gardes-tu tes trouvailles aujourd'hui ?", "Where do you keep your finds today?"), tr("Choisis tout ce qui correspond.", "Pick everything that applies."))
-        Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            sourceChoices.forEachIndexed { i, s -> NkChip(s, s in vm.sources, { haptics.tick(); vm.toggleSource(s) }, Modifier.enter(300 + i * 50, 14.dp)) }
-            vm.sources.filter { it !in sourceChoices }.sorted().forEach { s -> NkChip(s, true, { haptics.tick(); vm.toggleSource(s) }, Modifier.enter(0, 10.dp)) }
-        }
-        AddOwn(tr("Ailleurs ?", "Somewhere else?"), tr("Ex. : WhatsApp, Google Keep, carnet", "E.g. WhatsApp, Google Keep, a notebook"), Modifier.enter(300 + sourceChoices.size * 50, 14.dp), compact = true) { text, _ -> vm.addSource(text) }
-        if (vm.sources.size >= 3) Text(tr("Plusieurs cachettes : Nutkin va tout rassembler.", "Lots of hiding spots: Nutkin will bring them all together."), Modifier.enter(0, 8.dp), style = NkText.bodyStrong, color = NK.ink)
-    }
-}
 
 @Composable
 private fun Gesture(vm: OnboardingViewModel, onNext: () -> Unit) {
@@ -400,14 +377,6 @@ private fun Gesture(vm: OnboardingViewModel, onNext: () -> Unit) {
     }
 }
 
-@Composable
-private fun Great(onNext: () -> Unit) {
-    Page(tr("Montre-moi comment", "Show me how"), onNext) {
-        RevealText(tr("Génial !", "Awesome!"), NkText.title1, NK.ink, delayMs = 80)
-        Text(tr("Nutkin range les vidéos de TikTok, Instagram et YouTube, en un geste.", "Nutkin sorts videos from TikTok, Instagram and YouTube, in one move."), Modifier.enter(300, 10.dp), style = NkText.bodyLg, color = NK.muted)
-        Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) { PlatformPhone(Modifier.enter(400, 24.dp), height = 380.dp) }
-    }
-}
 
 @Composable
 private fun AutoSort(vm: OnboardingViewModel, onNext: () -> Unit) {
@@ -502,43 +471,6 @@ internal fun GlobePage(active: Boolean = true, onNext: () -> Unit) {
     }
 }
 
-@Composable
-private fun FirstSave(vm: OnboardingViewModel, active: Boolean = true, onNext: () -> Unit) {
-    val latest by vm.latest.collectAsStateWithLifecycle()
-    val collections by vm.collections.collectAsStateWithLifecycle()
-    val busy by vm.busy.collectAsStateWithLifecycle()
-    val error by vm.error.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val haptics = rememberHaptics()
-    var link by remember { mutableStateOf("") }
-    val done = latest != null
-    LaunchedEffect(done) { if (done) haptics.success() }
-
-    Box(Modifier.fillMaxSize()) {
-        Page(if (done) tr("Continuer", "Continue") else tr("Passer cette étape", "Skip this step"), onNext) {
-            if (done) {
-                val pop = remember { Animatable(0f) }
-                LaunchedEffect(Unit) { pop.animateTo(1f, spring(0.42f, Spring.StiffnessLow)) }
-                Box(Modifier.size(64.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }.clip(NkShapes.pill).background(NK.ink), contentAlignment = Alignment.Center) { DrawCheck(size = 32.dp, delayMs = 220) }
-                Heading(vm.name.ifBlank { null }?.let { tr("$it, ta première trouvaille est rangée.", "$it, your first find is saved.") } ?: tr("Ta première trouvaille est rangée.", "Your first find is saved."), tr("Toutes les autres suivront le même chemin.", "All the others will take the same path."))
-                Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
-                    SaveCard(latest!!, collections.index(), {}, Modifier.width(210.dp).bob(4.dp, 4_200), delayMs = 300)
-                }
-            } else {
-                Heading(tr("Essaie avec un lien", "Try it with a link"), tr("Facultatif. Colle une adresse, avec ou sans https : nike.com marche aussi. Ou partage une vidéo depuis TikTok, puis reviens.", "Optional. Paste an address, with or without https: nike.com works too. Or share a video from TikTok, then come back."))
-                Spacer(Modifier.height(8.dp))
-                NkField(
-                    link, { link = it }, tr("nike.com ou https://…", "nike.com or https://…"), icon = "link", label = tr("Lien à ranger", "Link to save"), modifier = Modifier.enter(350, 14.dp),
-                    trailing = { NkIconButton("content_paste", tr("Coller", "Paste"), { clipboardText(context)?.let { link = it } }, style = IconButtonStyle.White) },
-                )
-                if (error != null) Text(error!!, Modifier.enter(0, 6.dp), style = NkText.small, color = NK.red)
-                NkButton(if (busy) tr("Je range…", "Saving…") else tr("Ranger ce lien", "Save this link"), { vm.save(link) }, variant = ButtonVariant.Accent, full = true, enabled = link.isNotBlank() && !busy, modifier = Modifier.enter(420, 12.dp))
-                ShareDemo(Modifier.fillMaxWidth().padding(top = 12.dp).enter(560, 20.dp), height = 300.dp, emoji = vm.goalDefs.first().emoji, collection = vm.goalDefs.first().name, goalKey = vm.goalDefs.first().key, controls = false, paused = !active)
-            }
-        }
-        ConfettiBurst(latest?.id, Modifier.fillMaxSize(), origin = Offset(0.5f, 0.16f), count = 46)
-    }
-}
 
 /** « Je prépare ta bibliothèque » : les vraies collections apparaissent et se cochent une à une, l'anneau se remplit. */
 @Composable
@@ -547,12 +479,13 @@ private fun Setup(vm: OnboardingViewModel, onNext: () -> Unit) {
     val rows = vm.goalDefs.map { Triple<String?, String, String>(it.key, it.emoji, it.name) } + Triple(null, DefaultCollections.inbox.emoji, DefaultCollections.inbox.name)
     var step by remember { mutableIntStateOf(0) }
     val haptics = rememberHaptics()
-    LaunchedEffect(Unit) { while (step <= rows.size) { delay(650); step++; if (step <= rows.size) haptics.tick() } }
+    // rapide : juste le temps de voir chaque playlist se cocher (moins de 2 s en tout)
+    LaunchedEffect(Unit) { while (step <= rows.size) { delay(360); step++; if (step <= rows.size) haptics.tick() } }
     val finished = step > rows.size
     LaunchedEffect(finished) { if (finished) haptics.success() }
     val pct = ((step.coerceAtMost(rows.size + 1)) * 100 / (rows.size + 1)).coerceAtMost(100)
     Box(Modifier.fillMaxSize()) {
-        Page(tr("Voir ma bibliothèque", "See my library"), onNext, enabled = finished) {
+        Page(tr("Continuer", "Continue"), onNext, enabled = finished) {
             RevealText(if (finished) tr("C'est prêt", "It's ready") else tr("Je prépare ta bibliothèque", "Setting up your library"), NkText.title1, NK.ink)
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -607,26 +540,3 @@ private fun ProgressRing(progress: Float, complete: Boolean, modifier: Modifier 
     }
 }
 
-@Composable
-private fun TrialNotice(name: String, onNext: () -> Unit) {
-    Page(tr("Voir l'offre", "See the offer"), onNext) {
-        Spacer(Modifier.height(12.dp))
-        Box(Modifier.fillMaxWidth().height(110.dp), contentAlignment = Alignment.Center) {
-            PulseRing(color = NK.ink.copy(alpha = 0.35f), size = 110.dp)
-            LogoMark(72.dp, Modifier.enter(0).bob(4.dp, 4_000))
-        }
-        Spacer(Modifier.height(8.dp))
-        RevealText(if (name.isBlank()) tr("Essaie tout, gratuitement", "Try everything, free") else tr("$name, essaie tout, gratuitement", "$name, try everything, free"), NkText.title1, NK.ink, center = true, modifier = Modifier.fillMaxWidth(), delayMs = 200)
-        Text(tr("Trois jours pour tout ranger sans limite. Tu peux annuler à tout moment dans Google Play.", "Three days to save everything with no limit. Cancel anytime in Google Play."), style = NkText.bodyLg, color = NK.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().enter(700, 10.dp))
-        Spacer(Modifier.height(8.dp))
-        listOf(tr("Rien à payer aujourd'hui", "Nothing to pay today"), tr("Toutes les fonctions débloquées", "Every feature unlocked"), tr("Annulable en deux taps", "Cancel in two taps")).forEachIndexed { i, t ->
-            Row(
-                Modifier.fillMaxWidth().enter(900 + i * 120, 14.dp).clip(NkShapes.card).background(NK.surface).padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(24.dp).clip(NkShapes.pill).background(NK.green), contentAlignment = Alignment.Center) { DrawCheck(size = 14.dp, stroke = 2.5.dp, delayMs = 1_000 + i * 120) }
-                Text(t, style = NkText.bodyStrong, color = NK.ink)
-            }
-        }
-    }
-}

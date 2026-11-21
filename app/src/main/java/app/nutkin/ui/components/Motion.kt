@@ -97,26 +97,37 @@ fun rememberHaptics(): Haptics {
 }
 
 /**
- * Entrée en scène : l'élément monte, grossit un peu et apparaît, après [delayMs].
- * À poser sur chaque bloc d'un écran avec un délai croissant pour obtenir une cascade.
+ * Fenêtre des entrées en scène : seulement juste après l'ouverture d'un écran. Ce qui arrive ensuite (en faisant défiler
+ * une liste, en revenant sur un onglet) est là tout de suite : on ne fait jamais attendre quelqu'un qui fait défiler.
+ */
+object EnterGate {
+    @Volatile var openUntil = 0L
+    /** À appeler quand un écran s'ouvre (changement de destination). */
+    fun screenOpened() { openUntil = android.os.SystemClock.uptimeMillis() + WINDOW_MS }
+    const val WINDOW_MS = 650L
+    /** Plafond du décalage d'une cascade : même le dernier bloc est là en moins d'un quart de seconde. */
+    const val MAX_DELAY_MS = 220L
+}
+
+/**
+ * Entrée en scène : l'élément monte et apparaît, après [delayMs] (plafonné). Joué une seule fois, et seulement pendant la
+ * fenêtre d'ouverture de l'écran ([EnterGate]) : un élément de liste qui arrive en défilant est affiché aussitôt.
  */
 fun Modifier.enter(delayMs: Int = 0, from: Dp = 22.dp): Modifier = composed {
     if (LocalReducedMotion.current) return@composed Modifier
-    // Une seule fois : retour sur un onglet, élément de liste qui revient à l'écran, rotation… il est déjà là, tout de
-    // suite (rejouer la cascade, jusqu'à ½ s d'attente, donnait une impression de lenteur).
     var played by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val late = remember { android.os.SystemClock.uptimeMillis() > EnterGate.openUntil }
+    if (late && !played) played = true
     val a = remember { Animatable(if (played) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (played) return@LaunchedEffect
-        delay((delayMs * 0.7f).toLong())
+        delay(minOf((delayMs * 0.5f).toLong(), EnterGate.MAX_DELAY_MS))
         played = true
-        a.animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow))
+        a.animateTo(1f, spring(0.82f, Spring.StiffnessMedium))
     }
     graphicsLayer {
         alpha = a.value.coerceIn(0f, 1f)
-        translationY = (1f - a.value) * from.toPx()
-        val s = 0.96f + 0.04f * a.value
-        scaleX = s; scaleY = s
+        translationY = (1f - a.value) * from.toPx() * 0.6f
     }
 }
 

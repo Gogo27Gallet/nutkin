@@ -42,6 +42,14 @@ internal class ThumbPathHandler(private val app: Context) : WebViewAssetLoader.P
         }
     }
 
+    /** Pour la carte native : la vignette carrée décodée (null = pas de photo, épingle emoji). Hors du fil principal. */
+    fun bitmap(id: Long): Bitmap? {
+        if ((missing[id] ?: 0L) > System.currentTimeMillis() - 60_000) return null
+        val bytes = cache.get(id) ?: runCatching { load(id) }.getOrNull()?.also { cache.put(id, it) }
+        if (bytes == null) { missing[id] = System.currentTimeMillis(); return null }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    }
+
     private fun notFound() = WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
     /** Mémoire basse : les vignettes en mémoire sont rendues (elles se rechargent à la demande). */

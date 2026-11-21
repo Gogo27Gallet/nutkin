@@ -20,6 +20,8 @@ val supabaseAnonKey: String = localProps.getProperty("SUPABASE_ANON_KEY") ?: Sys
 // côté serveur (supabase/functions/connect). Vides = boutons « Connecter » masqués, l'import par fichier reste.
 val pinterestClientId: String = localProps.getProperty("PINTEREST_CLIENT_ID") ?: ""
 val tiktokClientKey: String = localProps.getProperty("TIKTOK_CLIENT_KEY") ?: ""
+// Jeton PUBLIC Mapbox (pk.…) : globe natif. Vide = l'ancienne carte (WebView) reste.
+val mapboxToken: String = localProps.getProperty("MAPBOX_TOKEN") ?: System.getenv("MAPBOX_TOKEN") ?: ""
 val connectRedirect: String = localProps.getProperty("CONNECT_REDIRECT") ?: "https://nutkin-login.netlify.app/connect/"
 
 android {
@@ -42,6 +44,9 @@ android {
         buildConfigField("String", "PINTEREST_CLIENT_ID", "\"$pinterestClientId\"")
         buildConfigField("String", "TIKTOK_CLIENT_KEY", "\"$tiktokClientKey\"")
         buildConfigField("String", "CONNECT_REDIRECT", "\"$connectRedirect\"")
+        buildConfigField("String", "MAPBOX_TOKEN", "\"$mapboxToken\"")
+        // téléphones réels seulement (le moteur de la carte est en code natif : x86 doublerait l'APK pour rien)
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -105,6 +110,8 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     // Connexion Google (YouTube : playlists et « J'aime ») sans mot de passe ni secret dans l'app
     implementation("com.google.android.gms:play-services-auth:21.2.0")
+    // Globe natif (rendu OpenGL/Metal, comme Google Maps) : pas de WebView, ouverture instantanée, zoom fluide
+    implementation("com.mapbox.maps:android:11.18.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.revenuecat.purchases:purchases:8.10.6")

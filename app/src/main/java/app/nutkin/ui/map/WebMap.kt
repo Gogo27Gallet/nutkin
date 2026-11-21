@@ -492,6 +492,7 @@ internal class MapWebHost private constructor(private val app: Context) {
 
         /** Appelé depuis l'accueil : prépare la carte pour qu'elle s'ouvre tout de suite. Sans effet sur un téléphone modeste (marche aussi hors ligne : le globe est embarqué). */
         fun warmUp(context: Context, dark: Boolean) {
+            if (NativeGlobe.enabled) return            // globe natif : rien à préchauffer
             val q = quality(context)
             if (q == "lite") return          // téléphone modeste : on ne garde pas une WebView en réserve
             if (MapDeviceInfo.powerSave(context)) return   // économie de batterie : on ne prépare rien d'avance
@@ -639,7 +640,8 @@ internal fun WebMap(
     Box(modifier) {
         AndroidView({ webView }, Modifier.fillMaxSize())
         // jusqu'à la première image complète : le petit globe dessiné dans l'app (les épingles déjà là), jamais un écran vide
-        AnimatedVisibility(!drawn, exit = fadeOut(tween(300))) { Placeholder(pins, dottedPlaceholder) }
+        // plus de globe en points : un simple fond d'espace le temps de la première image
+        AnimatedVisibility(!drawn, exit = fadeOut(tween(300))) { Placeholder(pins, dotted = false) }
     }
 }
 
