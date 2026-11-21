@@ -121,6 +121,7 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit, onImport: () -> U
         Group(tr("Abonnement", "Subscription"), Modifier.enter(140)) { SettingRow(tr("Restaurer mes achats", "Restore purchases"), tr("Retrouve ton abonnement Google Play", "Get your Google Play subscription back"), emoji = "🧾", last = true, onClick = vm::restore) }
         AiGroup(Modifier.enter(160), onSignIn = { scope.launch { scroll.animateScrollTo(syncY) } })
         SyncGroup(Modifier.enter(170).onGloballyPositioned { syncY = it.positionInParent().y.toInt() })
+        DriveGroup(Modifier.enter(175))
         Group(tr("Tes données", "Your data"), Modifier.enter(200)) {
             SettingRow(tr("Partager ma bibliothèque", "Share my library"), tr("Envoyer la liste, un lien public, Markdown ou CSV", "Send the list, a public link, Markdown or CSV"), emoji = "📤", onClick = { sharingAll = true })
             SettingRow(tr("Exporter en JSON", "Export as JSON"), tr("Tous tes liens, notes, lieux et playlists", "All your links, notes, places and playlists"), emoji = "💾", onClick = { exporter.launch("nutkin-export.json") })
@@ -370,8 +371,12 @@ private fun SyncGroup(modifier: Modifier) {
             is app.nutkin.data.sync.SyncState.SignedOut, is app.nutkin.data.sync.SyncState.Error -> if (st is app.nutkin.data.sync.SyncState.Error && st.signedIn) {
                 SettingRow(tr("Réessayer", "Try again"), st.message, last = true, onClick = { sync.syncSoon(0) })
             } else Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(tr("Retrouve tes trouvailles sur tous tes appareils. Un code arrive par e-mail, pas de mot de passe.", "Get your finds on all your devices. A code arrives by email, no password."), style = NkText.small, color = NK.muted)
+                Text(tr("Retrouve tes trouvailles sur tous tes appareils. Pas de mot de passe.", "Get your finds on all your devices. No password."), style = NkText.small, color = NK.muted)
                 if (st is app.nutkin.data.sync.SyncState.Error) Text(st.message, style = NkText.small, color = NK.red)
+                if (app.nutkin.BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()) {
+                    GoogleButton()
+                    Text(tr("ou avec un code par e-mail", "or with a code by email"), style = NkText.small, color = NK.muted, modifier = Modifier.align(Alignment.CenterHorizontally))
+                }
                 NkField(email, { email = it }, tr("ton@email.com", "you@email.com"), icon = "person")
                 NkButton(tr("Recevoir un code", "Get a code"), { sync.requestCode(email) }, variant = ButtonVariant.Primary, size = ButtonSize.Md, enabled = email.contains("@"))
             }
@@ -417,5 +422,102 @@ private fun SettingRow(title: String, subtitle: String, danger: Boolean = false,
             NkIcon("chevron_right", size = 20.dp, tint = NK.faint)
         }
         if (!last) Box(Modifier.padding(start = if (emoji != null) 66.dp else 16.dp).fillMaxWidth().height(1.dp).background(NK.line))
+    }
+}
+
+/** « Continuer avec Google » : un tap sur son compte Google, aucune saisie (Credential Manager). */
+@Composable
+private fun GoogleButton() {
+    val context = LocalContext.current
+    val sync = context.container.sync
+    val scope = rememberCoroutineScope()
+    var error by remember { mutableStateOf<String?>(null) }
+    NkButton(tr("Continuer avec Google", "Continue with Google"), {
+        error = null
+        scope.launch {
+            val raw = java.util.UUID.randomUUID().toString()
+            val hashed = java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).joinToString("") { "%02x".format(it) }
+            val option = com.google.android.libraries.identity.googleid.GetGoogleIdOption.Builder()
+                .setServerClientId(app.nutkin.BuildConfig.GOOGLE_WEB_CLIENT_ID)
+                .setFilterByAuthorizedAccounts(false).setAutoSelectEnabled(true).setNonce(hashed).build()
+            val request = androidx.credentials.GetCredentialRequest.Builder().addCredentialOption(option).build()
+            try {
+                val res = androidx.credentials.CredentialManager.create(context).getCredential(context, request)
+                val c = res.credential
+                if (c is androidx.credentials.CustomCredential && c.type == com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                    val g = com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.createFrom(c.data)
+                    sync.signInWithGoogle(g.idToken, raw, g.id)
+                }
+            } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) {
+                Unit
+            } catch (e: Exception) {
+                error = tr("Aucun compte Google disponible. Essaie avec ton e-mail.", "No Google account available. Try with your email.")
+            }
+        }
+    }, full = true, variant = ButtonVariant.Black, icon = "person")
+    error?.let { Text(it, style = NkText.small, color = NK.red) }
+}
+
+/** Sauvegarde Google Drive : activer (puis chaque jour), sauvegarder maintenant, restaurer sur un nouveau téléphone. */
+@Composable
+private fun DriveGroup(modifier: Modifier) {
+    val context = LocalContext.current
+    val drive = context.container.drive
+    val status by drive.status.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var enabled by remember { mutableStateOf(drive.enabled) }
+    var pending by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
+        val token = runCatching { com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(res.data).accessToken }.getOrNull()
+        val then = pending; pending = null
+        if (token != null) then?.invoke(token) else drive.set(app.nutkin.data.DriveBackup.Status.Idle)
+    }
+    /** Jeton Drive : directement si déjà autorisé, sinon la feuille de Google. */
+    fun withToken(then: (String) -> Unit) {
+        drive.set(app.nutkin.data.DriveBackup.Status.Working(tr("Connexion à Google Drive…", "Connecting to Google Drive…")))
+        com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(context).authorize(drive.request())
+            .addOnSuccessListener { r ->
+                val pi = r.pendingIntent
+                if (r.hasResolution() && pi != null) { pending = then; launcher.launch(androidx.activity.result.IntentSenderRequest.Builder(pi.intentSender).build()) }
+                else r.accessToken?.let(then)
+            }
+            .addOnFailureListener {
+                drive.set(app.nutkin.data.DriveBackup.Status.Failed(tr("Google Drive n'est pas encore activé pour Nutkin.", "Google Drive isn't enabled for Nutkin yet.")))
+            }
+    }
+    Group(tr("Sauvegarde", "Backup"), modifier) {
+        val last = drive.lastBackupAt
+        if (!enabled) {
+            SettingRow(
+                tr("Sauvegarder sur Google Drive", "Back up to Google Drive"),
+                tr("Chaque jour, tout seul, dans un dossier caché de ton Drive", "Every day, automatically, in a hidden folder of your Drive"),
+                emoji = "☁️",
+                onClick = { withToken { t -> scope.launch { drive.enableAndBackup(t); enabled = true } } },
+            )
+        } else {
+            SettingRow(
+                tr("Sauvegarder maintenant", "Back up now"),
+                if (last > 0) tr("Automatique chaque jour · dernière ${ageLabel(last)}", "Automatic every day · last ${ageLabel(last)}") else tr("Automatique chaque jour", "Automatic every day"),
+                emoji = "☁️",
+                onClick = { withToken { t -> scope.launch { drive.backup(t) } } },
+            )
+        }
+        SettingRow(
+            tr("Restaurer depuis Google Drive", "Restore from Google Drive"),
+            tr("Nouveau téléphone ? Tout revient, sans doublon", "New phone? Everything comes back, no duplicates"),
+            emoji = "🔄", last = !enabled,
+            onClick = { withToken { t -> scope.launch { drive.restore(t) } } },
+        )
+        if (enabled) SettingRow(
+            tr("Arrêter la sauvegarde Drive", "Stop Drive backup"), tr("Ta dernière sauvegarde reste sur ton Drive", "Your last backup stays on your Drive"),
+            last = true, onClick = { drive.disable(); enabled = false },
+        )
+        val (text, color) = when (val st = status) {
+            is app.nutkin.data.DriveBackup.Status.Working -> st.text to NK.accent
+            is app.nutkin.data.DriveBackup.Status.Done -> st.text to NK.green
+            is app.nutkin.data.DriveBackup.Status.Failed -> st.text to NK.red
+            else -> null to NK.muted
+        }
+        if (text != null) Text(text, style = NkText.small, color = color, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
     }
 }

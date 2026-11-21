@@ -79,6 +79,14 @@ class SyncManager(
             .onFailure { _state.value = SyncState.Error(tr("Code incorrect ou expiré", "Wrong or expired code"), false) }
     }
 
+    /** Connexion Google réussie côté téléphone : session Supabase, puis première synchro. */
+    fun signInWithGoogle(idToken: String, nonce: String, email: String?) = scope.launch {
+        _state.value = SyncState.Syncing(email.orEmpty())
+        runCatching { auth!!.signInWithGoogle(idToken, nonce, email) }
+            .onSuccess { schedulePeriodic(); syncNow() }
+            .onFailure { _state.value = SyncState.Error(tr("Connexion Google impossible pour l'instant. Essaie avec ton e-mail.", "Google sign-in isn't available right now. Try with your email."), false) }
+    }
+
     fun cancelCode() { _state.value = SyncState.SignedOut }
 
     fun signOut() {

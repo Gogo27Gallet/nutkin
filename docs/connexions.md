@@ -65,6 +65,20 @@ Description à coller :
 
 À savoir : « À regarder plus tard » n'est plus accessible par l'API depuis 2016. Il reste importable par le fichier Takeout, et l'écran d'import le dit.
 
+## 3 bis. Connexion Google et sauvegarde Google Drive (10 min, même projet Google Cloud)
+
+1. **APIs & Services → Library** → active **Google Drive API**.
+2. **OAuth consent screen → Scopes** → ajoute `.../auth/drive.appdata`. C'est le dossier caché de Nutkin : l'app ne voit rien d'autre de ton Drive.
+3. Le client **Android** de l'étape 3 (`app.nutkin` + SHA-1) sert aussi pour Drive. Il n'y a rien à refaire.
+4. **Credentials → Create credentials → OAuth client ID → Web application**, nom « Nutkin (Supabase) ».
+   - Récupère son **Client ID** (il finit par `.apps.googleusercontent.com`) → envoie-le-moi. Il est public.
+   - Récupère aussi son **Client secret** → il va **seulement** dans Supabase (point suivant).
+5. Supabase → **Authentication → Sign In / Providers → Google** → active-le, puis colle le Client ID et le Client secret du client Web.
+   Dans **Authorized Client IDs**, ajoute le Client ID Web.
+6. C'est tout :
+   - « Continuer avec Google » apparaît dans Moi → Synchronisation dès que je mets le Client ID dans l'app ;
+   - la sauvegarde Drive marche aussitôt pour les comptes testeurs.
+
 ## 4. TikTok (API de portabilité des données)
 
 C'est la plus longue : TikTok valide **Login Kit + Data Portability API**, en général 3 à 4 semaines.
@@ -119,7 +133,8 @@ En mode « sandbox », avant validation, tu peux te mettre comme utilisateur tes
 
 Envoie-moi :
 - le **Pinterest App ID** ;
-- la **TikTok Client key**.
+- la **TikTok Client key** ;
+- le **Client ID Web Google** (étape 3 bis).
 
 Je les mets dans l'app, je refais l'APK, et les boutons « Connecter » apparaissent.
 YouTube marche dès l'étape 3.

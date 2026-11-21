@@ -22,6 +22,8 @@ val pinterestClientId: String = localProps.getProperty("PINTEREST_CLIENT_ID") ?:
 val tiktokClientKey: String = localProps.getProperty("TIKTOK_CLIENT_KEY") ?: ""
 // Jeton PUBLIC Mapbox (pk.…) : globe natif. Vide = l'ancienne carte (WebView) reste.
 val mapboxToken: String = localProps.getProperty("MAPBOX_TOKEN") ?: System.getenv("MAPBOX_TOKEN") ?: ""
+// Identifiant client OAuth « Web » de Google (public) : « Continuer avec Google ». Vide = bouton masqué.
+val googleWebClientId: String = localProps.getProperty("GOOGLE_WEB_CLIENT_ID") ?: ""
 val connectRedirect: String = localProps.getProperty("CONNECT_REDIRECT") ?: "https://nutkin-login.netlify.app/connect/"
 
 android {
@@ -45,6 +47,7 @@ android {
         buildConfigField("String", "TIKTOK_CLIENT_KEY", "\"$tiktokClientKey\"")
         buildConfigField("String", "CONNECT_REDIRECT", "\"$connectRedirect\"")
         buildConfigField("String", "MAPBOX_TOKEN", "\"$mapboxToken\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
         // téléphones réels seulement (le moteur de la carte est en code natif : x86 doublerait l'APK pour rien)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -110,6 +113,11 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     // Connexion Google (YouTube : playlists et « J'aime ») sans mot de passe ni secret dans l'app
     implementation("com.google.android.gms:play-services-auth:21.2.0")
+    // « Continuer avec Google » (Credential Manager) et sauvegarde Google Drive
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     // Globe natif (rendu OpenGL/Metal, comme Google Maps) : pas de WebView, ouverture instantanée, zoom fluide
     implementation("com.mapbox.maps:android:11.18.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

@@ -668,6 +668,59 @@ class SaveRepository(
         root.toString(2)
     }
 
+    /**
+     * Remet un export (sauvegarde Google Drive ou fichier JSON de Nutkin) : playlists retrouvées par leur nom (ou créées),
+     * trouvailles déjà présentes ignorées, dates, favoris et « fait » conservés. Rend le nombre de trouvailles ajoutées.
+     */
+    suspend fun importJson(json: String): Int = withContext(Dispatchers.IO) {
+        val root = JSONObject(json)
+        ensureCollections()
+        val existing = collections.getAll()
+        val idMap = HashMap<Long, Long>()
+        root.optJSONArray("collections")?.let { a ->
+            for (i in 0 until a.length()) {
+                val c = a.getJSONObject(i)
+                val name = c.optString("name").trim()
+                if (name.isEmpty()) continue
+                idMap[c.optLong("id")] = existing.firstOrNull { it.name.equals(name, true) }?.id ?: createCollection(name, c.optString("emoji").ifBlank { "📁" })
+            }
+        }
+        fun place(o: JSONObject?): PlaceCandidate? {
+            val name = o?.optString("name")?.takeIf { it.isNotBlank() } ?: return null
+            val lat = if (o.isNull("lat")) null else o.optDouble("lat").takeIf { !it.isNaN() }
+            val lon = if (o.isNull("lon")) null else o.optDouble("lon").takeIf { !it.isNaN() }
+            return PlaceCandidate.fromPlace(Place(name, o.optString("address"), lat, lon), PlaceSource.USER, gazetteer())
+        }
+        var added = 0
+        val arr = root.optJSONArray("saves") ?: return@withContext 0
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val url = o.optString("url")
+            if (url.isBlank() || saves.findByUrl(url) != null) continue
+            val list = o.optJSONArray("places")?.let { a -> (0 until a.length()).mapNotNull { place(a.optJSONObject(it)) } }.orEmpty()
+                .ifEmpty { listOfNotNull(place(o.optJSONObject("place"))) }
+            val title = o.optString("title")
+            val outcome = save(
+                Draft(
+                    url = url, platform = runCatching { Platform.valueOf(o.optString("platform")) }.getOrDefault(Platform.Web),
+                    title = title, caption = o.optString("caption"), author = o.optString("author"),
+                    thumbnailUrl = if (o.isNull("thumbnailUrl")) null else o.optString("thumbnailUrl").ifBlank { null },
+                    note = o.optString("note"),
+                    collectionId = if (o.isNull("collectionId")) null else idMap[o.optLong("collectionId")],
+                    places = list, metaStatus = if (title.isNotBlank()) MetaStatus.DONE else MetaStatus.PENDING,
+                    createdAt = o.optLong("createdAt").takeIf { it > 0 },
+                ),
+                ignoreLimit = true,
+            )
+            if (outcome is SaveOutcome.Saved) {
+                added++
+                if (o.optBoolean("favorite")) setFavorite(outcome.id, true)
+                if (o.optBoolean("done")) setDone(outcome.id, true)
+            }
+        }
+        added
+    }
+
     suspend fun deleteEverything() = withContext(Dispatchers.IO) {
         WorkManager.getInstance(context).cancelAllWork()
         db.clearAllTables()

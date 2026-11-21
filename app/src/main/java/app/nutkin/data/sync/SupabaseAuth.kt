@@ -36,6 +36,13 @@ class SupabaseAuth(
         store(r)
     }
 
+    /** « Continuer avec Google » : le jeton d'identité Google (et son nonce brut) contre une session Supabase. */
+    suspend fun signInWithGoogle(idToken: String, nonce: String, email: String?) {
+        val r = post("/auth/v1/token?grant_type=id_token", JSONObject().put("provider", "google").put("id_token", idToken).put("nonce", nonce), null)
+        store(r)
+        (r.optJSONObject("user")?.optString("email")?.takeIf { it.isNotBlank() } ?: email)?.let { prefs.syncEmail = it }
+    }
+
     /** Jeton d'accès valable, rafraîchi si besoin. */
     suspend fun token(): String {
         if (prefs.syncRefreshToken.isBlank()) throw SyncException(tr("Pas connecté", "Not signed in"))
