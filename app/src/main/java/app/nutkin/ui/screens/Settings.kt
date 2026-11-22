@@ -113,8 +113,8 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit, onImport: () -> U
         Group(tr("Apparence", "Appearance"), Modifier.enter(100)) { ThemePicker(ui.themeMode, { ui.themeMode = it }) }
         Group(tr("Langue", "Language"), Modifier.enter(105)) { LanguagePicker(ui.language, { ui.language = it }) }
         Group(tr("Bien démarrer", "Getting started"), Modifier.enter(120)) {
-            SettingRow(tr("Ajouter des exemples", "Add examples"), tr("37 trouvailles rangées dans tes playlists, avec photos et lieux", "37 finds sorted into your playlists, with photos and places"), emoji = "➕", onClick = {
-                vm.addExamples(); vm.message.value = tr("Exemples ajoutés dans tes playlists.", "Examples added to your playlists.")
+            SettingRow(tr("Ajouter des exemples", "Add examples"), tr("412 trouvailles rangées dans tes playlists, avec photos et lieux", "412 finds sorted into your playlists, with photos and places"), emoji = "➕", onClick = {
+                vm.addExamples(); vm.message.value = tr("Ajout des exemples… ça prend quelques secondes.", "Adding examples… this takes a few seconds.")
             })
             SettingRow(tr("Retirer les exemples", "Remove examples"), tr("Tes vraies trouvailles ne bougent pas", "Your real finds stay untouched"), emoji = "➖", onClick = {
                 vm.removeExamples(); vm.message.value = tr("Exemples retirés.", "Examples removed.")

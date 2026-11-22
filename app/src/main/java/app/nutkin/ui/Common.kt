@@ -169,9 +169,9 @@ fun SaveCard(
             Thumbnail(save, Modifier.fillMaxSize(), col?.emoji, 40.dp)
             if (selected != null) SelectionDot(selected, Modifier.align(Alignment.BottomEnd).padding(10.dp))
             Text(
-                if (save.isExample) tr("Exemple", "Example") else save.platformEnum().label,
+                save.platformEnum().label,
                 Modifier.align(Alignment.TopStart).padding(10.dp).clip(NkShapes.pill)
-                    .background(if (save.isExample) NK.accent else NK.black.copy(alpha = 0.6f)).padding(horizontal = 9.dp, vertical = 4.dp),
+                    .background(NK.black.copy(alpha = 0.6f)).padding(horizontal = 9.dp, vertical = 4.dp),
                 style = NkText.caption, color = NK.white,
             )
             if (save.hasPlace) Text(
@@ -232,7 +232,6 @@ fun SaveRow(
             Text(highlight(save.displayTitle(), highlight, NK.accent), style = NkText.bodyStrong, color = NK.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(
-                    if (save.isExample) tr("Exemple", "Example") else null,
                     if (linkLike && !save.isExample) save.sourceLine() else save.platformEnum().label,
                     col?.let { "${it.emoji} ${it.name}" },
                 ).joinToString(" · "),

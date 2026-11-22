@@ -148,7 +148,6 @@ fun DetailScreen(id: Long, onBack: () -> Unit, onMap: (Long) -> Unit, onOpenSave
                             modifier = Modifier.clickable(onClickLabel = if (expanded) tr("Réduire", "Show less") else tr("Lire la suite", "Read more")) { expanded = !expanded }.animateContentSize(),
                         )
                     }
-                    if (s.isExample) ExampleNote()
                     else if (s.metaStatus == MetaStatus.PENDING) Text(tr("Aperçu en attente de réseau : il se complétera tout seul.", "Preview waiting for network: it will fill in by itself."), style = NkText.small, color = NK.muted)
                     else if (s.metaStatus == MetaStatus.FAILED && s.thumbnailUrl == null) Text(
                         if (platform == Platform.Web) tr("Aperçu indisponible, le lien est bien rangé.", "Preview unavailable, the link is saved.") else tr("${platform.label} ne donne pas d'aperçu pour ce lien. Le lien est bien gardé.", "${platform.label} gives no preview for this link. The link is kept."),

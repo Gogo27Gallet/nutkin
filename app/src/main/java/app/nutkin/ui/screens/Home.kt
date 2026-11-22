@@ -52,14 +52,6 @@ class HomeViewModel(private val repo: SaveRepository, prefs: Prefs) : ViewModel(
     val examplesCleared = MutableStateFlow(false)
     val addingExamples = MutableStateFlow(false)
 
-    init {
-        // Les exemples s'effacent d'eux-mêmes dès qu'une vraie trouvaille arrive : ils ne prennent jamais la place des tiennes.
-        viewModelScope.launch {
-            repo.observeAll().collect { list ->
-                if (list.any { it.isExample } && list.any { !it.isExample }) { Examples.remove(repo); examplesCleared.value = true }
-            }
-        }
-    }
 
     fun addExamples() {
         if (addingExamples.value) return
@@ -207,9 +199,6 @@ fun HomeScreen(
             }
 
             // cartes du moment : exemples, premiers pas, trouvaille qui resurgit, semaine
-            if (hasExamples) item(key = "examples") {
-                ExamplesBanner(vm::removeExamples, Modifier.padding(horizontal = 20.dp).animateItem().enter(150, 12.dp))
-            }
             if (examplesCleared && !hasExamples) item(key = "cleared") {
                 NoticeCard(tr("Les exemples sont partis : place à tes vraies trouvailles.", "The examples are gone: make room for your real finds."), { vm.examplesCleared.value = false }, Modifier.padding(horizontal = 20.dp).animateItem())
             }

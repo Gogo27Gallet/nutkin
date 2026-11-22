@@ -66,6 +66,12 @@ import com.mapbox.maps.plugin.animation.flyTo
 import com.mapbox.maps.plugin.gestures.addOnMapClickListener
 import com.mapbox.maps.plugin.gestures.addOnMoveListener
 import com.mapbox.maps.plugin.gestures.OnMoveListener
+import com.mapbox.maps.plugin.gestures.OnRotateListener
+import com.mapbox.maps.plugin.gestures.OnScaleListener
+import com.mapbox.maps.plugin.gestures.OnShoveListener
+import com.mapbox.maps.plugin.gestures.addOnRotateListener
+import com.mapbox.maps.plugin.gestures.addOnScaleListener
+import com.mapbox.maps.plugin.gestures.addOnShoveListener
 import com.mapbox.maps.plugin.gestures.gestures
 import com.mapbox.maps.plugin.scalebar.scalebar
 import com.mapbox.maps.plugin.compass.compass
@@ -134,7 +140,7 @@ internal fun NativeGlobeMap(
                 simultaneousRotateAndPinchToZoomEnabled = true; pinchScrollEnabled = true
                 scrollDecelerationEnabled = true; rotateDecelerationEnabled = true; pinchToZoomDecelerationEnabled = true
             }
-            mapView.mapboxMap.setBounds(com.mapbox.maps.CameraBoundsOptions.Builder().minPitch(0.0).maxPitch(85.0).minZoom(0.6).build())
+            mapView.mapboxMap.setBounds(com.mapbox.maps.CameraBoundsOptions.Builder().minPitch(0.0).maxPitch(70.0).minZoom(0.6).build())
             val dp = context.resources.displayMetrics.density
             mapView.logo.marginBottom = ornamentsBottomDp * dp
             mapView.logo.marginLeft = ornamentsLeftDp * dp
@@ -196,6 +202,21 @@ internal class GlobeState(private val context: Context) {
         cancels += m.subscribeStyleImageMissing { ev -> clusterImage(ev.imageId) }
         cancels += m.subscribeMapIdle { if (!touched && spinAllowed && !spinning) spin() }
         m.addOnMapClickListener { p -> onClick(p); true }
+        m.addOnRotateListener(object : OnRotateListener {
+            override fun onRotateBegin(detector: com.mapbox.android.gestures.RotateGestureDetector) { stopSpin() }
+            override fun onRotate(detector: com.mapbox.android.gestures.RotateGestureDetector) = Unit
+            override fun onRotateEnd(detector: com.mapbox.android.gestures.RotateGestureDetector) = Unit
+        })
+        m.addOnScaleListener(object : OnScaleListener {
+            override fun onScaleBegin(detector: com.mapbox.android.gestures.StandardScaleGestureDetector) { stopSpin() }
+            override fun onScale(detector: com.mapbox.android.gestures.StandardScaleGestureDetector) = Unit
+            override fun onScaleEnd(detector: com.mapbox.android.gestures.StandardScaleGestureDetector) = Unit
+        })
+        m.addOnShoveListener(object : OnShoveListener {
+            override fun onShoveBegin(detector: com.mapbox.android.gestures.ShoveGestureDetector) { stopSpin() }
+            override fun onShove(detector: com.mapbox.android.gestures.ShoveGestureDetector) = Unit
+            override fun onShoveEnd(detector: com.mapbox.android.gestures.ShoveGestureDetector) = Unit
+        })
         m.addOnMoveListener(object : OnMoveListener {
             override fun onMoveBegin(detector: MoveGestureDetector) { touched = true; spinning = false }
             override fun onMove(detector: MoveGestureDetector) = false
@@ -330,7 +351,12 @@ internal class GlobeState(private val context: Context) {
     })
 
     fun setSelected(key: String?) {
+        val had = selected != null
         selected = key
+        // le lieu choisi se centre au-dessus des cartes du bas ; sans sélection, le globe est recentré à l'écran
+        if ((key != null) != had) {
+            map?.easeTo(CameraOptions.Builder().padding(if (key != null) pad() else EdgeInsets(0.0, 0.0, 0.0, 0.0)).build(), anim(350))
+        }
         val layer = map?.style?.getLayerAs<SymbolLayer>(NativeGlobe.L_PINS) ?: return
         // l'épingle choisie grossit et passe devant
         layer.iconSize(Expression.switchCase(Expression.eq(Expression.get("id"), Expression.literal(key ?: "")), Expression.literal(1.3), Expression.literal(1.0)))
@@ -381,7 +407,9 @@ internal class GlobeState(private val context: Context) {
     // ---------- caméra ----------
 
     private fun pad() = EdgeInsets(0.0, 0.0, bottomPad * density, 0.0)
-    private fun cam(p: Point, zoom: Double?) = CameraOptions.Builder().center(p).padding(pad()).apply { zoom?.let { zoom(it) } }.build()
+    // le décalage bas (cartes du lieu) n'existe que le temps d'une sélection (voir setSelected) : il ne reste jamais collé,
+    // sinon le globe restait décentré après avoir regardé un lieu
+    private fun cam(p: Point, zoom: Double?) = CameraOptions.Builder().center(p).apply { zoom?.let { zoom(it) } }.build()
     private fun anim(ms: Long) = MapAnimationOptions.mapAnimationOptions { duration(ms) }
 
     val engine = object : MapEngine {
@@ -393,7 +421,8 @@ internal class GlobeState(private val context: Context) {
             val pts = points.map { Point.fromLngLat(it.second, it.first) }
             val edge = 64.0 * density
             m.cameraForCoordinates(pts, CameraOptions.Builder().build(), EdgeInsets(edge, edge, edge + bottomPad * density, edge), 15.0, null) { c ->
-                if (animate) m.flyTo(c, anim(1_600)) else m.setCamera(c)
+                val clean = CameraOptions.Builder().center(c.center).zoom(c.zoom).bearing(c.bearing).pitch(c.pitch).padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build()
+                if (animate) m.flyTo(clean, anim(1_600)) else m.setCamera(clean)
             }
         }
         override fun resetNorth() { map?.easeTo(CameraOptions.Builder().bearing(0.0).build(), anim(500)) }

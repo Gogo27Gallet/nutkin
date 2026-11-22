@@ -60,7 +60,8 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -95,19 +96,20 @@ import kotlin.math.sin
  */
 internal enum class DemoPhase { Connect, Connecting, Connected, Running, Done }
 
-private class Pl(val emoji: String, val name: String, val share: Float, val photos: List<Int>)
+private class Pl(val emoji: String, val name: String, val photos: List<Int>)
 
-private const val TOTAL = 412
-private const val DURATION_S = 9f
-
+/** Dans le même ordre que [app.nutkin.ui.DemoData.cats] : les compteurs de la démo sont ceux de la bibliothèque. */
 private val playlists get() = listOf(
-    Pl("🍝", tr("À cuisiner", "To cook"), 0.27f, listOf(R.drawable.nk_photo_pasta)),
-    Pl("🧳", tr("Escapades", "Getaways"), 0.25f, listOf(R.drawable.nk_photo_lisbon, R.drawable.nk_photo_roadtrip)),
-    Pl("🍷", tr("Restos", "Eats"), 0.19f, listOf(R.drawable.nk_photo_table)),
-    Pl("🏃", tr("Sport", "Fitness"), 0.10f, listOf(R.drawable.nk_photo_run)),
-    Pl("💡", tr("Idées", "Ideas"), 0.11f, listOf(R.drawable.nk_photo_coffee)),
-    Pl("👗", "Style", 0.08f, listOf(R.drawable.nk_photo_style)),
+    Pl("🍝", tr("À cuisiner", "To cook"), app.nutkin.ui.DemoPhotos.cuisine),
+    Pl("🧳", tr("Escapades", "Getaways"), app.nutkin.ui.DemoPhotos.escapades),
+    Pl("🍷", tr("Restos", "Eats"), app.nutkin.ui.DemoPhotos.tables),
+    Pl("🏃", tr("Sport", "Fitness"), app.nutkin.ui.DemoPhotos.mouvement),
+    Pl("💡", tr("Idées", "Ideas"), app.nutkin.ui.DemoPhotos.inspirations),
+    Pl("👗", "Style", app.nutkin.ui.DemoPhotos.style),
 )
+
+private val TOTAL = app.nutkin.ui.DemoData.TOTAL
+private const val DURATION_S = 9f
 
 private class Flight(val start: Float, val to: Int, val photo: Int, val sway: Float, val rot: Float, val dur: Float, val seed: Float)
 
@@ -120,8 +122,9 @@ fun DemoImportScreen(onBack: () -> Unit, onLibrary: () -> Unit, onGlobe: () -> U
     var run by remember { mutableIntStateOf(0) }
 
     // la fin : bibliothèque pleine d'exemples (retirables d'un tap), puis l'écran demandé
+    var seeding by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     fun finish(then: () -> Unit) = scope.launch {
-        runCatching { Examples.addDemo(context.container.repository) }
+        seeding?.join()
         then()
     }
 
@@ -139,7 +142,11 @@ fun DemoImportScreen(onBack: () -> Unit, onLibrary: () -> Unit, onGlobe: () -> U
                         haptics.tick(); phase = DemoPhase.Connecting
                         scope.launch { kotlinx.coroutines.delay(1_100); haptics.success(); phase = DemoPhase.Connected }
                     },
-                    onStart = { haptics.step(); run++; phase = DemoPhase.Running },
+                    onStart = {
+                        haptics.step(); run++; phase = DemoPhase.Running
+                        // les 412 trouvailles s'enregistrent en coulisses pendant l'animation : prêtes quand tu touches « Voir »
+                        if (seeding?.isActive != true) seeding = scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { Examples.addDemo(context.container.repository) } }
+                    },
                 ) else SortStage(
                     run = run, done = phase == DemoPhase.Done,
                     onDone = { haptics.success(); phase = DemoPhase.Done },
@@ -206,7 +213,16 @@ internal fun ConnectStage(phase: DemoPhase, onConnect: () -> Unit, onStart: () -
 @Composable
 internal fun SortStage(run: Int, done: Boolean, onDone: () -> Unit, onLibrary: () -> Unit, onGlobe: () -> Unit, onReplay: () -> Unit) {
     val lists = remember { playlists }
-    val bitmaps: Map<Int, ImageBitmap> = lists.flatMap { it.photos }.distinct().associateWith { ImageBitmap.imageResource(it) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // petites vignettes (1/4 de taille) décodées hors du fil principal : 70 photos, quelques Mo seulement
+    val bitmaps by androidx.compose.runtime.produceState<Map<Int, ImageBitmap>>(emptyMap()) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            lists.flatMap { it.photos }.distinct().associateWith { idx ->
+                val o = android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 }
+                android.graphics.BitmapFactory.decodeResource(context.resources, app.nutkin.ui.DemoPhotos.all[idx], o).asImageBitmap()
+            }
+        }
+    }
     val haptics = rememberHaptics()
     val density = androidx.compose.ui.platform.LocalDensity.current
 
@@ -220,7 +236,7 @@ internal fun SortStage(run: Int, done: Boolean, onDone: () -> Unit, onLibrary: (
 
     // à qui va chaque vidéo : les parts de chaque playlist, mélangées une fois pour toutes
     val order = remember {
-        val per = lists.map { (it.share * TOTAL).toInt() }.toMutableList().also { it[0] += TOTAL - it.sum() }
+        val per = app.nutkin.ui.DemoData.counts
         val all = ArrayList<Int>(TOTAL)
         per.forEachIndexed { i, n -> repeat(n) { all += i } }
         all.shuffled(kotlin.random.Random(11))
@@ -229,6 +245,8 @@ internal fun SortStage(run: Int, done: Boolean, onDone: () -> Unit, onLibrary: (
     LaunchedEffect(run) {
         kotlin.random.Random(run + 3).let { rnd ->
             val flights = ArrayList<Flight>()
+            // les photos d'abord (une fraction de seconde), puis le départ
+            androidx.compose.runtime.snapshotFlow { bitmaps.isNotEmpty() }.first { it }
             val t0 = withFrameNanosCompat()
             // une demi-seconde pour que l'écran se pose et que les positions soient mesurées
             val lead = 0.55f
