@@ -278,7 +278,7 @@ class SaveRepository(
     /** Ne dépend jamais du réseau : l'aperçu manquant est complété plus tard par [EnrichWorker]. */
     suspend fun save(draft: Draft, ignoreLimit: Boolean = false): SaveOutcome {
         saves.findByUrl(draft.url)?.let { return SaveOutcome.Duplicate(it.id) }
-        if (!ignoreLimit && !prefs.isPro.value && saves.count() >= FREE_LIMIT) return SaveOutcome.LimitReached
+        if (!ignoreLimit && !prefs.isPro.value && prefs.limitEnabled && saves.count() >= FREE_LIMIT) return SaveOutcome.LimitReached
         ensureCollections()
         val list = draft.places.ifEmpty { listOfNotNull(draft.place?.let { PlaceCandidate.fromPlace(it, PlaceSource.USER, gazetteer()) }) }
         val p = list.firstOrNull()?.let { c -> c.toPlace().let { pl -> pl.copy(address = pl.address.ifBlank { c.details?.address.orEmpty() }) } }

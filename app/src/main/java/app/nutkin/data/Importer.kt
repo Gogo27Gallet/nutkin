@@ -122,7 +122,7 @@ class Importer(
             queue.addAll(fresh)
             val per = s.perPlatform.toMutableMap()
             fresh.forEach { per[it.platform] = (per[it.platform] ?: 0) + 1 }
-            val freeLeft = if (prefs.isPro.value) Int.MAX_VALUE else (FREE_IMPORT - prefs.importedFree).coerceAtLeast(0)
+            val freeLeft = if (prefs.isPro.value || !prefs.limitEnabled) Int.MAX_VALUE else (FREE_IMPORT - prefs.importedFree).coerceAtLeast(0)
             _state.value = s.copy(phase = Phase.RUNNING, total = s.total + fresh.size, perPlatform = per, error = null, locked = (queue.size - freeLeft).coerceAtLeast(0))
             persist()
         }
@@ -164,12 +164,12 @@ class Importer(
         while (true) {
             val next = lock.withLock {
                 val s = _state.value
-                val freeLeft = if (prefs.isPro.value) Int.MAX_VALUE else FREE_IMPORT - prefs.importedFree
+                val freeLeft = if (prefs.isPro.value || !prefs.limitEnabled) Int.MAX_VALUE else FREE_IMPORT - prefs.importedFree
                 if (freeLeft <= 0) {
                     // la suite attend Nutkin Pro
                     _state.value = s.copy(locked = queue.size)
                     null
-                } else queue.removeFirstOrNull()?.also { if (!prefs.isPro.value) prefs.importedFree = prefs.importedFree + 1 }
+                } else queue.removeFirstOrNull()?.also { if (!prefs.isPro.value && prefs.limitEnabled) prefs.importedFree = prefs.importedFree + 1 }
             } ?: break
             ch.send(next)
         }

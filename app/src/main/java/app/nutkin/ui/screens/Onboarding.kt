@@ -132,8 +132,8 @@ private fun decodeGoal(raw: String): Pair<String, String>? =
  * ta bibliothèque se prépare, l'offre. Juste après : l'import de tous tes enregistrés.
  */
 private object P {
-    const val WELCOME = 0; const val NAME = 1; const val GOALS = 2; const val GESTURE = 3
-    const val GLOBE = 4; const val SETUP = 5; const val PAYWALL = 6
+    const val WELCOME = 0; const val NAME = 1; const val SYNC = 2; const val GOALS = 3; const val GESTURE = 4
+    const val GLOBE = 5; const val SETUP = 6; const val PAYWALL = 7
     /** Dernière page avant l'offre (barre de progression). */
     const val LAST = SETUP
 }
@@ -191,7 +191,8 @@ private fun OnboardingPages(vm: OnboardingViewModel, page: Int, forward: Boolean
             val settled = transition.currentState == transition.targetState && transition.targetState == androidx.compose.animation.EnterExitState.Visible
             when (p) {
                 P.WELCOME -> Welcome { go(P.NAME) }
-                P.NAME -> NamePage(vm) { go(P.GOALS) }
+                P.NAME -> NamePage(vm) { go(P.SYNC) }
+                P.SYNC -> SyncPage { go(P.GOALS) }
                 P.GOALS -> Question(
                     vm.name.ifBlank { null }?.let { tr("Qu'est-ce que tu aimes garder, $it ?", "What do you like to save, $it?") } ?: tr("Qu'est-ce que tu aimes garder ?", "What do you like to save?"),
                     tr("Choisis tout ce qui te parle. Je crée tes playlists avec ça.", "Pick everything that speaks to you. I'll build your playlists from it."),
@@ -366,6 +367,31 @@ private fun NamePage(vm: OnboardingViewModel, onNext: () -> Unit) {
 }
 
 
+/** Dès le début, et facultatif : se connecter avec Google (synchro) et sauvegarder sur Drive. « Continuer » passe. */
+@Composable
+private fun SyncPage(onNext: () -> Unit) {
+    val context = LocalContext.current
+    val sync = context.container.sync
+    val state by sync.state.collectAsStateWithLifecycle()
+    val signedIn = state is app.nutkin.data.sync.SyncState.Idle || state is app.nutkin.data.sync.SyncState.Syncing
+    val googleOk = sync.enabled && app.nutkin.BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
+    Page(tr("Continuer", "Continue"), onNext) {
+        Heading(tr("Retrouve tout, partout", "Find everything, everywhere"), tr("Facultatif : connecte Google pour garder tes trouvailles en sécurité et les retrouver sur un autre téléphone.", "Optional: connect Google to keep your finds safe and get them back on another phone."))
+        Spacer(Modifier.height(4.dp))
+        Column(Modifier.fillMaxWidth().enter(300, 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (googleOk) {
+                if (signedIn) Text(tr("✓ Connecté avec Google", "✓ Signed in with Google"), style = NkText.bodyStrong, color = NK.green)
+                else GoogleButton()
+            }
+            DriveEnableButton()
+            Text(
+                tr("Tu peux aussi le faire plus tard, dans Moi. Rien n'est envoyé sans ton accord, et la sauvegarde reste dans un dossier caché de ton Drive.", "You can also do it later, in Me. Nothing is sent without your say-so, and the backup stays in a hidden folder of your Drive."),
+                style = NkText.small, color = NK.muted,
+            )
+        }
+    }
+}
+
 @Composable
 private fun Gesture(vm: OnboardingViewModel, onNext: () -> Unit) {
     val first = vm.goalDefs.first()
@@ -473,52 +499,32 @@ internal fun GlobePage(active: Boolean = true, onNext: () -> Unit) {
     }
 }
 
-/** « Je prépare ta bibliothèque » : les vraies collections apparaissent et se cochent une à une, l'anneau se remplit. */
+/** Tes playlists se créent, puis quelques vidéos d'exemple volent s'y ranger toutes seules : c'est ce que fera l'app. */
 @Composable
 private fun Setup(vm: OnboardingViewModel, onNext: () -> Unit) {
     LaunchedEffect(Unit) { vm.seed() }
-    val rows = vm.goalDefs.map { Triple<String?, String, String>(it.key, it.emoji, it.name) } + Triple(null, DefaultCollections.inbox.emoji, DefaultCollections.inbox.name)
-    var step by remember { mutableIntStateOf(0) }
     val haptics = rememberHaptics()
-    // rapide : juste le temps de voir chaque playlist se cocher (moins de 2 s en tout)
-    LaunchedEffect(Unit) { while (step <= rows.size) { delay(360); step++; if (step <= rows.size) haptics.tick() } }
-    val finished = step > rows.size
-    LaunchedEffect(finished) { if (finished) haptics.success() }
-    val pct = ((step.coerceAtMost(rows.size + 1)) * 100 / (rows.size + 1)).coerceAtMost(100)
-    Box(Modifier.fillMaxSize()) {
-        Page(tr("Continuer", "Continue"), onNext, enabled = finished) {
-            RevealText(if (finished) tr("C'est prêt", "It's ready") else tr("Je prépare ta bibliothèque", "Setting up your library"), NkText.title1, NK.ink)
-            Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                ProgressRing(pct / 100f, finished, Modifier.size(72.dp))
-                CountUp(pct, NkText.stat, NK.ink, suffix = " %", durationMs = 500)
-            }
-            Spacer(Modifier.height(4.dp))
-            rows.forEachIndexed { i, (key, e, n) ->
-                val ok = i < step
-                androidx.compose.animation.AnimatedVisibility(
-                    ok || i == step,
-                    enter = fadeIn(tween(250)) + androidx.compose.animation.slideInVertically(spring(0.7f, Spring.StiffnessLow)) { it / 2 } + scaleIn(spring(0.7f, Spring.StiffnessLow), initialScale = 0.95f),
-                ) {
-                    NkCard(Modifier.fillMaxWidth(), padding = PaddingValues(12.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (key != null) Box(Modifier.size(44.dp).clip(NkShapes.tile)) {
-                                DemoPhoto(Demo.photoFor(key), Modifier.fillMaxSize())
-                                Text(e, fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(2.dp).clip(NkShapes.pill).background(NK.white).padding(horizontal = 2.dp))
-                            } else EmojiTile(e)
-                            Text(n, Modifier.weight(1f), style = NkText.bodyStrong, color = if (ok) NK.ink else NK.faint)
-                            val c by androidx.compose.animation.core.animateFloatAsState(if (ok) 1f else 0f, spring(0.45f, Spring.StiffnessMedium), label = "setup-check")
-                            Box(Modifier.size(26.dp).clip(NkShapes.pill).background(NK.surfaceDeep), contentAlignment = Alignment.Center) {
-                                Box(Modifier.fillMaxSize().graphicsLayer { scaleX = c; scaleY = c }.clip(NkShapes.pill).background(NK.ink), contentAlignment = Alignment.Center) {
-                                    if (ok) DrawCheck(size = 16.dp, stroke = 2.5.dp, delayMs = 60)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+    val defs = vm.goalDefs
+    val spec = remember(defs) {
+        fun photosOf(key: String) = when (key) {
+            "cuisine" -> app.nutkin.ui.DemoPhotos.cuisine
+            "escapades" -> app.nutkin.ui.DemoPhotos.escapades
+            "tables" -> app.nutkin.ui.DemoPhotos.tables
+            "mouvement" -> app.nutkin.ui.DemoPhotos.mouvement
+            "inspirations" -> app.nutkin.ui.DemoPhotos.inspirations
+            else -> app.nutkin.ui.DemoPhotos.style
         }
-        ConfettiBurst(finished, Modifier.fillMaxSize(), origin = Offset(0.25f, 0.2f), count = 40)
+        val lists = defs.map { Pl(it.emoji, it.name, photosOf(it.key)) } + Pl(DefaultCollections.inbox.emoji, DefaultCollections.inbox.name, app.nutkin.ui.DemoPhotos.inspirations)
+        SortSpec(lists, lists.indices.map { if (it == lists.lastIndex) 3 else 9 }, 4.5f)
+    }
+    var done by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
+        SortStage(
+            run = 0, done = done, onDone = { done = true; haptics.success() }, spec = spec,
+            title = { d -> if (d) tr("C'est prêt", "It's ready") else tr("Je range tes premières vidéos", "Sorting your first videos") },
+        ) {
+            NkButton(tr("Continuer", "Continue"), onNext, full = true)
+        }
     }
 }
 

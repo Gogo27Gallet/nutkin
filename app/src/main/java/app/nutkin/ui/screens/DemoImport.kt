@@ -96,7 +96,7 @@ import kotlin.math.sin
  */
 internal enum class DemoPhase { Connect, Connecting, Connected, Running, Done }
 
-private class Pl(val emoji: String, val name: String, val photos: List<Int>)
+internal class Pl(val emoji: String, val name: String, val photos: List<Int>)
 
 /** Dans le même ordre que [app.nutkin.ui.DemoData.cats] : les compteurs de la démo sont ceux de la bibliothèque. */
 private val playlists get() = listOf(
@@ -109,7 +109,11 @@ private val playlists get() = listOf(
 )
 
 private val TOTAL = app.nutkin.ui.DemoData.TOTAL
-private const val DURATION_S = 9f
+
+/** Une animation de rangement : les playlists, combien de vidéos dans chacune, et sa durée. */
+internal class SortSpec(val lists: List<Pl>, val counts: List<Int>, val durationS: Float)
+
+private val demoSpec get() = SortSpec(playlists, app.nutkin.ui.DemoData.counts, 9f)
 
 private class Flight(val start: Float, val to: Int, val photo: Int, val sway: Float, val rot: Float, val dur: Float, val seed: Float)
 
@@ -150,9 +154,13 @@ fun DemoImportScreen(onBack: () -> Unit, onLibrary: () -> Unit, onGlobe: () -> U
                 ) else SortStage(
                     run = run, done = phase == DemoPhase.Done,
                     onDone = { haptics.success(); phase = DemoPhase.Done },
-                    onLibrary = { finish(onLibrary) }, onGlobe = { finish(onGlobe) },
-                    onReplay = { haptics.tick(); run++; phase = DemoPhase.Running },
-                )
+                ) {
+                    NkButton(tr("Voir ma bibliothèque", "See my library"), { finish(onLibrary) }, full = true)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        NkButton(tr("Voir sur le globe", "See on the globe"), { finish(onGlobe) }, size = ButtonSize.Md, variant = ButtonVariant.Secondary)
+                        NkButton(tr("Rejouer", "Replay"), { haptics.tick(); run++; phase = DemoPhase.Running }, size = ButtonSize.Md, variant = ButtonVariant.Ghost, icon = "refresh")
+                    }
+                }
             }
         }
     }
@@ -211,8 +219,17 @@ internal fun ConnectStage(phase: DemoPhase, onConnect: () -> Unit, onStart: () -
 // ---------- 2. le rangement ----------
 
 @Composable
-internal fun SortStage(run: Int, done: Boolean, onDone: () -> Unit, onLibrary: () -> Unit, onGlobe: () -> Unit, onReplay: () -> Unit) {
-    val lists = remember { playlists }
+internal fun SortStage(
+    run: Int, done: Boolean, onDone: () -> Unit,
+    spec: SortSpec = demoSpec,
+    /** Titre au-dessus du compteur (onboarding) ; null = aucun. */
+    title: ((Boolean) -> String?)? = null,
+    /** Ce qui apparaît à la fin de l'animation (boutons). */
+    actions: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val lists = remember(spec) { spec.lists }
+    val total = spec.counts.sum()
+    val durationS = spec.durationS
     val context = androidx.compose.ui.platform.LocalContext.current
     // petites vignettes (1/4 de taille) décodées hors du fil principal : 70 photos, quelques Mo seulement
     val bitmaps by androidx.compose.runtime.produceState<Map<Int, ImageBitmap>>(emptyMap()) {
@@ -235,9 +252,9 @@ internal fun SortStage(run: Int, done: Boolean, onDone: () -> Unit, onLibrary: (
     var canvasRoot by remember(run) { mutableStateOf(Offset.Zero) }
 
     // à qui va chaque vidéo : les parts de chaque playlist, mélangées une fois pour toutes
-    val order = remember {
-        val per = app.nutkin.ui.DemoData.counts
-        val all = ArrayList<Int>(TOTAL)
+    val order = remember(spec) {
+        val per = spec.counts
+        val all = ArrayList<Int>(total)
         per.forEachIndexed { i, n -> repeat(n) { all += i } }
         all.shuffled(kotlin.random.Random(11))
     }
@@ -257,9 +274,9 @@ internal fun SortStage(run: Int, done: Boolean, onDone: () -> Unit, onLibrary: (
                 val now = withFrameNanosCompat()
                 val el = (now - t0) / 1e9f
                 val dt = ((now - prev) / 1e9f).coerceIn(0f, 0.05f); prev = now
-                val x = ((el - lead) / DURATION_S).coerceIn(0f, 1f)
+                val x = ((el - lead) / durationS).coerceIn(0f, 1f)
                 // départ lent (on voit les premières vidéos une à une), plein régime au milieu
-                val target = (TOTAL * (0.3f * x + 0.7f * x * x * (3f - 2f * x))).toInt().coerceAtMost(TOTAL)
+                val target = (total * (0.3f * x + 0.7f * x * x * (3f - 2f * x))).toInt().coerceAtMost(total)
                 while (spawned < target) {
                     val to = order[spawned]
                     val pl = lists[to]
@@ -289,17 +306,20 @@ internal fun SortStage(run: Int, done: Boolean, onDone: () -> Unit, onLibrary: (
     Box(Modifier.fillMaxSize().onGloballyPositioned { canvasRoot = it.positionInRoot() }) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             // le compteur
+            title?.invoke(done)?.let { t ->
+                Text(t, style = NkText.title1, color = NK.ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+            }
             Spacer(Modifier.height(4.dp))
             Text("$landed", style = NkText.stat.copy(fontSize = 84.sp, lineHeight = 86.sp), color = NK.ink)
             AnimatedContent(done, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(150)) }, label = "demo-sub") { d ->
                 Text(
-                    if (d) tr("vidéos rangées", "videos sorted") else tr("sur $TOTAL rangées", "of $TOTAL sorted"),
+                    if (d) tr("vidéos rangées", "videos sorted") else tr("sur $total rangées", "of $total sorted"),
                     style = NkText.bodyLg, color = if (d) NK.ink else NK.muted,
                 )
             }
             Spacer(Modifier.height(14.dp))
             Box(Modifier.fillMaxWidth().height(10.dp).clip(NkShapes.pill).background(NK.surfaceDeep)) {
-                val f = (landed / TOTAL.toFloat()).coerceIn(0f, 1f)
+                val f = (landed / total.toFloat()).coerceIn(0f, 1f)
                 Box(Modifier.fillMaxHeight().fillMaxWidth(max(f, 0.02f)).clip(NkShapes.pill).background(Brush.horizontalGradient(listOf(NK.accent, NK.green))))
             }
             // la source : d'où partent les vidéos
@@ -329,13 +349,7 @@ internal fun SortStage(run: Int, done: Boolean, onDone: () -> Unit, onLibrary: (
             }
             // la suite, quand c'est fini
             AnimatedVisibility(done, enter = fadeIn(tween(400)) + slideInVertically(spring(0.8f, Spring.StiffnessLow)) { it / 3 }) {
-                Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    NkButton(tr("Voir ma bibliothèque", "See my library"), onLibrary, full = true)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        NkButton(tr("Voir sur le globe", "See on the globe"), onGlobe, size = ButtonSize.Md, variant = ButtonVariant.Secondary)
-                        NkButton(tr("Rejouer", "Replay"), onReplay, size = ButtonSize.Md, variant = ButtonVariant.Ghost, icon = "refresh")
-                    }
-                }
+                Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally, content = actions)
             }
         }
         // les vidéos en vol, par-dessus tout
@@ -395,7 +409,7 @@ private fun PlaylistTile(pl: Pl, count: Int, pulse: () -> Float, frame: () -> Lo
                 Spacer(Modifier.weight(1f))
                 Text("$count", style = NkText.title2, color = NK.ink)
             }
-            Text(pl.name, style = NkText.label, color = NK.muted, maxLines = 1)
+            Text(pl.name, style = NkText.small, color = NK.muted, maxLines = 2, lineHeight = 15.sp)
         }
     }
 }

@@ -163,8 +163,9 @@ class ScreenshotTest {
 
     @Test fun o00() = onboarding(0, "welcome")
     @Test fun o01() = onboarding(1, "name")
-    @Test fun o02() = onboarding(2, "goals")
-    @Test fun o03() = onboarding(3, "gesture")
+    @Test fun o02() = onboarding(2, "sync")
+    @Test fun o02g() = onboarding(3, "goals")
+    @Test fun o03() = onboarding(4, "gesture")
     /** Réponses écrites à la main : envie, cachette et difficulté perso. */
     private fun custom(n: Int, name: String) {
         persona()
@@ -173,9 +174,9 @@ class ScreenshotTest {
         container.prefs.pain = "J'oublie pourquoi je l'ai gardée"
         shot("o${"%02d".format(n)}_${name}_perso", light = true) { OnboardingScreen({}, n) }
     }
-    @Test fun o02p() = custom(2, "goals")
-    @Test fun o04() = onboarding(4, "globe")
-    @Test fun o05() = onboarding(5, "setup")
+    @Test fun o02p() = custom(3, "goals")
+    @Test fun o04() = onboarding(5, "globe")
+    @Test fun o05() = onboarding(6, "setup")
 
     private fun demo(at: Int, name: String) { persona(); shot("demo_$name", light = true) {
         Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { ShareDemo(height = 560.dp, frozenAtMs = at) }
@@ -777,8 +778,8 @@ class ScreenshotTest {
 
     @Test fun demo_connect() = shotSteps("demo_connect", 3) { androidx.compose.foundation.layout.Column(Modifier.padding(top = 40.dp)) { ConnectStage(DemoPhase.Connect, {}, {}) } }
     @Test fun demo_connected() = shotSteps("demo_connected", 3) { androidx.compose.foundation.layout.Column(Modifier.padding(top = 40.dp)) { ConnectStage(DemoPhase.Connected, {}, {}) } }
-    @Test fun demo_running() = shotSteps("demo_running", 5) { androidx.compose.foundation.layout.Column(Modifier.padding(top = 40.dp)) { SortStage(1, false, {}, {}, {}, {}) } }
-    @Test fun demo_done() = shotSteps("demo_done", 13) { androidx.compose.foundation.layout.Column(Modifier.padding(top = 40.dp)) { SortStage(1, true, {}, {}, {}, {}) } }
+    @Test fun demo_running() = shotSteps("demo_running", 5) { androidx.compose.foundation.layout.Column(Modifier.padding(top = 40.dp)) { SortStage(1, false, {}) {} } }
+    @Test fun demo_done() = shotSteps("demo_done", 13) { androidx.compose.foundation.layout.Column(Modifier.padding(top = 40.dp)) { SortStage(1, true, {}) {} } }
 }
 
 private fun Modifier.verticalScrollForTest(): Modifier = this

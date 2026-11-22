@@ -56,6 +56,16 @@ class Prefs(context: Context, name: String = "nutkin") {
         get() = sp.getInt("imported_free", 0)
         set(v) = sp.edit().putInt("imported_free", v.coerceAtLeast(0)).apply()
 
+    /** Mode démo (caché : 5 touches sur le numéro de version dans Moi) : exemples, démo, limite gratuite réglable. */
+    var devMode: Boolean
+        get() = sp.getBoolean("dev_mode", false)
+        set(v) = sp.edit().putBoolean("dev_mode", v).apply()
+
+    /** Limite des 30 trouvailles gratuites (écran d'offre dans le partage et l'import) : réglable en mode démo. */
+    var limitEnabled: Boolean
+        get() = sp.getBoolean("limit_enabled", true)
+        set(v) = sp.edit().putBoolean("limit_enabled", v).apply()
+
     /** Carte « Importe tes enregistrés » de l'accueil fermée. */
     var importCardHidden: Boolean
         get() = sp.getBoolean("import_card_hidden", false)

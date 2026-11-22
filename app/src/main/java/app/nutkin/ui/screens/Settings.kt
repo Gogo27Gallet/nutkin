@@ -73,6 +73,8 @@ class SettingsViewModel(private val repo: SaveRepository, private val billing: B
         }
     }
 
+    fun setDev(on: Boolean) { prefs.devMode = on }
+    fun setLimit(on: Boolean) { prefs.limitEnabled = on }
     fun addExamples() { viewModelScope.launch { runCatching { app.nutkin.ui.Examples.addDemo(repo) } } }
     fun removeExamples() { viewModelScope.launch { runCatching { app.nutkin.ui.Examples.remove(repo) } } }
     fun deleteAll(done: () -> Unit) { viewModelScope.launch { repo.deleteEverything(); done() } }
@@ -89,6 +91,9 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit, onImport: () -> U
     var showHow by remember { mutableStateOf(false) }
     var sharingAll by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
+    var devMode by remember { mutableStateOf(context.container.prefs.devMode) }
+    var limitOn by remember { mutableStateOf(context.container.prefs.limitEnabled) }
+    var versionTaps by remember { mutableStateOf(0) }
     val stats by vm.stats.collectAsStateWithLifecycle()
     val firstCollection by vm.firstCollection.collectAsStateWithLifecycle()
     val ui = context.uiPrefs
@@ -113,6 +118,14 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit, onImport: () -> U
         Group(tr("Apparence", "Appearance"), Modifier.enter(100)) { ThemePicker(ui.themeMode, { ui.themeMode = it }) }
         Group(tr("Langue", "Language"), Modifier.enter(105)) { LanguagePicker(ui.language, { ui.language = it }) }
         Group(tr("Bien démarrer", "Getting started"), Modifier.enter(120)) {
+            SettingRow(tr("Importer mes enregistrés", "Import my saved posts"), tr("TikTok, Instagram, YouTube, Pinterest : tout rangé d'un coup", "TikTok, Instagram, YouTube, Pinterest: all sorted in one go"), emoji = "📦", onClick = onImport)
+            SettingRow(tr("Comment ranger", "How to save"), tr("Revoir le geste Partager, Nutkin", "See the Share, Nutkin move again"), emoji = "👆", onClick = { showHow = true })
+            SettingRow(tr("Revoir les astuces", "Show tips again"), tr("La carte des premiers pas et les conseils dans l'app", "The getting-started card and the tips in the app"), emoji = "💡", onClick = {
+                ui.replayTips(); vm.message.value = tr("Les astuces reviendront au bon endroit.", "Tips will come back in the right places.")
+            })
+            SettingRow(tr("Invite un ami", "Invite a friend"), tr("Partage Nutkin à quelqu'un qui garde tout en favoris", "Share Nutkin with someone who bookmarks everything"), emoji = "💌", last = true, onClick = { inviteFriend(context) })
+        }
+        if (devMode) Group(tr("Mode démo", "Demo mode"), Modifier.enter(0)) {
             SettingRow(tr("Ajouter des exemples", "Add examples"), tr("412 trouvailles rangées dans tes playlists, avec photos et lieux", "412 finds sorted into your playlists, with photos and places"), emoji = "➕", onClick = {
                 vm.addExamples(); vm.message.value = tr("Ajout des exemples… ça prend quelques secondes.", "Adding examples… this takes a few seconds.")
             })
@@ -120,12 +133,14 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit, onImport: () -> U
                 vm.removeExamples(); vm.message.value = tr("Exemples retirés.", "Examples removed.")
             })
             SettingRow(tr("Démo : tout ranger d'un coup", "Demo: sort everything at once"), tr("Pour filmer : Connecter, Démarrer, c'est rangé", "For filming: Connect, Start, done"), emoji = "🎬", onClick = onDemo)
-            SettingRow(tr("Importer mes enregistrés", "Import my saved posts"), tr("TikTok, Instagram, YouTube, Pinterest : tout rangé d'un coup", "TikTok, Instagram, YouTube, Pinterest: all sorted in one go"), emoji = "📦", onClick = onImport)
-            SettingRow(tr("Comment ranger", "How to save"), tr("Revoir le geste Partager, Nutkin", "See the Share, Nutkin move again"), emoji = "👆", onClick = { showHow = true })
-            SettingRow(tr("Revoir les astuces", "Show tips again"), tr("La carte des premiers pas et les conseils dans l'app", "The getting-started card and the tips in the app"), emoji = "💡", onClick = {
-                ui.replayTips(); vm.message.value = tr("Les astuces reviendront au bon endroit.", "Tips will come back in the right places.")
-            })
-            SettingRow(tr("Invite un ami", "Invite a friend"), tr("Partage Nutkin à quelqu'un qui garde tout en favoris", "Share Nutkin with someone who bookmarks everything"), emoji = "💌", last = true, onClick = { inviteFriend(context) })
+            SettingRow(
+                tr("Limite des 30 vidéos : ${if (limitOn) "activée" else "désactivée"}", "30-video limit: ${if (limitOn) "on" else "off"}"),
+                if (limitOn) tr("Touche pour la désactiver : plus d'écran d'offre dans le partage ni l'import", "Tap to turn it off: no more offer screen in sharing or import")
+                else tr("Touche pour la réactiver", "Tap to turn it back on"),
+                emoji = if (limitOn) "🔒" else "🔓",
+                onClick = { limitOn = !limitOn; vm.setLimit(limitOn) },
+            )
+            SettingRow(tr("Quitter le mode démo", "Leave demo mode"), tr("Cache cette section", "Hides this section"), emoji = "🙈", last = true, onClick = { devMode = false; vm.setDev(false) })
         }
         Group(tr("Abonnement", "Subscription"), Modifier.enter(140)) { SettingRow(tr("Restaurer mes achats", "Restore purchases"), tr("Retrouve ton abonnement Google Play", "Get your Google Play subscription back"), emoji = "🧾", last = true, onClick = vm::restore) }
         AiGroup(Modifier.enter(160), onSignIn = { scope.launch { scroll.animateScrollTo(syncY) } })
@@ -141,7 +156,17 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit, onImport: () -> U
             style = NkText.small, color = NK.muted, modifier = Modifier.enter(260),
         )
         if (message != null) Text(message!!, style = NkText.body, color = NK.green)
-        Text(tr("Nutkin ${app.nutkin.BuildConfig.VERSION_NAME} · Lieux © OpenStreetMap", "Nutkin ${app.nutkin.BuildConfig.VERSION_NAME} · Places © OpenStreetMap"), style = NkText.caption, color = NK.faint)
+        // 5 touches sur le numéro de version : le mode démo (exemples, démo à filmer, limite gratuite) apparaît
+        Text(
+            tr("Nutkin ${app.nutkin.BuildConfig.VERSION_NAME} · Lieux © OpenStreetMap", "Nutkin ${app.nutkin.BuildConfig.VERSION_NAME} · Places © OpenStreetMap"), style = NkText.caption, color = NK.faint,
+            modifier = Modifier.clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {
+                versionTaps++
+                if (versionTaps >= 5) {
+                    versionTaps = 0; devMode = !devMode; vm.setDev(devMode)
+                    vm.message.value = if (devMode) tr("Mode démo activé.", "Demo mode on.") else tr("Mode démo masqué.", "Demo mode hidden.")
+                }
+            },
+        )
     }
     if (confirmWipe) ConfirmSheet(
         tr("Tout supprimer ?", "Delete everything?"), tr("Trouvailles, playlists et lieux seront effacés de ce téléphone. Impossible de revenir en arrière.", "Finds, playlists and places will be erased from this phone. This can't be undone."),
@@ -312,8 +337,8 @@ private fun LanguagePicker(value: String?, onChange: (String?) -> Unit) {
     val haptics = rememberHaptics()
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(null to tr("Automatique", "Automatic"), "fr" to "Français", "en" to "English").forEach { (code, label) ->
-                NkChip(label, code == value, { haptics.tick(); onChange(code) })
+            listOf(null to "Auto", "fr" to "Français", "en" to "English").forEach { (code, label) ->
+                NkChip(label, code == value, { haptics.tick(); onChange(code) }, Modifier.weight(1f))
             }
         }
         Text(
@@ -436,7 +461,7 @@ private fun SettingRow(title: String, subtitle: String, danger: Boolean = false,
 
 /** « Continuer avec Google » : un tap sur son compte Google, aucune saisie (Credential Manager). */
 @Composable
-private fun GoogleButton() {
+internal fun GoogleButton() {
     val context = LocalContext.current
     val sync = context.container.sync
     val scope = rememberCoroutineScope()
@@ -475,25 +500,7 @@ private fun DriveGroup(modifier: Modifier) {
     val status by drive.status.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(drive.enabled) }
-    var pending by remember { mutableStateOf<((String) -> Unit)?>(null) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
-        val token = runCatching { com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(res.data).accessToken }.getOrNull()
-        val then = pending; pending = null
-        if (token != null) then?.invoke(token) else drive.set(app.nutkin.data.DriveBackup.Status.Idle)
-    }
-    /** Jeton Drive : directement si déjà autorisé, sinon la feuille de Google. */
-    fun withToken(then: (String) -> Unit) {
-        drive.set(app.nutkin.data.DriveBackup.Status.Working(tr("Connexion à Google Drive…", "Connecting to Google Drive…")))
-        com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(context).authorize(drive.request())
-            .addOnSuccessListener { r ->
-                val pi = r.pendingIntent
-                if (r.hasResolution() && pi != null) { pending = then; launcher.launch(androidx.activity.result.IntentSenderRequest.Builder(pi.intentSender).build()) }
-                else r.accessToken?.let(then)
-            }
-            .addOnFailureListener {
-                drive.set(app.nutkin.data.DriveBackup.Status.Failed(tr("Google Drive n'est pas encore activé pour Nutkin.", "Google Drive isn't enabled for Nutkin yet.")))
-            }
-    }
+    val withToken = rememberDriveToken()
     Group(tr("Sauvegarde", "Backup"), modifier) {
         val last = drive.lastBackupAt
         if (!enabled) {
@@ -529,4 +536,48 @@ private fun DriveGroup(modifier: Modifier) {
         }
         if (text != null) Text(text, style = NkText.small, color = color, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
     }
+}
+
+/** Jeton Drive : directement si déjà autorisé, sinon la feuille de Google. Rend la fonction « avec jeton, fais… ». */
+@Composable
+internal fun rememberDriveToken(): ((String) -> Unit) -> Unit {
+    val context = LocalContext.current
+    val drive = context.container.drive
+    var pending by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
+        val token = runCatching { com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(res.data).accessToken }.getOrNull()
+        val then = pending; pending = null
+        if (token != null) then?.invoke(token) else drive.set(app.nutkin.data.DriveBackup.Status.Idle)
+    }
+    return { then ->
+        drive.set(app.nutkin.data.DriveBackup.Status.Working(tr("Connexion à Google Drive…", "Connecting to Google Drive…")))
+        com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(context).authorize(drive.request())
+            .addOnSuccessListener { r ->
+                val pi = r.pendingIntent
+                if (r.hasResolution() && pi != null) { pending = then; launcher.launch(androidx.activity.result.IntentSenderRequest.Builder(pi.intentSender).build()) }
+                else r.accessToken?.let(then)
+            }
+            .addOnFailureListener {
+                drive.set(app.nutkin.data.DriveBackup.Status.Failed(tr("Google Drive n'est pas encore activé pour Nutkin.", "Google Drive isn't enabled for Nutkin yet.")))
+            }
+    }
+}
+
+/** « Sauvegarder sur Google Drive » : un tap, puis la sauvegarde part toute seule chaque jour (onboarding et Moi). */
+@Composable
+internal fun DriveEnableButton() {
+    val context = LocalContext.current
+    val drive = context.container.drive
+    val status by drive.status.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var enabled by remember { mutableStateOf(drive.enabled) }
+    val withToken = rememberDriveToken()
+    if (enabled) {
+        Text(tr("✓ Sauvegarde Google Drive activée", "✓ Google Drive backup on"), style = NkText.bodyStrong, color = NK.green)
+    } else {
+        NkButton(tr("Sauvegarder sur Google Drive", "Back up to Google Drive"), {
+            withToken { t -> scope.launch { drive.enableAndBackup(t); enabled = true } }
+        }, full = true, variant = ButtonVariant.Secondary, icon = "save_alt")
+    }
+    (status as? app.nutkin.data.DriveBackup.Status.Failed)?.let { Text(it.text, style = NkText.small, color = NK.red) }
 }

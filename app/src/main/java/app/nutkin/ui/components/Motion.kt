@@ -128,19 +128,24 @@ object EnterGate {
 fun Modifier.enter(delayMs: Int = 0, from: Dp = 22.dp): Modifier = composed {
     if (LocalReducedMotion.current) return@composed Modifier
     var played by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    val skip = remember { EnterGate.scrolling() }
-    if (skip && !played) played = true
+    // arrivé en défilant : un tout petit fondu (pas de décalage, pas de montée), jamais d'attente
+    val quick = remember { EnterGate.scrolling() }
     val a = remember { Animatable(if (played) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (played) return@LaunchedEffect
-        delay(minOf((delayMs * 0.5f).toLong(), EnterGate.MAX_DELAY_MS))
-        played = true
-        a.animateTo(1f, spring(0.78f, Spring.StiffnessMediumLow))
+        if (quick) {
+            played = true
+            a.animateTo(1f, tween(170))
+        } else {
+            delay(minOf((delayMs * 0.5f).toLong(), EnterGate.MAX_DELAY_MS))
+            played = true
+            a.animateTo(1f, spring(0.78f, Spring.StiffnessMediumLow))
+        }
     }
     graphicsLayer {
         alpha = a.value.coerceIn(0f, 1f)
-        translationY = (1f - a.value) * from.toPx() * 0.8f
-        val sc = 0.97f + 0.03f * a.value
+        if (!quick) translationY = (1f - a.value) * from.toPx() * 0.8f
+        val sc = (if (quick) 0.985f else 0.97f) + (if (quick) 0.015f else 0.03f) * a.value
         scaleX = sc; scaleY = sc
     }
 }
