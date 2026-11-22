@@ -67,6 +67,14 @@ import com.mapbox.maps.plugin.gestures.addOnMapClickListener
 import com.mapbox.maps.plugin.gestures.addOnMoveListener
 import com.mapbox.maps.plugin.gestures.OnMoveListener
 import com.mapbox.maps.plugin.gestures.gestures
+import com.mapbox.maps.plugin.scalebar.scalebar
+import com.mapbox.maps.plugin.compass.compass
+import com.mapbox.maps.plugin.logo.logo
+import com.mapbox.maps.plugin.attribution.attribution
+import com.mapbox.maps.extension.style.layers.addLayerAbove
+import com.mapbox.maps.extension.style.layers.addLayerAt
+import com.mapbox.maps.extension.style.layers.generated.rasterLayer
+import com.mapbox.maps.extension.style.sources.generated.rasterSource
 import com.mapbox.android.gestures.MoveGestureDetector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -101,6 +109,8 @@ internal fun NativeGlobeMap(
     onSelect: (String?) -> Unit,
     controller: MapController,
     modifier: Modifier = Modifier,
+    ornamentsBottomDp: Float = 0f,
+    ornamentsLeftDp: Float = 8f,
 ) {
     val context = LocalContext.current
     val select by rememberUpdatedState(onSelect)
@@ -112,6 +122,19 @@ internal fun NativeGlobeMap(
         MapView(context, MapInitOptions(context, cameraOptions = start, styleUri = Style.SATELLITE_STREETS))
     }
     val map = mapView.mapboxMap
+    // pas d'échelle ni de boussole Mapbox (l'app a sa boussole) ; logo et crédits en bas, à côté du bouton « i »
+    remember(mapView) {
+        runCatching {
+            mapView.scalebar.enabled = false
+            mapView.compass.enabled = false
+            val dp = context.resources.displayMetrics.density
+            mapView.logo.marginBottom = ornamentsBottomDp * dp
+            mapView.logo.marginLeft = ornamentsLeftDp * dp
+            mapView.attribution.marginBottom = ornamentsBottomDp * dp
+            mapView.attribution.marginLeft = ornamentsLeftDp * dp + 92 * dp
+        }
+        true
+    }
 
     DisposableEffect(mapView) {
         state.attach(map, controller) { select(it) }
@@ -162,6 +185,7 @@ internal class GlobeState(private val context: Context) {
             val b = ev.cameraState.bearing.toFloat()
             if (kotlin.math.abs((controller?.bearing ?: 0f) - b) > 0.5f) controller?.bearing = b
         }
+        cancels += m.subscribeStyleImageMissing { ev -> clusterImage(ev.imageId) }
         cancels += m.subscribeMapIdle { if (!touched && spinAllowed && !spinning) spin() }
         m.addOnMapClickListener { p -> onClick(p); true }
         m.addOnMoveListener(object : OnMoveListener {
@@ -184,6 +208,16 @@ internal class GlobeState(private val context: Context) {
                 spaceColor(Color.rgb(4, 8, 18)); starIntensity(0.65)
             })
         }
+        if (!style.styleSourceExists("nk-sat")) runCatching {
+            // La source satellite du style utilise l'API « v4 », refusée sur ce compte (gris à l'écran) : on prend la même
+            // imagerie par l'API « Styles », posée juste au-dessus de la couche d'origine, sous les routes et les noms.
+            style.addSource(rasterSource("nk-sat") {
+                tiles(listOf("https://api.mapbox.com/styles/v1/mapbox/satellite-v9/tiles/512/{z}/{x}/{y}@2x?access_token=" + BuildConfig.MAPBOX_TOKEN))
+                tileSize(512); maxzoom(19)
+            })
+            val sat = rasterLayer("nk-sat-l", "nk-sat") { rasterFadeDuration(120.0) }
+            if (style.styleLayerExists("satellite")) style.addLayerAbove(sat, "satellite") else style.addLayerAt(sat, 1)
+        }
         if (!style.styleSourceExists(NativeGlobe.SRC)) {
             style.addSource(geoJsonSource(NativeGlobe.SRC) {
                 featureCollection(FeatureCollection.fromFeatures(emptyList()))
@@ -201,18 +235,12 @@ internal class GlobeState(private val context: Context) {
             })
             style.addLayer(symbolLayer(NativeGlobe.L_CLUSTER, NativeGlobe.SRC) {
                 filter(Expression.has("point_count"))
-                iconImage(Expression.concat(Expression.literal("nk-p-"), Expression.toString(Expression.get("ci"))))
-                iconSize(1.12); iconAllowOverlap(true); iconIgnorePlacement(true); iconAnchor(IconAnchor.BOTTOM)
-            })
-            style.addLayer(circleLayer(NativeGlobe.L_BADGE, NativeGlobe.SRC) {
-                filter(Expression.has("point_count"))
-                circleRadius(12.0); circleColor(Color.WHITE); circleTranslate(listOf(24.0, -60.0))
-            })
-            style.addLayer(symbolLayer(NativeGlobe.L_COUNT, NativeGlobe.SRC) {
-                filter(Expression.has("point_count"))
-                textField(Expression.toString(Expression.get("point_count_abbreviated")))
-                textFont(listOf("DIN Pro Bold", "Arial Unicode MS Bold")); textSize(12.0); textColor(Color.rgb(17, 17, 17))
-                textTranslate(listOf(24.0, -60.0)); textAllowOverlap(true); textIgnorePlacement(true)
+                // la pastille du nombre est dessinée DANS l'image du groupe : elle ne peut plus se décaler
+                iconImage(Expression.concat(
+                    Expression.literal("nk-c-"), Expression.toString(Expression.get("ci")),
+                    Expression.literal("-"), Expression.toString(Expression.get("point_count")),
+                ))
+                iconAllowOverlap(true); iconIgnorePlacement(true); iconAnchor(IconAnchor.BOTTOM)
             })
             style.addLayer(symbolLayer(NativeGlobe.L_PINS, NativeGlobe.SRC) {
                 filter(Expression.not(Expression.has("point_count")))
@@ -235,6 +263,7 @@ internal class GlobeState(private val context: Context) {
     suspend fun setPins(list: List<MapPin>) {
         val style = map?.style ?: run { pins = list; return }
         pins = list
+        if (list.map { it.key } != pins.map { it.key }) { photos.clear(); clusterIds.clear() }
         list.forEachIndexed { i, p ->
             val id = "nk-p-$i"
             if (images[p.key] != "e:$id" && images[p.key] != "p:$id") {
@@ -253,7 +282,26 @@ internal class GlobeState(private val context: Context) {
             val s = map?.style ?: return
             s.addImage(id, drawPin(bmp, p.emoji, false))
             images[p.key] = "p:$id"
+            photos[i] = bmp
+            // les groupes déjà dessinés avec l'emoji de ce lieu prennent sa photo
+            clusterIds.filter { it.startsWith("nk-c-$i-") }.forEach { cid -> clusterImage(cid, force = true) }
         }
+    }
+
+    private val photos = HashMap<Int, Bitmap>()
+    private val clusterIds = HashSet<String>()
+
+    /** « nk-c-<rang de la photo>-<nombre> » : la photo du lieu le plus récent du groupe, pastille blanche avec le nombre. */
+    private fun clusterImage(id: String, force: Boolean = false) {
+        if (!id.startsWith("nk-c-")) return
+        val parts = id.removePrefix("nk-c-").split('-')
+        val rank = parts.getOrNull(0)?.toDoubleOrNull()?.toInt() ?: return
+        val count = parts.getOrNull(1)?.toDoubleOrNull()?.toInt() ?: return
+        val style = map?.style ?: return
+        if (!force && style.hasStyleImage(id)) return
+        val pin = pins.getOrNull(rank)
+        runCatching { style.addImage(id, drawPin(photos[rank], pin?.emoji.orEmpty(), true, count)) }
+        clusterIds += id
     }
 
     private fun features(list: List<MapPin>) = FeatureCollection.fromFeatures(list.mapIndexed { i, p ->
@@ -274,8 +322,8 @@ internal class GlobeState(private val context: Context) {
         val m = map ?: return
         val s = m.pixelForCoordinate(p)
         val r = 28.0 * density
-        val box = ScreenBox(ScreenCoordinate(s.x - r, s.y - r * 1.6), ScreenCoordinate(s.x + r, s.y + r * 0.4))
-        m.queryRenderedFeatures(RenderedQueryGeometry(box), RenderedQueryOptions(listOf(NativeGlobe.L_PINS, NativeGlobe.L_CLUSTER, NativeGlobe.L_BADGE), null)) { res ->
+        val box = ScreenBox(ScreenCoordinate(s.x - r, s.y - r), ScreenCoordinate(s.x + r, s.y + r))
+        m.queryRenderedFeatures(RenderedQueryGeometry(box), RenderedQueryOptions(listOf(NativeGlobe.L_PINS, NativeGlobe.L_CLUSTER), null)) { res ->
             val f = res.value?.firstOrNull()?.queriedFeature?.feature
             if (f == null) { if (selected != null) onSelect(null); return@queryRenderedFeatures }
             if (f.hasProperty("point_count")) {
@@ -352,15 +400,16 @@ internal class GlobeState(private val context: Context) {
 
     // ---------- dessin des épingles : photo ronde (ou emoji) dans une goutte blanche avec ombre ----------
 
-    private fun drawPin(photo: Bitmap?, emoji: String, big: Boolean): Bitmap {
+    private fun drawPin(photo: Bitmap?, emoji: String, big: Boolean, count: Int = 0): Bitmap {
         val d = density
-        val size = (if (big) 64 else 54) * d
-        val w = size + 8 * d
-        val h = size + 16 * d
+        val size = (if (big) 62 else 54) * d
+        val badgeR = if (count > 0) 13 * d else 0f
+        val w = size + 8 * d + badgeR
+        val h = size + 16 * d + badgeR * 0.6f
         val bmp = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        val cx = w / 2
-        val cy = 4 * d + size / 2
+        val cx = (size + 8 * d) / 2
+        val cy = 4 * d + badgeR * 0.6f + size / 2
         val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; setShadowLayer(5 * d, 0f, 2 * d, Color.argb(110, 0, 0, 0)) }
         // la pointe
         val tip = android.graphics.Path().apply {
@@ -381,6 +430,19 @@ internal class GlobeState(private val context: Context) {
             val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = inner * 1.05f; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT }
             val fm = t.fontMetrics
             c.drawText(emoji.ifBlank { "📍" }, cx, cy - (fm.ascent + fm.descent) / 2, t)
+        }
+        if (count > 0) {
+            // pastille blanche en haut à droite, nombre en noir
+            val bx = cx + size / 2 - 4 * d
+            val by = cy - size / 2 + 4 * d
+            c.drawCircle(bx, by, badgeR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; setShadowLayer(3 * d, 0f, 1 * d, Color.argb(90, 0, 0, 0)) })
+            val label = if (count > 99) "99+" else count.toString()
+            val t = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(17, 17, 17); textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD
+                textSize = if (label.length > 2) 9.5f * d else 12.5f * d
+            }
+            val fm = t.fontMetrics
+            c.drawText(label, bx, by - (fm.ascent + fm.descent) / 2, t)
         }
         return bmp
     }

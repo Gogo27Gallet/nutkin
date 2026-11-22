@@ -97,37 +97,51 @@ fun rememberHaptics(): Haptics {
 }
 
 /**
- * Fenêtre des entrées en scène : seulement juste après l'ouverture d'un écran. Ce qui arrive ensuite (en faisant défiler
- * une liste, en revenant sur un onglet) est là tout de suite : on ne fait jamais attendre quelqu'un qui fait défiler.
+ * Les entrées en scène jouent normalement (ouverture d'un écran, données qui arrivent), SAUF pendant un défilement :
+ * un élément qui arrive parce qu'on fait défiler est là tout de suite, on ne fait jamais attendre quelqu'un qui scrolle.
  */
 object EnterGate {
-    @Volatile var openUntil = 0L
-    /** À appeler quand un écran s'ouvre (changement de destination). */
-    fun screenOpened() { openUntil = android.os.SystemClock.uptimeMillis() + WINDOW_MS }
-    const val WINDOW_MS = 650L
+    @Volatile var lastScrollAt = 0L
+    const val SCROLL_MS = 450L
     /** Plafond du décalage d'une cascade : même le dernier bloc est là en moins d'un quart de seconde. */
     const val MAX_DELAY_MS = 220L
+    fun screenOpened() { lastScrollAt = 0L }
+    fun scrolling() = android.os.SystemClock.uptimeMillis() - lastScrollAt < SCROLL_MS
+
+    /** À poser à la racine : repère tous les défilements de l'app (listes, grilles, pages). */
+    val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            if (available.y != 0f) lastScrollAt = android.os.SystemClock.uptimeMillis()
+            return androidx.compose.ui.geometry.Offset.Zero
+        }
+        override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+            lastScrollAt = android.os.SystemClock.uptimeMillis() + 600   // la liste file encore après le lâcher
+            return androidx.compose.ui.unit.Velocity.Zero
+        }
+    }
 }
 
 /**
- * Entrée en scène : l'élément monte et apparaît, après [delayMs] (plafonné). Joué une seule fois, et seulement pendant la
- * fenêtre d'ouverture de l'écran ([EnterGate]) : un élément de liste qui arrive en défilant est affiché aussitôt.
+ * Entrée en scène : l'élément monte et apparaît, après [delayMs] (plafonné). Joué une seule fois ; jamais pendant un
+ * défilement ([EnterGate]).
  */
 fun Modifier.enter(delayMs: Int = 0, from: Dp = 22.dp): Modifier = composed {
     if (LocalReducedMotion.current) return@composed Modifier
     var played by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    val late = remember { android.os.SystemClock.uptimeMillis() > EnterGate.openUntil }
-    if (late && !played) played = true
+    val skip = remember { EnterGate.scrolling() }
+    if (skip && !played) played = true
     val a = remember { Animatable(if (played) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (played) return@LaunchedEffect
         delay(minOf((delayMs * 0.5f).toLong(), EnterGate.MAX_DELAY_MS))
         played = true
-        a.animateTo(1f, spring(0.82f, Spring.StiffnessMedium))
+        a.animateTo(1f, spring(0.78f, Spring.StiffnessMediumLow))
     }
     graphicsLayer {
         alpha = a.value.coerceIn(0f, 1f)
-        translationY = (1f - a.value) * from.toPx() * 0.6f
+        translationY = (1f - a.value) * from.toPx() * 0.8f
+        val sc = 0.97f + 0.03f * a.value
+        scaleX = sc; scaleY = sc
     }
 }
 

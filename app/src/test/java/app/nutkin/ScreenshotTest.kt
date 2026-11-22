@@ -764,6 +764,22 @@ class ScreenshotTest {
     @Test fun import_running() { val st = importState(false); shot("import_running") { Column(Modifier.padding(top = 40.dp)) { ImportRunning(st) } } }
     @Test fun import_done() { val st = importState(true); shot("import_done") { Column(Modifier.padding(top = 40.dp)) { ImportDone(st, {}, {}, {}, {}) } } }
     @Test fun import_start_en() = english { import_start() }
+
+    // ---------- démo à filmer ----------
+
+    private fun shotSteps(name: String, steps: Int, content: @Composable () -> Unit) {
+        assumeTrue(System.getProperty("shots") == "true" || System.getenv("SHOTS") == "true")
+        NK.light = true
+        rule.mainClock.autoAdvance = false
+        rule.setContent { NutkinTheme { Box(Modifier.fillMaxSize().background(NK.canvas)) { content() } } }
+        repeat(steps) { Thread.sleep(250); idle(0); rule.mainClock.advanceTimeBy(1_000) }
+        rule.onRoot().captureRoboImage("build/shots/$name.png")
+    }
+
+    @Test fun demo_connect() = shotSteps("demo_connect", 3) { androidx.compose.foundation.layout.Column(Modifier.padding(top = 40.dp)) { ConnectStage(DemoPhase.Connect, {}, {}) } }
+    @Test fun demo_connected() = shotSteps("demo_connected", 3) { androidx.compose.foundation.layout.Column(Modifier.padding(top = 40.dp)) { ConnectStage(DemoPhase.Connected, {}, {}) } }
+    @Test fun demo_running() = shotSteps("demo_running", 5) { androidx.compose.foundation.layout.Column(Modifier.padding(top = 40.dp)) { SortStage(1, false, {}, {}, {}, {}) } }
+    @Test fun demo_done() = shotSteps("demo_done", 13) { androidx.compose.foundation.layout.Column(Modifier.padding(top = 40.dp)) { SortStage(1, true, {}, {}, {}, {}) } }
 }
 
 private fun Modifier.verticalScrollForTest(): Modifier = this

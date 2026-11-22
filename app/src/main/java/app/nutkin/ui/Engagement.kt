@@ -169,7 +169,7 @@ object Examples {
         Ex("roadtrip", "escapades", Platform.YouTube, tr("Road trip sur la côte basque", "Road trip along the Basque coast"), tr("Cinq étapes entre Biarritz et Saint-Jean-de-Luz #roadtrip", "Five stops between Biarritz and Saint-Jean-de-Luz #roadtrip"), tr("@petitsvoyages", "@littletrips"), Place("Biarritz", "France", 43.4832, -1.5586)),
     )
 
-    fun photoRes(save: SaveEntity): Int? = if (!save.isExample) null else when (save.url.removePrefix(PREFIX)) {
+    fun photoRes(save: SaveEntity): Int? = if (!save.isExample) null else when (save.url.removePrefix(PREFIX).substringBefore('-')) {
         "pasta" -> R.drawable.nk_photo_pasta
         "lisbon" -> R.drawable.nk_photo_lisbon
         "table" -> R.drawable.nk_photo_table
@@ -196,6 +196,59 @@ object Examples {
 
     suspend fun remove(repo: SaveRepository) {
         repo.observeAll().first().filter { it.isExample }.forEach { repo.delete(it.id) }
+    }
+
+    private data class Dm(val photo: String, val slug: String, val platform: Platform, val title: String, val author: String, val place: Place)
+
+    /** Pour la démo : une bibliothèque bien remplie (30 lieux sur tous les continents, vraies photos), retirable d'un tap. */
+    private val world get() = listOf(
+        Dm("table", "tables", Platform.TikTok, tr("Le meilleur ramen de Tokyo", "The best ramen in Tokyo"), "@tokyofoodie", Place("Tokyo", "Japon", 35.6762, 139.6503)),
+        Dm("lisbon", "escapades", Platform.Instagram, tr("Kyoto en 4 jours", "Kyoto in 4 days"), "@petitsvoyages", Place("Kyoto", "Japon", 35.0116, 135.7681)),
+        Dm("pasta", "cuisine", Platform.TikTok, tr("La vraie carbonara", "The real carbonara"), "@nonnaroma", Place("Rome", "Italie", 41.9028, 12.4964)),
+        Dm("roadtrip", "escapades", Platform.YouTube, tr("Road trip en Islande", "Iceland road trip"), "@nordictrips", Place("Reykjavik", "Islande", 64.1466, -21.9426)),
+        Dm("coffee", "inspirations", Platform.Instagram, tr("Café de spécialité à Melbourne", "Specialty coffee in Melbourne"), "@flatwhite", Place("Melbourne", "Australie", -37.8136, 144.9631)),
+        Dm("table", "tables", Platform.TikTok, tr("Brunch à Brooklyn", "Brooklyn brunch"), "@nycbites", Place("New York", "États-Unis", 40.6782, -73.9442)),
+        Dm("lisbon", "escapades", Platform.TikTok, tr("Marrakech en 48 h", "Marrakech in 48 hours"), "@medina.diary", Place("Marrakech", "Maroc", 31.6295, -7.9811)),
+        Dm("pasta", "cuisine", Platform.TikTok, tr("Pad thaï en 10 minutes", "10-minute pad thai"), "@streetkitchen", Place("Bangkok", "Thaïlande", 13.7563, 100.5018)),
+        Dm("roadtrip", "escapades", Platform.YouTube, tr("Big Sur, la route de rêve", "Big Sur, the dream drive"), "@westcoastdrives", Place("Big Sur", "États-Unis", 36.2704, -121.8081)),
+        Dm("table", "tables", Platform.Instagram, tr("Les tapas de Barcelone", "Barcelona tapas"), "@bcnfood", Place("Barcelone", "Espagne", 41.3874, 2.1686)),
+        Dm("lisbon", "escapades", Platform.Instagram, tr("Istanbul : l'itinéraire parfait", "Istanbul: the perfect itinerary"), "@bosphorus", Place("Istanbul", "Turquie", 41.0082, 28.9784)),
+        Dm("coffee", "inspirations", Platform.TikTok, tr("Le café caché de Vienne", "Vienna's hidden café"), "@wienkaffee", Place("Vienne", "Autriche", 48.2082, 16.3738)),
+        Dm("pasta", "cuisine", Platform.TikTok, tr("Tacos al pastor maison", "Homemade tacos al pastor"), "@tacoslocos", Place("Mexico", "Mexique", 19.4326, -99.1332)),
+        Dm("run", "mouvement", Platform.YouTube, tr("Courir à Central Park", "Running Central Park"), "@runnyc", Place("New York", "États-Unis", 40.7829, -73.9654)),
+        Dm("style", "style", Platform.Instagram, tr("Looks de Copenhague", "Copenhagen looks"), "@nordicstyle", Place("Copenhague", "Danemark", 55.6761, 12.5683)),
+        Dm("lisbon", "escapades", Platform.TikTok, tr("Le Cap en 5 jours", "Cape Town in 5 days"), "@capetownlife", Place("Le Cap", "Afrique du Sud", -33.9249, 18.4241)),
+        Dm("table", "tables", Platform.TikTok, tr("Dîner coréen à Séoul", "Korean dinner in Seoul"), "@seoulbites", Place("Séoul", "Corée du Sud", 37.5665, 126.9780)),
+        Dm("roadtrip", "escapades", Platform.YouTube, tr("La côte amalfitaine en van", "Amalfi coast by van"), "@vanlifeitaly", Place("Amalfi", "Italie", 40.6340, 14.6027)),
+        Dm("pasta", "cuisine", Platform.TikTok, tr("Gnocchis maison", "Homemade gnocchi"), "@nonnaroma", Place("Naples", "Italie", 40.8518, 14.2681)),
+        Dm("coffee", "inspirations", Platform.Instagram, tr("Flat white à Londres", "Flat white in London"), "@ldncafe", Place("Londres", "Royaume-Uni", 51.5074, -0.1278)),
+        Dm("style", "style", Platform.TikTok, tr("Tenues d'été à Lisbonne", "Summer outfits in Lisbon"), "@lisbonstyle", Place("Lisbonne", "Portugal", 38.7223, -9.1393)),
+        Dm("table", "tables", Platform.Instagram, tr("Un bar à vins caché à Porto", "A hidden wine bar in Porto"), "@portowine", Place("Porto", "Portugal", 41.1579, -8.6291)),
+        Dm("run", "mouvement", Platform.TikTok, tr("Le plus beau trail de Chamonix", "Chamonix's best trail"), "@trailmontblanc", Place("Chamonix", "France", 45.9237, 6.8694)),
+        Dm("lisbon", "escapades", Platform.YouTube, tr("Prague en 3 jours", "Prague in 3 days"), "@europetrips", Place("Prague", "Tchéquie", 50.0755, 14.4378)),
+        Dm("roadtrip", "escapades", Platform.TikTok, tr("Patagonie : le road trip", "Patagonia road trip"), "@ruta40", Place("El Calafate", "Argentine", -50.3375, -72.2647)),
+        Dm("table", "tables", Platform.TikTok, tr("Street food à Hanoï", "Hanoi street food"), "@vietfoodtour", Place("Hanoï", "Vietnam", 21.0285, 105.8542)),
+        Dm("pasta", "cuisine", Platform.TikTok, tr("Poulet rôti en 40 minutes", "40-minute roast chicken"), "@cuisinefacile", Place("Lyon", "France", 45.7640, 4.8357)),
+        Dm("style", "style", Platform.Instagram, tr("Une garde-robe en 12 pièces", "A 12-piece wardrobe"), "@minimalcloset", Place("Paris", "France", 48.8566, 2.3522)),
+        Dm("lisbon", "escapades", Platform.TikTok, tr("Bali : les spots à ne pas rater", "Bali: spots you can't miss"), "@baliguide", Place("Ubud", "Indonésie", -8.5069, 115.2625)),
+        Dm("coffee", "inspirations", Platform.Instagram, tr("Les cafés de Mexico", "Mexico City cafés"), "@cdmxcafe", Place("Mexico", "Mexique", 19.4284, -99.1676)),
+    )
+
+    /** Remplit la bibliothèque de démonstration (en plus des exemples habituels) : 37 trouvailles réparties sur le globe. */
+    suspend fun addDemo(repo: SaveRepository) {
+        if (repo.observeAll().first().any { it.isExample }) return
+        add(repo)
+        val cols = repo.collectionList()
+        world.reversed().forEachIndexed { i, d ->
+            repo.save(
+                Draft(
+                    url = PREFIX + d.photo + "-" + (i + 1), platform = d.platform, title = d.title, caption = "", author = d.author,
+                    collectionId = cols.firstOrNull { it.slug == d.slug }?.id, place = d.place, metaStatus = MetaStatus.DONE,
+                    createdAt = System.currentTimeMillis() - (i + 1) * 3_600_000L * 5,
+                ),
+                ignoreLimit = true,
+            )
+        }
     }
 }
 

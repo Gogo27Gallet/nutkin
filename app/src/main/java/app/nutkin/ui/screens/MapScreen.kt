@@ -195,6 +195,8 @@ fun MapScreenContent(
             MapSurface(
                 pins = pins, selectedKey = selected?.key,
                 onSelect = { haptics.tick(); onSelect(it) }, controller = controller, dark = dark,
+                // logo et crédits de la carte : à droite du bouton « i », au-dessus de la barre de navigation
+                ornamentsBottomDp = (navBarClearance() - 14.dp).value + 12f, ornamentsLeftDp = 76f,
                 modifier = if (mapHeight > 0) Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(with(density0) { mapHeight.toDp() })
                 else Modifier.fillMaxSize(),
             )

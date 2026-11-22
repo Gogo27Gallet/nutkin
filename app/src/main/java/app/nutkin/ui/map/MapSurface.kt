@@ -126,6 +126,9 @@ fun MapSurface(
     modifier: Modifier = Modifier,
     /** false : pendant le démarrage, juste le fond « espace » (pas le globe en points), ex. dans l'onboarding. */
     dottedPlaceholder: Boolean = true,
+    /** Espace (dp) laissé en bas pour le logo et les crédits de la carte (barre de navigation, boutons). */
+    ornamentsBottomDp: Float = 0f,
+    ornamentsLeftDp: Float = 8f,
 ) {
     val context = LocalContext.current
     val mode = LocalMapMode.current
@@ -136,7 +139,7 @@ fun MapSurface(
         if (mode == MapMode.Fallback) controller.status = MapStatus.Ready
     }
     if (mode == MapMode.Native && NativeGlobe.enabled) {
-        NativeGlobeMap(pins, selectedKey, onSelect, controller, modifier)
+        NativeGlobeMap(pins, selectedKey, onSelect, controller, modifier, ornamentsBottomDp, ornamentsLeftDp)
     } else if (native) {
         WebMap(pins, selectedKey, onSelect, controller, dark, onFail = { controller.status = MapStatus.Offline }, modifier = modifier, dottedPlaceholder = dottedPlaceholder)
     } else {

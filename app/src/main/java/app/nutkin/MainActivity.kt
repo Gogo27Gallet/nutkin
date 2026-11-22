@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -105,6 +106,7 @@ private object Route {
     const val DETAIL = "detail/{id}"
     const val PAYWALL = "paywall"
     const val IMPORT = "import"
+    const val DEMO = "demo"
 }
 
 // getters : les intitulés suivent la langue de l'interface
@@ -176,7 +178,7 @@ private fun NutkinNav() {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(NK.canvas)) {
+    Box(Modifier.fillMaxSize().background(NK.canvas).nestedScroll(app.nutkin.ui.components.EnterGate.connection)) {
         NavHost(
             nav, startDestination = start, modifier = Modifier.fillMaxSize(),
             enterTransition = { fadeIn() + slideInHorizontally { it / 12 } },
@@ -202,6 +204,13 @@ private fun NutkinNav() {
                     onMap = { id -> nav.navigate(if (id != null) "map?focus=$id" else Route.MAP_TAB) },
                     onTool = { t -> nav.tool(t, 0L) },
                     onImport = { nav.navigate(Route.IMPORT) { launchSingleTop = true } },
+                )
+            }
+            composable(Route.DEMO) {
+                DemoImportScreen(
+                    onBack = { nav.popBackStack() },
+                    onLibrary = { if (!nav.popBackStack(Route.HOME, false)) nav.navigate(Route.HOME) },
+                    onGlobe = { nav.navigate(Route.MAP_TAB) { popUpTo(Route.HOME) { saveState = false }; launchSingleTop = true } },
                 )
             }
             composable(Route.IMPORT) {
@@ -248,6 +257,7 @@ private fun NutkinNav() {
                 SettingsScreen(
                     onPaywall = { nav.navigate(Route.PAYWALL) },
                     onImport = { nav.navigate(Route.IMPORT) { launchSingleTop = true } },
+                    onDemo = { nav.navigate(Route.DEMO) { launchSingleTop = true } },
                     onWiped = { leftOnboarding = false; nav.navigate(Route.ONBOARDING) { popUpTo(0) { inclusive = true } } },
                 )
             }

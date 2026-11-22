@@ -63,36 +63,62 @@ import app.nutkin.ui.theme.NkText
 import coil.compose.AsyncImage
 
 /** Les quatre réseaux : couleur, glyphe, page où demander ses données, et ce qu'il faut cocher. */
-private data class Source(val platform: Platform, val name: String, val color: Brush, val glyph: String, val url: String, val how: String)
+private data class Source(val platform: Platform, val name: String, val color: Brush, val logo: Int, val url: String, val how: String)
 
 private val sources get() = listOf(
     Source(
-        Platform.TikTok, "TikTok", Brush.linearGradient(listOf(Color(0xFF25F4EE), Color(0xFF111111), Color(0xFFFE2C55))), "♪",
+        Platform.TikTok, "TikTok", androidx.compose.ui.graphics.SolidColor(Color(0xFF000000)), app.nutkin.R.drawable.ic_brand_tiktok,
         "https://www.tiktok.com/setting/download-your-data",
         tr("Profil → ☰ → Paramètres → Compte → Télécharger tes données. Format JSON.", "Profile → ☰ → Settings → Account → Download your data. JSON format."),
     ),
     Source(
-        Platform.Instagram, "Instagram", Brush.linearGradient(listOf(Color(0xFFFEDA75), Color(0xFFFA7E1E), Color(0xFFD62976), Color(0xFF962FBF), Color(0xFF4F5BD5))), "◎",
+        Platform.Instagram, "Instagram", InstaGradient, app.nutkin.R.drawable.ic_brand_instagram,
         "https://accountscenter.instagram.com/info_and_permissions/dyi/",
         tr("Télécharger tes informations → Certaines informations → « Enregistré ». Format JSON.", "Download your information → Some of your information → “Saved”. JSON format."),
     ),
     Source(
-        Platform.YouTube, "YouTube", Brush.linearGradient(listOf(Color(0xFFFF0000), Color(0xFFCC0000))), "▶",
+        Platform.YouTube, "YouTube", Brush.linearGradient(listOf(Color(0xFFFF0000), Color(0xFFCC0000))), app.nutkin.R.drawable.ic_brand_youtube,
         "https://takeout.google.com/settings/takeout/custom/youtube",
         tr("Google Takeout → YouTube → « playlists » (dont À regarder plus tard).", "Google Takeout → YouTube → “playlists” (including Watch later)."),
     ),
     Source(
-        Platform.Pinterest, "Pinterest", Brush.linearGradient(listOf(Color(0xFFE60023), Color(0xFFB8001C))), "P",
+        Platform.Pinterest, "Pinterest", Brush.linearGradient(listOf(Color(0xFFE60023), Color(0xFFB8001C))), app.nutkin.R.drawable.ic_brand_pinterest,
         "https://www.pinterest.com/settings/privacy",
         tr("Paramètres → Confidentialité et données → Demander tes données.", "Settings → Privacy and data → Request your data."),
     ),
 )
 
 @Composable
+internal fun PlatformGlyph(platform: Platform, size: androidx.compose.ui.unit.Dp = 44.dp) {
+    sources.firstOrNull { it.platform == platform }?.let { PlatformGlyph(it, size) }
+}
+
+@Composable
 private fun PlatformGlyph(s: Source, size: androidx.compose.ui.unit.Dp = 44.dp) {
-    Box(Modifier.size(size).clip(NkShapes.tile).background(s.color), contentAlignment = Alignment.Center) {
-        Text(s.glyph, color = Color.White, fontSize = (size.value * 0.48f).sp, fontWeight = FontWeight.Black)
+    val painter = androidx.compose.ui.res.painterResource(s.logo)
+    val icon = size * 0.56f
+    @Composable
+    fun mark(tint: Color, dx: androidx.compose.ui.unit.Dp = 0.dp, dy: androidx.compose.ui.unit.Dp = 0.dp) = androidx.compose.foundation.Image(
+        painter, s.name, Modifier.offset(dx, dy).size(icon), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint),
+    )
+    Box(Modifier.size(size).clip(androidx.compose.foundation.shape.RoundedCornerShape(size * 0.26f)).background(s.color), contentAlignment = Alignment.Center) {
+        if (s.platform == Platform.TikTok) {
+            // comme l'icône de TikTok : la note blanche avec ses deux reflets décalés, cyan et rouge, sur fond noir
+            val o = size * 0.035f
+            mark(Color(0xFF25F4EE), -o, -o)
+            mark(Color(0xFFFE2C55), o, o)
+        }
+        mark(Color.White)
     }
+}
+
+/** Le dégradé d'Instagram : jaune en bas à gauche vers violet en haut à droite. */
+private val InstaGradient = object : androidx.compose.ui.graphics.ShaderBrush() {
+    override fun createShader(size: androidx.compose.ui.geometry.Size) = androidx.compose.ui.graphics.RadialGradientShader(
+        center = androidx.compose.ui.geometry.Offset(size.width * 0.28f, size.height * 1.05f), radius = size.maxDimension * 1.25f,
+        colors = listOf(Color(0xFFFFDD55), Color(0xFFFF543E), Color(0xFFC837AB), Color(0xFF6A3FD0)),
+        colorStops = listOf(0f, 0.35f, 0.7f, 1f),
+    )
 }
 
 /**
@@ -201,7 +227,7 @@ internal fun ImportStart(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.enter(0, 10.dp), horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
+        Row(Modifier.enter(0, 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             sources.forEach { PlatformGlyph(it, 52.dp) }
         }
         Text(tr("Tous tes enregistrés, rangés d'un coup", "All your saved posts, sorted in one go"), style = NkText.title1, color = NK.ink, modifier = Modifier.semantics { heading() }.enter(60, 10.dp))
@@ -478,7 +504,7 @@ fun ImportHomeCard(state: Importer.State, onOpen: () -> Unit, onDismiss: () -> U
         modifier.fillMaxWidth().clip(NkShapes.card).background(NK.surface).clickable(onClick = onOpen).padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy((-14).dp)) { sources.forEach { PlatformGlyph(it, 30.dp) } }
+        Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) { sources.forEach { PlatformGlyph(it, 28.dp) } }
         Column(Modifier.weight(1f)) {
             Text(
                 when {
