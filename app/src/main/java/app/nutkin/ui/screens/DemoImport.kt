@@ -275,9 +275,8 @@ internal fun SortStage(run: Int, done: Boolean, onDone: () -> Unit, onLibrary: (
             Text("$landed", style = NkText.stat.copy(fontSize = 84.sp, lineHeight = 86.sp), color = NK.ink)
             AnimatedContent(done, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(150)) }, label = "demo-sub") { d ->
                 Text(
-                    if (d) tr("vidéos rangées en ${DURATION_S.roundToInt()} secondes ✨", "videos sorted in ${DURATION_S.roundToInt()} seconds ✨")
-                    else tr("sur $TOTAL rangées", "of $TOTAL sorted"),
-                    style = NkText.bodyLg, color = if (d) NK.accent else NK.muted,
+                    if (d) tr("vidéos rangées", "videos sorted") else tr("sur $TOTAL rangées", "of $TOTAL sorted"),
+                    style = NkText.bodyLg, color = if (d) NK.ink else NK.muted,
                 )
             }
             Spacer(Modifier.height(14.dp))

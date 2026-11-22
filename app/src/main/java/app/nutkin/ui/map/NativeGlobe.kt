@@ -127,6 +127,14 @@ internal fun NativeGlobeMap(
         runCatching {
             mapView.scalebar.enabled = false
             mapView.compass.enabled = false
+            // navigation libre : tourner, incliner (jusqu'à voir l'horizon et l'espace au-dessus du globe), zoomer, inertie
+            mapView.gestures.apply {
+                pitchEnabled = true; rotateEnabled = true; scrollEnabled = true; pinchToZoomEnabled = true
+                doubleTapToZoomInEnabled = true; doubleTouchToZoomOutEnabled = true; quickZoomEnabled = true
+                simultaneousRotateAndPinchToZoomEnabled = true; pinchScrollEnabled = true
+                scrollDecelerationEnabled = true; rotateDecelerationEnabled = true; pinchToZoomDecelerationEnabled = true
+            }
+            mapView.mapboxMap.setBounds(com.mapbox.maps.CameraBoundsOptions.Builder().minPitch(0.0).maxPitch(85.0).minZoom(0.6).build())
             val dp = context.resources.displayMetrics.density
             mapView.logo.marginBottom = ornamentsBottomDp * dp
             mapView.logo.marginLeft = ornamentsLeftDp * dp
@@ -277,8 +285,19 @@ internal class GlobeState(private val context: Context) {
             if (map == null) return
             val id = "nk-p-$i"
             if (images[p.key] == "p:$id") continue
-            val saveId = p.photo?.removePrefix(ThumbPathHandler.PREFIX)?.toLongOrNull() ?: continue
-            val bmp = withContext(Dispatchers.IO) { runCatching { thumbs.bitmap(saveId) }.getOrNull() } ?: continue
+            val bmp = withContext(Dispatchers.IO) {
+                runCatching {
+                    val ph = p.photo
+                    if (ph != null && ph.startsWith("res:")) {
+                        // photo embarquée (exemples de l'onboarding)
+                        val raw = android.graphics.BitmapFactory.decodeResource(context.resources, ph.removePrefix("res:").toInt())
+                        ThumbPathHandler.centerSquare(raw, ThumbPathHandler.SIZE)
+                    } else {
+                        val saveId = ph?.removePrefix(ThumbPathHandler.PREFIX)?.toLongOrNull()
+                        saveId?.let { thumbs.bitmap(it) }
+                    }
+                }.getOrNull()
+            } ?: continue
             val s = map?.style ?: return
             s.addImage(id, drawPin(bmp, p.emoji, false))
             images[p.key] = "p:$id"

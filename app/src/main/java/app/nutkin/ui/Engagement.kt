@@ -236,7 +236,9 @@ object Examples {
 
     /** Remplit la bibliothèque de démonstration (en plus des exemples habituels) : 37 trouvailles réparties sur le globe. */
     suspend fun addDemo(repo: SaveRepository) {
-        if (repo.observeAll().first().any { it.isExample }) return
+        // repart toujours d'une base propre : ajouter deux fois ne double rien
+        remove(repo)
+        repo.ensureCollections()
         add(repo)
         val cols = repo.collectionList()
         world.reversed().forEachIndexed { i, d ->

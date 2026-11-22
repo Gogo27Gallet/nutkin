@@ -174,9 +174,8 @@ class ScreenshotTest {
         shot("o${"%02d".format(n)}_${name}_perso", light = true) { OnboardingScreen({}, n) }
     }
     @Test fun o02p() = custom(2, "goals")
-    @Test fun o04() = onboarding(4, "autosort")
-    @Test fun o05() = onboarding(5, "globe")
-    @Test fun o06() = onboarding(6, "setup")
+    @Test fun o04() = onboarding(4, "globe")
+    @Test fun o05() = onboarding(5, "setup")
 
     private fun demo(at: Int, name: String) { persona(); shot("demo_$name", light = true) {
         Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { ShareDemo(height = 560.dp, frozenAtMs = at) }

@@ -248,9 +248,6 @@ fun MapScreenContent(
                 MapRoundButton("info", tr("Sources de la carte", "Map sources"), { credits = true }, small = true)
                 Spacer(Modifier.weight(1f))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (controller.status == MapStatus.Ready && app.nutkin.ui.map.LocalMapMode.current == app.nutkin.ui.map.MapMode.Native) {
-                        MapRoundButton(if (controller.tilted) "map" else "location_city", if (controller.tilted) tr("Vue du dessus", "Top view") else tr("Vue inclinée", "Tilted view"), { haptics.tick(); controller.toggleTilt() })
-                    }
                     if (all.isNotEmpty()) MapRoundButton("zoom_out_map", tr("Recentrer sur mes lieux", "Fit my places"), { haptics.tick(); onSelect(null); controller.fit(visible.ifEmpty { all }.map { it.lat!! to it.lon!! }) })
                     MapRoundButton("my_location", tr("Ma position", "My location"), locate)
                 }

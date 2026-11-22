@@ -33,6 +33,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import app.nutkin.ui.map.MapPin
@@ -131,8 +132,8 @@ private fun decodeGoal(raw: String): Pair<String, String>? =
  * ta bibliothèque se prépare, l'offre. Juste après : l'import de tous tes enregistrés.
  */
 private object P {
-    const val WELCOME = 0; const val NAME = 1; const val GOALS = 2; const val GESTURE = 3; const val AUTOSORT = 4
-    const val GLOBE = 5; const val SETUP = 6; const val PAYWALL = 7
+    const val WELCOME = 0; const val NAME = 1; const val GOALS = 2; const val GESTURE = 3
+    const val GLOBE = 4; const val SETUP = 5; const val PAYWALL = 6
     /** Dernière page avant l'offre (barre de progression). */
     const val LAST = SETUP
 }
@@ -207,8 +208,7 @@ private fun OnboardingPages(vm: OnboardingViewModel, page: Int, forward: Boolean
                         withEmoji = true,
                     ) { text, emoji -> vm.addCustomGoal(text, emoji) }
                 }
-                P.GESTURE -> Gesture(vm) { go(P.AUTOSORT) }
-                P.AUTOSORT -> AutoSort(vm) { go(P.GLOBE) }
+                P.GESTURE -> Gesture(vm) { go(P.GLOBE) }
                 P.GLOBE -> GlobePage(active = settled) { go(P.SETUP) }
                 else -> Setup(vm) { go(P.PAYWALL) }
             }
@@ -370,23 +370,13 @@ private fun NamePage(vm: OnboardingViewModel, onNext: () -> Unit) {
 private fun Gesture(vm: OnboardingViewModel, onNext: () -> Unit) {
     val first = vm.goalDefs.first()
     Page(tr("Continuer", "Continue"), onNext) {
-        Heading(tr("Un geste, et c'est rangé", "One move, and it's sorted"), tr("Dans n'importe quelle app : Partager, Nutkin, ta playlist.", "In any app: Share, Nutkin, your playlist."))
+        Heading(tr("Partage, c'est rangé", "Share, and it's sorted"), tr("Dans n'importe quelle app : Partager, Nutkin. L'IA choisit la playlist toute seule, tu n'as rien à faire.", "In any app: Share, Nutkin. The AI picks the playlist by itself, you do nothing."))
         Box(Modifier.fillMaxWidth().padding(top = 4.dp).enter(380, 28.dp), contentAlignment = Alignment.Center) {
             ShareDemo(height = 390.dp, emoji = first.emoji, collection = first.name, goalKey = first.key)
         }
     }
 }
 
-
-@Composable
-private fun AutoSort(vm: OnboardingViewModel, onNext: () -> Unit) {
-    val first = vm.goalDefs.first()
-    Page(tr("Continuer", "Continue"), onNext) {
-        Heading(tr("Il range tout seul", "It sorts by itself"), tr("Un #recette dans la légende, un lieu cité : Nutkin comprend et classe pour toi.", "A #recipe in the caption, a place mentioned: Nutkin gets it and files it for you."))
-        Spacer(Modifier.height(12.dp))
-        AutoSortDemo(emoji = first.emoji, playlist = first.name, modifier = Modifier.enter(380, 20.dp), goalKey = first.key)
-    }
-}
 
 private class GlobeExample(val pin: GlobePin, val photo: Int, val title: String, val place: String)
 
@@ -400,25 +390,22 @@ private val globeExamples get() = listOf(
 )
 
 /**
- * Le globe d'exemple fait seul le tour des trouvailles (il vise chaque épingle et montre sa fiche),
- * jusqu'à ce qu'on le touche : il est alors à toi, comme dans l'app.
+ * Le globe d'exemple, en grand et plein écran, derrière le titre : il fait seul le tour des trouvailles (il vise chaque
+ * épingle et montre sa fiche) jusqu'à ce qu'on le touche, puis il est à toi : tourner, incliner, zoomer, comme dans l'app.
  */
 @Composable
 internal fun GlobePage(active: Boolean = true, onNext: () -> Unit) {
-    // le vrai globe 3D de la carte (MapLibre), avec les mêmes épingles ; repli sur le globe dessiné sans WebGL
-    val pins = remember { globeExamples.map { MapPin("ex${it.pin.id}", it.pin.lat, it.pin.lon, it.pin.emoji, it.title, it.place) } }
+    val pins = remember { globeExamples.map { MapPin("ex${it.pin.id}", it.pin.lat, it.pin.lon, it.pin.emoji, it.title, it.place, photo = "res:${it.photo}") } }
     val controller = remember { app.nutkin.ui.map.MapController() }
     var selected by remember { mutableStateOf<Long?>(null) }
     var touched by remember { mutableStateOf(false) }
     val haptics = rememberHaptics()
-    // le globe 3D est là : un petit tic, une fois
     val globeReady = controller.status == app.nutkin.ui.map.MapStatus.Ready
     LaunchedEffect(globeReady, active) { if (globeReady && active) haptics.tick() }
-    // Le tour ne tourne que sur la page posée : il s'arrête dès qu'on la quitte (et pendant la transition),
-    // sinon il continuait de viser des épingles et d'animer la fiche sous la page suivante.
+    // Le tour ne tourne que sur la page posée, et s'arrête dès qu'on touche le globe.
     LaunchedEffect(touched, active) {
         if (touched || !active) return@LaunchedEffect
-        delay(1_600)
+        delay(1_800)
         var i = 0
         while (true) {
             val e = globeExamples[i % globeExamples.size]
@@ -426,51 +413,65 @@ internal fun GlobePage(active: Boolean = true, onNext: () -> Unit) {
             delay(3_600); i++
         }
     }
-    Page(tr("Continuer", "Continue"), onNext) {
-        Heading(tr("Tes lieux, sur un globe", "Your places, on a globe"), tr("Chaque vidéo avec un lieu devient une épingle. Touche-la pour retrouver la vidéo, ouvrir Google Maps, y aller.", "Every video with a place becomes a pin. Tap it to find the video, open Google Maps, get there."))
-        // un doigt posé sur le globe arrête la visite guidée : il est à toi (vu avant la WebView, sans rien lui prendre)
-        Box(
-            Modifier.fillMaxWidth().height(330.dp).enter(350, 20.dp).clip(NkShapes.sheet).pointerInput(Unit) {
-                awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); touched = true }
+    Box(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            // un doigt posé arrête la visite guidée (vu avant la carte, sans rien lui prendre)
+            awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); touched = true }
+        },
+    ) {
+        app.nutkin.ui.map.MapSurface(
+            pins = pins, selectedKey = selected?.let { "ex$it" }, controller = controller, dark = !NK.light, modifier = Modifier.fillMaxSize(), dottedPlaceholder = false,
+            ornamentsBottomDp = 150f, ornamentsLeftDp = 8f,
+            onSelect = { key ->
+                touched = true; haptics.tick()
+                selected = key?.removePrefix("ex")?.toLongOrNull()
+                globeExamples.firstOrNull { it.pin.id == selected }?.let { controller.flyTo(it.pin.lat, it.pin.lon, 4.2) }
             },
+        )
+        // titre par-dessus le globe (fondu en haut pour rester lisible)
+        Column(
+            Modifier.align(Alignment.TopStart).fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(NK.canvas, NK.canvas.copy(alpha = 0.85f), NK.canvas.copy(alpha = 0f))))
+                .padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            app.nutkin.ui.map.MapSurface(
-                pins = pins, selectedKey = selected?.let { "ex$it" }, controller = controller, dark = !NK.light, modifier = Modifier.fillMaxSize(), dottedPlaceholder = false,
-                onSelect = { key ->
-                    touched = true; haptics.tick()
-                    selected = key?.removePrefix("ex")?.toLongOrNull()
-                    globeExamples.firstOrNull { it.pin.id == selected }?.let { controller.flyTo(it.pin.lat, it.pin.lon, 4.2) }
-                },
-            )
-
+            RevealText(tr("Tes lieux, sur un globe", "Your places, on a globe"), NkText.title1, NK.ink, delayMs = 80)
+            Text(tr("Chaque vidéo avec un lieu devient une épingle. Tourne, incline, zoome : il est à toi.", "Every video with a place becomes a pin. Spin it, tilt it, zoom: it's yours."), style = NkText.body, color = NK.muted)
         }
-        val ex = globeExamples.firstOrNull { it.pin.id == selected }
-        AnimatedContent(
-            ex, Modifier.fillMaxWidth().heightIn(min = 92.dp),
-            transitionSpec = {
-                (fadeIn(tween(220)) + androidx.compose.animation.slideInVertically(spring(0.75f, Spring.StiffnessLow)) { it / 3 } + scaleIn(spring(0.7f, Spring.StiffnessLow), initialScale = 0.96f)) togetherWith
-                    (fadeOut(tween(140)) + scaleOut(tween(160), targetScale = 0.98f))
-            },
-            label = "globe-card",
-        ) { e ->
-            if (e == null) Text(tr("Glisse pour tourner, pince pour zoomer.", "Drag to spin, pinch to zoom."), Modifier.fillMaxWidth().padding(top = 12.dp), style = NkText.small, color = NK.muted, textAlign = TextAlign.Center)
-            else Row(
-                Modifier.fillMaxWidth().softShadow(NkShapes.card, 10.dp).clip(NkShapes.card).background(NK.paper).padding(10.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                DemoPhoto(e.photo, Modifier.size(width = 54.dp, height = 70.dp).clip(NkShapes.tile), alive = true)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(e.title, style = NkText.bodyStrong, color = NK.ink, maxLines = 2)
-                    Text("📍 ${e.place}", style = NkText.small, color = NK.accent, maxLines = 1)
-                }
-                Box(Modifier.size(40.dp).clip(NkShapes.pill).background(NK.ink), contentAlignment = Alignment.Center) {
-                    NkIcon("near_me", size = 20.dp, tint = NK.onInk)
+        // en bas : la fiche de l'épingle visée, puis le bouton
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = bottomInset(), top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val ex = globeExamples.firstOrNull { it.pin.id == selected }
+            AnimatedContent(
+                ex, Modifier.fillMaxWidth().heightIn(min = 92.dp),
+                transitionSpec = {
+                    (fadeIn(tween(220)) + androidx.compose.animation.slideInVertically(spring(0.75f, Spring.StiffnessLow)) { it / 3 } + scaleIn(spring(0.7f, Spring.StiffnessLow), initialScale = 0.96f)) togetherWith
+                        (fadeOut(tween(140)) + scaleOut(tween(160), targetScale = 0.98f))
+                },
+                label = "globe-card",
+            ) { e ->
+                if (e == null) Box(Modifier.fillMaxWidth().heightIn(min = 92.dp), contentAlignment = Alignment.Center) {
+                    Text(tr("Glisse pour tourner, pince pour zoomer, deux doigts pour incliner.", "Drag to spin, pinch to zoom, two fingers to tilt."), Modifier.clip(NkShapes.pill).background(NK.paper.copy(alpha = 0.9f)).padding(horizontal = 14.dp, vertical = 8.dp), style = NkText.small, color = NK.muted, textAlign = TextAlign.Center)
+                } else Row(
+                    Modifier.fillMaxWidth().softShadow(NkShapes.card, 10.dp).clip(NkShapes.card).background(NK.paper).padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    DemoPhoto(e.photo, Modifier.size(width = 54.dp, height = 70.dp).clip(NkShapes.tile), alive = true)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(e.title, style = NkText.bodyStrong, color = NK.ink, maxLines = 2)
+                        Text("📍 ${e.place}", style = NkText.small, color = NK.accent, maxLines = 1)
+                    }
+                    Box(Modifier.size(40.dp).clip(NkShapes.pill).background(NK.ink), contentAlignment = Alignment.Center) {
+                        NkIcon("near_me", size = 20.dp, tint = NK.onInk)
+                    }
                 }
             }
+            NkButton(tr("Continuer", "Continue"), onNext, full = true)
         }
     }
 }
-
 
 /** « Je prépare ta bibliothèque » : les vraies collections apparaissent et se cochent une à une, l'anneau se remplit. */
 @Composable

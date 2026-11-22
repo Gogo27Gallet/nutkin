@@ -73,6 +73,8 @@ class SettingsViewModel(private val repo: SaveRepository, private val billing: B
         }
     }
 
+    fun addExamples() { viewModelScope.launch { runCatching { app.nutkin.ui.Examples.addDemo(repo) } } }
+    fun removeExamples() { viewModelScope.launch { runCatching { app.nutkin.ui.Examples.remove(repo) } } }
     fun deleteAll(done: () -> Unit) { viewModelScope.launch { repo.deleteEverything(); done() } }
 }
 
@@ -111,7 +113,13 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit, onImport: () -> U
         Group(tr("Apparence", "Appearance"), Modifier.enter(100)) { ThemePicker(ui.themeMode, { ui.themeMode = it }) }
         Group(tr("Langue", "Language"), Modifier.enter(105)) { LanguagePicker(ui.language, { ui.language = it }) }
         Group(tr("Bien démarrer", "Getting started"), Modifier.enter(120)) {
-            SettingRow(tr("Démo : tout ranger en 9 s", "Demo: sort everything in 9 s"), tr("Pour filmer : Connecter, Démarrer, c'est rangé", "For filming: Connect, Start, done"), emoji = "🎬", onClick = onDemo)
+            SettingRow(tr("Ajouter des exemples", "Add examples"), tr("37 trouvailles rangées dans tes playlists, avec photos et lieux", "37 finds sorted into your playlists, with photos and places"), emoji = "➕", onClick = {
+                vm.addExamples(); vm.message.value = tr("Exemples ajoutés dans tes playlists.", "Examples added to your playlists.")
+            })
+            SettingRow(tr("Retirer les exemples", "Remove examples"), tr("Tes vraies trouvailles ne bougent pas", "Your real finds stay untouched"), emoji = "➖", onClick = {
+                vm.removeExamples(); vm.message.value = tr("Exemples retirés.", "Examples removed.")
+            })
+            SettingRow(tr("Démo : tout ranger d'un coup", "Demo: sort everything at once"), tr("Pour filmer : Connecter, Démarrer, c'est rangé", "For filming: Connect, Start, done"), emoji = "🎬", onClick = onDemo)
             SettingRow(tr("Importer mes enregistrés", "Import my saved posts"), tr("TikTok, Instagram, YouTube, Pinterest : tout rangé d'un coup", "TikTok, Instagram, YouTube, Pinterest: all sorted in one go"), emoji = "📦", onClick = onImport)
             SettingRow(tr("Comment ranger", "How to save"), tr("Revoir le geste Partager, Nutkin", "See the Share, Nutkin move again"), emoji = "👆", onClick = { showHow = true })
             SettingRow(tr("Revoir les astuces", "Show tips again"), tr("La carte des premiers pas et les conseils dans l'app", "The getting-started card and the tips in the app"), emoji = "💡", onClick = {

@@ -65,7 +65,7 @@ class OnboardingFlowTest {
             NutkinTheme {
                 var done by remember { mutableStateOf(false) }
                 Box(Modifier.fillMaxSize().background(NK.canvas)) {
-                    if (!done) OnboardingScreen(onDone = { doneCalls++; done = true; NK.light = false }, startPage = 5)
+                    if (!done) OnboardingScreen(onDone = { doneCalls++; done = true; NK.light = false }, startPage = 4)
                     else HomeScreen({}, {}, {}, {}, {}, {})
                 }
             }
