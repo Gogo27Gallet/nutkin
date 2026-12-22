@@ -45,11 +45,23 @@ public enum MetadataParser {
             }
             return nil
         }
-        var title = meta("og:title")
+        var title = meta("og:title").flatMap { isGeneric($0) ? nil : $0 }
         if title == nil, let a = html.range(of: "<title>", options: .caseInsensitive), let b = html.range(of: "</title>", options: .caseInsensitive), a.upperBound < b.lowerBound {
-            title = unescape(String(html[a.upperBound..<b.lowerBound])).trimmingCharacters(in: .whitespacesAndNewlines)
+            let t = unescape(String(html[a.upperBound..<b.lowerBound])).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !isGeneric(t) { title = t }
         }
-        return Metadata(title: title ?? meta("og:description"), author: meta("author"), image: meta("og:image"))
+        let description = meta("og:description").flatMap { isGeneric($0) ? nil : $0 }
+        return Metadata(title: title ?? description, author: meta("author"), image: meta("og:image"))
+    }
+
+    /// Les titres de page qui ne disent rien de la vidéo (accueil du réseau, mur de connexion), comme sur Android.
+    static func isGeneric(_ t: String) -> Bool {
+        let n = TextFold.fold(t).trimmingCharacters(in: CharacterSet(charactersIn: " .•"))
+        let exact: Set<String> = ["instagram", "tiktok", "youtube", "connexion", "log in", "login", "se connecter", "reddit", "x", "facebook",
+                                  "pinterest", "snapchat", "threads", "linkedin", "twitch", "vimeo", "spotify", "soundcloud", "dailymotion"]
+        let starts = ["log in", "connexion", "login", "tiktok - make your day", "tiktok make your day", "reddit - dive", "x. it's what",
+                      "x (formerly", "facebook - log", "sign in", "just a moment", "access denied", "attention required"]
+        return n.isEmpty || exact.contains(n) || starts.contains { n.hasPrefix($0) }
     }
 
     static func unescape(_ s: String) -> String {

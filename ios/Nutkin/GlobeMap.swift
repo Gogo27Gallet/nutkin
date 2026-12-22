@@ -17,6 +17,7 @@ struct GlobeMap: UIViewRepresentable {
     let groups: [MapCluster.Group]
     let selected: UUID?
     let flight: Flight
+    let emojis: [String: String]
     var onDistance: (Double) -> Void
     var onTap: (MapCluster.Group) -> Void
 
@@ -137,8 +138,7 @@ struct GlobeMap: UIViewRepresentable {
 
         private func photo(_ save: Save) -> UIImage? {
             guard let t = save.thumbnail else { return nil }
-            if t.hasPrefix("demo:"), let n = Int(t.dropFirst(5)) { return DemoImages.image(n) }
-            return photos[t]
+            return DemoImages.image(named: t) ?? photos[t]
         }
 
         private func draw(_ group: MapCluster.Group, selected: Bool) -> UIImage {
@@ -155,7 +155,7 @@ struct GlobeMap: UIViewRepresentable {
                 } else {
                     UIColor.white.setFill()
                     ctx.fill(circle)
-                    let emoji = Categories.by(group.saves[0].category).emoji as NSString
+                    let emoji = (parent.emojis[group.saves[0].category] ?? "📍") as NSString
                     let font = UIFont.systemFont(ofSize: side * 0.5)
                     let e = emoji.size(withAttributes: [.font: font])
                     emoji.draw(at: CGPoint(x: circle.midX - e.width / 2, y: circle.midY - e.height / 2), withAttributes: [.font: font])

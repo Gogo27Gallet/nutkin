@@ -4,11 +4,39 @@ import Foundation
 public struct PendingShare: Codable, Sendable, Equatable {
     public var url: String
     public var text: String
+    /// Playlist choisie dans la feuille (« v:musique » si elle reste à créer). Nil : l'app trie.
     public var category: String?
+    public var title: String?
+    public var author: String?
+    public var thumbnail: String?
+    /// Playlist créée depuis la feuille.
+    public var newPlaylist: Playlist?
     public var date: Date
-    public init(url: String, text: String = "", category: String? = nil, date: Date = Date()) {
-        self.url = url; self.text = text; self.category = category; self.date = date
+
+    public init(url: String, text: String = "", category: String? = nil, title: String? = nil, author: String? = nil,
+                thumbnail: String? = nil, newPlaylist: Playlist? = nil, date: Date = Date()) {
+        self.url = url; self.text = text; self.category = category; self.title = title; self.author = author
+        self.thumbnail = thumbnail; self.newPlaylist = newPlaylist; self.date = date
     }
+}
+
+/// Ce que la feuille de partage a besoin de savoir de la bibliothèque (écrit par l'app).
+public struct ShareSnapshot: Codable, Sendable {
+    public var playlists: [Playlist]
+    public var deletedKeys: [String]
+    public var urls: [String]
+    public var realCount: Int
+    public var pro: Bool
+
+    public init(_ library: Library, pro: Bool) {
+        playlists = library.playlists
+        deletedKeys = library.deletedKeys
+        urls = library.saves.filter { !$0.isExample }.map(\.url)
+        realCount = library.realCount
+        self.pro = pro
+    }
+
+    public var library: Library { Library(playlists: playlists, deletedKeys: deletedKeys) }
 }
 
 public enum Inbox {
@@ -25,19 +53,5 @@ public enum Inbox {
             try? FileManager.default.removeItem(at: f)
         }
         return out.sorted { $0.date < $1.date }
-    }
-}
-
-/// Le rangement d'une trouvaille : niche d'après les mots, lieu d'après le texte. Ne touche pas à ce qui est déjà choisi.
-public enum Filing {
-    public static func file(_ save: Save, text: String, sorter: Sorter?, places: Gazetteer?, among categories: [String]) -> Save {
-        var s = save
-        let full = [s.title, text].filter { !$0.isEmpty }.joined(separator: " ")
-        if s.place == nil { s.place = places?.find(full) }
-        if s.category == Categories.inbox.id {
-            if let m = sorter?.suggest(full, among: categories) { s.category = m.category }
-            else if s.place != nil, categories.isEmpty || categories.contains("escapades") { s.category = "escapades" }
-        }
-        return s
     }
 }

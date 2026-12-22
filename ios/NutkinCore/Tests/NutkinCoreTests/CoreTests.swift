@@ -9,19 +9,72 @@ final class CoreTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     }
 
-    private func sorter() throws -> Sorter {
-        let dir = repo.appendingPathComponent("tools/keywords/lang")
-        let files = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".txt") }.sorted()
-        let block = try String(contentsOf: repo.appendingPathComponent("tools/keywords/blocklist.txt"), encoding: .utf8)
-        return Sorter(languageFiles: try files.map { try String(contentsOf: dir.appendingPathComponent($0), encoding: .utf8) }, blocklist: block)
-    }
-
     func testEveryExamplePhotoExists() {
         let folder = repo.appendingPathComponent("app/src/main/res/drawable-nodpi")
-        for save in Demo.saves() {
-            let file = "nk_demo_\(save.thumbnail!.dropFirst(5)).webp"
+        for save in Demo.saves() + DemoData.saves() {
+            let t = save.thumbnail!
+            let file = t.hasPrefix("demo:") ? "nk_demo_\(t.dropFirst(5)).webp" : "nk_photo_\(t.dropFirst(6)).webp"
             XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent(file).path), file)
         }
+    }
+
+    func testDemoLibraryIsTheAndroidOne() {
+        let demo = DemoData.saves()
+        XCTAssertEqual(demo.count, 412)
+        XCTAssertEqual(Set(demo.map(\.url)).count, 412)
+        var lib = Library()
+        lib.addExamples(demo)
+        XCTAssertEqual(lib.saves(in: "cuisine").count, 113)
+        XCTAssertEqual(lib.saves(in: "escapades").count, 103)
+        XCTAssertEqual(lib.playlists.last?.id, "inbox")
+        lib.removeExamples()
+        XCTAssertTrue(lib.saves.isEmpty)
+    }
+
+    func testPlaylistsCreateEditDeleteAndAutoCreate() {
+        var lib = Library()
+        lib.ensurePlaylists(chosen: ["tables"])
+        XCTAssertEqual(lib.playlists.first?.id, "tables")
+        XCTAssertEqual(lib.playlists.last?.id, "inbox")
+        XCTAssertFalse(lib.playlists.contains { $0.slug == "musique" })
+        let sorter = SortingParityTests.sorter
+        // un clip partagé crée « Musique », comme sur Android
+        let clip = lib.file(Save(url: "https://a/1", platform: .tiktok, title: "Nouveau clip officiel #musique"), sorter: sorter, places: nil)
+        XCTAssertEqual(clip.category, "musique")
+        XCTAssertTrue(lib.playlists.contains { $0.slug == "musique" })
+        lib.add(clip, pro: false)
+        lib.deletePlaylist("musique")
+        XCTAssertEqual(lib.saves[0].category, "inbox")
+        // supprimée : pas recréée toute seule, le clip va dans sa playlist parente
+        XCTAssertEqual(lib.file(Save(url: "https://a/2", platform: .tiktok, title: "Nouveau clip officiel #musique"), sorter: sorter, places: nil).category, "culture")
+        // une condition écrite par la personne l'emporte
+        let id = lib.createPlaylist(name: "Posters", emoji: "🖼️", rules: PlaylistRules(include: ["affiches de concert"]))
+        XCTAssertEqual(lib.suggest("Mes affiches de concert préférées #musique", sorter: sorter)?.id, id)
+        lib.editPlaylist(id, name: "Posters", emoji: "🖼️", rules: PlaylistRules(autoAdd: false, include: ["affiches de concert"]))
+        XCTAssertNotEqual(lib.suggest("Mes affiches de concert préférées", sorter: sorter)?.id, id)
+    }
+
+    func testReadsTheLibraryOfTheFirstIPhoneVersion() throws {
+        let json = """
+        {"saves":[{"id":"7C1C6A7E-0000-0000-0000-000000000001","url":"https://a.com/1","platform":"tiktok","title":"Clip","author":"",
+          "category":"musique","note":"","createdAt":700000000,"archived":false,"isExample":false}],
+         "categories":["cuisine","tables"],"game":{"acorns":3,"streak":1,"bestStreak":1,"freezes":1}}
+        """
+        let lib = try JSONDecoder().decode(Library.self, from: Data(json.utf8))
+        XCTAssertEqual(lib.saves.count, 1)
+        XCTAssertEqual(lib.saves[0].category, "musique")
+        XCTAssertEqual(lib.playlists.first?.id, "cuisine")
+        XCTAssertTrue(lib.playlists.contains { $0.id == "musique" })
+        let again = try JSONDecoder().decode(Library.self, from: JSONEncoder().encode(lib))
+        XCTAssertEqual(again.playlists, lib.playlists)
+    }
+
+    func testEmojiFromName() {
+        for (name, emoji) in [("Poster Idées", "🖼️"), ("Mangas à lire", "📚"), ("Steakhouses", "🥩"), ("Films d'action", "🎬"),
+                              ("Road trip Portugal", "🧳"), ("Déco salon", "🏠"), ("À faire", "✅"), ("Vins nature", "🍷")] {
+            XCTAssertEqual(EmojiGuess.forName(name), emoji, name)
+        }
+        XCTAssertNil(EmojiGuess.forName("zzz"))
     }
 
     func testReadsTheRenamedAppGroup() {
@@ -30,17 +83,6 @@ final class CoreTests: XCTestCase {
         let signed = Data([0x30, 0x82, 0x01]) + Data(plist.utf8) + Data([0x00, 0xff])
         XCTAssertEqual(ProvisioningProfile.appGroup(signed), "group.app.nutkin.AB12CD34")
         XCTAssertNil(ProvisioningProfile.appGroup(Data("rien".utf8)))
-    }
-
-    func testSortsManyNiches() throws {
-        let s = try sorter()
-        XCTAssertEqual(s.suggest("Pâtes au citron #recette", among: [])?.category, "cuisine")
-        XCTAssertEqual(s.suggest("Week-end à Lisbonne #voyage", among: [])?.category, "escapades")
-        XCTAssertEqual(s.suggest("Séance abdos #gym #musculation", among: [])?.category, "mouvement")
-        XCTAssertEqual(s.suggest("What to cook tonight: easy dinner recipe", among: [])?.category, "cuisine")
-        XCTAssertNil(s.suggest("zzz qqq", among: []))
-        // on ne range que dans les niches choisies
-        XCTAssertNil(s.suggest("Pâtes au citron #recette", among: ["escapades"]))
     }
 
     func testFindsPlaces() throws {
@@ -99,7 +141,7 @@ final class CoreTests: XCTestCase {
     }
 
     func testDailyPickStaysTheSameAllDayAndClusters() {
-        var saves = Demo.saves()
+        var saves = DemoData.saves()
         let now = Date()
         let first = Rediscover.daily(saves, now: now)!
         saves[saves.firstIndex { $0.id == first.id }!].lastShownAt = now
@@ -134,13 +176,21 @@ final class InboxTests: XCTestCase {
         let got = Inbox.drain(dir)
         XCTAssertEqual(got.count, 1)
         XCTAssertTrue(Inbox.drain(dir).isEmpty)
-        let sorter = Sorter(languageFiles: ["[cuisine]\n#recette, recette\n[escapades]\nvoyage"])
+        let sorter = SortingParityTests.sorter
         let places = Gazetteer(tsv: "rome\tRome\t41.9\t12.5\t100\tville")
-        let s = Filing.file(Save(url: got[0].url, platform: .tiktok), text: got[0].text, sorter: sorter, places: places, among: [])
-        XCTAssertEqual(s.category, "cuisine")
-        XCTAssertNil(s.place)
-        let t = Filing.file(Save(url: "u", platform: .web, title: "Trois jours à Rome"), text: "", sorter: sorter, places: places, among: [])
+        var lib = Library()
+        lib.ensurePlaylists(chosen: [])
+        let f = lib.file(Save(url: got[0].url, platform: .tiktok, title: got[0].text), sorter: sorter, places: places)
+        XCTAssertEqual(f.category, "cuisine")
+        XCTAssertNil(f.place)
+        let t = lib.file(Save(url: "u", platform: .web, title: "Trois jours à Rome"), sorter: sorter, places: places)
         XCTAssertEqual(t.place?.name, "Rome")
         XCTAssertEqual(t.category, "escapades")
+    }
+
+    func testGenericPageTitlesAreIgnored() {
+        XCTAssertNil(MetadataParser.parseHTML("<title>TikTok - Make Your Day</title>").title)
+        XCTAssertNil(MetadataParser.parseHTML("<meta property=\"og:title\" content=\"Instagram\">").title)
+        XCTAssertEqual(MetadataParser.parseHTML("<title>Pâtes au citron</title>").title, "Pâtes au citron")
     }
 }

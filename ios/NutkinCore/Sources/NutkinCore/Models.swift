@@ -12,24 +12,49 @@ public struct Save: Codable, Identifiable, Hashable, Sendable {
     public var url: String
     public var platform: Platform
     public var title: String
+    /// La légende d'origine : relue par le tri et par la recherche.
+    public var caption: String
     public var author: String
-    /// Adresse d'image distante, ou « demo:49 » pour une photo embarquée.
+    /// Adresse d'image distante, « demo:49 » ou « photo:pasta » pour une photo embarquée.
     public var thumbnail: String?
+    /// Identifiant de la playlist.
     public var category: String
     public var place: Place?
     public var note: String
     public var createdAt: Date
     public var doneAt: Date?
+    public var favorite: Bool
     public var archived: Bool
     public var lastShownAt: Date?
     public var isExample: Bool
 
-    public init(id: UUID = UUID(), url: String, platform: Platform, title: String = "", author: String = "", thumbnail: String? = nil,
-                category: String = Categories.inbox.id, place: Place? = nil, note: String = "", createdAt: Date = Date(),
-                doneAt: Date? = nil, archived: Bool = false, lastShownAt: Date? = nil, isExample: Bool = false) {
-        self.id = id; self.url = url; self.platform = platform; self.title = title; self.author = author; self.thumbnail = thumbnail
-        self.category = category; self.place = place; self.note = note; self.createdAt = createdAt; self.doneAt = doneAt
-        self.archived = archived; self.lastShownAt = lastShownAt; self.isExample = isExample
+    public init(id: UUID = UUID(), url: String, platform: Platform, title: String = "", caption: String = "", author: String = "",
+                thumbnail: String? = nil, category: String = DefaultCollections.inboxID, place: Place? = nil, note: String = "",
+                createdAt: Date = Date(), doneAt: Date? = nil, favorite: Bool = false, archived: Bool = false,
+                lastShownAt: Date? = nil, isExample: Bool = false) {
+        self.id = id; self.url = url; self.platform = platform; self.title = title; self.caption = caption; self.author = author
+        self.thumbnail = thumbnail; self.category = category; self.place = place; self.note = note; self.createdAt = createdAt
+        self.doneAt = doneAt; self.favorite = favorite; self.archived = archived; self.lastShownAt = lastShownAt; self.isExample = isExample
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        url = try c.decode(String.self, forKey: .url)
+        platform = (try? c.decode(Platform.self, forKey: .platform)) ?? .web
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        caption = try c.decodeIfPresent(String.self, forKey: .caption) ?? ""
+        author = try c.decodeIfPresent(String.self, forKey: .author) ?? ""
+        thumbnail = try c.decodeIfPresent(String.self, forKey: .thumbnail)
+        category = try c.decodeIfPresent(String.self, forKey: .category) ?? DefaultCollections.inboxID
+        place = try c.decodeIfPresent(Place.self, forKey: .place)
+        note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        doneAt = try c.decodeIfPresent(Date.self, forKey: .doneAt)
+        favorite = try c.decodeIfPresent(Bool.self, forKey: .favorite) ?? false
+        archived = try c.decodeIfPresent(Bool.self, forKey: .archived) ?? false
+        lastShownAt = try c.decodeIfPresent(Date.self, forKey: .lastShownAt)
+        isExample = try c.decodeIfPresent(Bool.self, forKey: .isExample) ?? false
     }
 
     public var displayTitle: String { title.isEmpty ? Links.host(url) ?? url : title }
@@ -40,21 +65,143 @@ public struct Library: Codable, Sendable {
     public static let freeLimit = 30
 
     public var saves: [Save]
-    /// Les niches choisies, dans l'ordre ; le tri automatique ne range que là (ou « En vrac »).
-    public var categories: [String]
+    /// Dans l'ordre d'affichage ; « En vrac » est toujours la dernière.
+    public private(set) var playlists: [Playlist]
+    /// Playlists à la demande supprimées : on ne les recrée pas.
+    public private(set) var deletedKeys: [String]
     public var game: Game
 
-    public init(saves: [Save] = [], categories: [String] = [], game: Game = Game()) {
-        self.saves = saves; self.categories = categories; self.game = game
+    public init(saves: [Save] = [], playlists: [Playlist] = [], deletedKeys: [String] = [], game: Game = Game()) {
+        self.saves = saves; self.playlists = playlists; self.deletedKeys = deletedKeys; self.game = game
+    }
+
+    private enum CodingKeys: String, CodingKey { case saves, playlists, deletedKeys, game, categories }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        saves = try c.decodeIfPresent([Save].self, forKey: .saves) ?? []
+        playlists = try c.decodeIfPresent([Playlist].self, forKey: .playlists) ?? []
+        deletedKeys = try c.decodeIfPresent([String].self, forKey: .deletedKeys) ?? []
+        game = try c.decodeIfPresent(Game.self, forKey: .game) ?? Game()
+        // bibliothèque de la première version iPhone : des « niches » (mêmes clés) au lieu de playlists
+        if playlists.isEmpty {
+            let old = try c.decodeIfPresent([String].self, forKey: .categories) ?? []
+            if !old.isEmpty || !saves.isEmpty {
+                ensurePlaylists(chosen: old)
+                for s in saves { ensurePlaylist(s.category) }
+            }
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(saves, forKey: .saves)
+        try c.encode(playlists, forKey: .playlists)
+        try c.encode(deletedKeys, forKey: .deletedKeys)
+        try c.encode(game, forKey: .game)
     }
 
     public var active: [Save] { saves.filter { !$0.archived } }
     /// Les exemples ne comptent pas dans la limite gratuite.
     public var realCount: Int { saves.filter { !$0.isExample }.count }
+    public var hasExamples: Bool { saves.contains { $0.isExample } }
 
-    public func saves(in category: String) -> [Save] {
-        active.filter { $0.category == category }.sorted { $0.createdAt > $1.createdAt }
+    public func saves(in playlist: String) -> [Save] {
+        active.filter { $0.category == playlist }.sorted { $0.createdAt > $1.createdAt }
     }
+
+    // MARK: - playlists
+
+    public func playlist(_ id: String) -> Playlist { playlists.first { $0.id == id } ?? .inbox }
+
+    /// Crée les playlists de départ (celles choisies d'abord) et « En vrac », sans toucher à ce qui existe.
+    public mutating func ensurePlaylists(chosen: [String]) {
+        for def in DefaultCollections.ordered(chosen) where !playlists.contains(where: { $0.slug == def.key }) && !deletedKeys.contains(def.key) {
+            insert(Playlist(def))
+        }
+        if !playlists.contains(where: \.isInbox) { playlists.append(.inbox) }
+    }
+
+    private mutating func insert(_ p: Playlist) {
+        if let i = playlists.firstIndex(where: \.isInbox) { playlists.insert(p, at: i) } else { playlists.append(p) }
+    }
+
+    private mutating func ensurePlaylist(_ id: String) {
+        if id == DefaultCollections.inboxID || playlists.contains(where: { $0.id == id }) { return }
+        if let def = DefaultCollections.def(id) { insert(Playlist(def)) }
+    }
+
+    @discardableResult
+    public mutating func createPlaylist(name: String, emoji: String, rules: PlaylistRules = PlaylistRules()) -> String {
+        if !playlists.contains(where: \.isInbox) { playlists.append(.inbox) }
+        let p = Playlist(customName: name.trimmingCharacters(in: .whitespacesAndNewlines), customEmoji: emoji.isEmpty ? "✨" : emoji, rules: rules)
+        insert(p)
+        return p.id
+    }
+
+    public mutating func insertPlaylist(_ p: Playlist) {
+        if !playlists.contains(where: { $0.id == p.id }) { insert(p) }
+    }
+
+    public mutating func editPlaylist(_ id: String, name: String, emoji: String, rules: PlaylistRules) {
+        guard let i = playlists.firstIndex(where: { $0.id == id }), !playlists[i].isInbox else { return }
+        let def = DefaultCollections.def(playlists[i].slug)
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        // le nom de départ n'est pas figé : il continue de suivre la langue du téléphone
+        playlists[i].customName = n.isEmpty || n == def?.fr || n == def?.en ? nil : n
+        playlists[i].customEmoji = emoji.isEmpty || emoji == def?.emoji ? nil : emoji
+        playlists[i].rules = rules
+    }
+
+    /// Les trouvailles ne sont pas supprimées : elles passent dans « En vrac ».
+    public mutating func deletePlaylist(_ id: String) {
+        guard let p = playlists.first(where: { $0.id == id }), !p.isInbox else { return }
+        for i in saves.indices where saves[i].category == id { saves[i].category = DefaultCollections.inboxID }
+        playlists.removeAll { $0.id == id }
+        if !p.slug.isEmpty { deletedKeys.append(p.slug) }
+    }
+
+    // MARK: - tri automatique (comme SaveRepository.suggestPlaylist)
+
+    /// La playlist proposée pour un texte ; `virtual` si elle reste à créer (voir `materialize`).
+    public func suggest(_ text: String, place: String? = nil, sorter: Playlists) -> Playlists.Match? {
+        let body = [text, place ?? ""].joined(separator: "\n")
+        let base = playlists.isEmpty ? DefaultCollections.ordered([]).map { Playlist($0) } : playlists
+        let open = base.filter { !$0.isInbox && $0.rules.autoAdd && !$0.rules.excludes(body) }
+        // une condition « à inclure » remplie l'emporte sur les mots-clés
+        for p in open {
+            if let hit = p.rules.includeHit(body) { return Playlists.Match(id: p.id, reason: hit, key: p.slug) }
+        }
+        let real = open.map { Playlists.Candidate(id: $0.id, key: $0.slug, name: $0.name) }
+        let have = Set(base.map(\.slug).filter { !$0.isEmpty }).union(deletedKeys)
+        return sorter.suggest(text, among: real + Playlists.virtualCandidates(have), place: place)
+    }
+
+    /// Crée la playlist à la demande si c'est elle qui a gagné ; rend son identifiant.
+    public mutating func materialize(_ id: String) -> String {
+        if id.hasPrefix("v:") {
+            let key = String(id.dropFirst(2))
+            if let p = playlists.first(where: { $0.slug == key }) { return p.id }
+            guard let def = DefaultCollections.def(key) else { return DefaultCollections.inboxID }
+            insert(Playlist(def))
+            return def.key
+        }
+        ensurePlaylist(id)
+        return playlists.contains { $0.id == id } ? id : DefaultCollections.inboxID
+    }
+
+    /// Lieu d'après le texte, puis playlist d'après les mots. Ne touche pas à ce qui est déjà choisi.
+    public mutating func file(_ save: Save, sorter: Playlists?, places: Gazetteer?) -> Save {
+        var s = save
+        let full = [s.title, s.caption == s.title ? "" : s.caption].filter { !$0.isEmpty }.joined(separator: " ")
+        if s.place == nil { s.place = places?.find(full) }
+        if s.category == DefaultCollections.inboxID, let sorter, let m = suggest(full, place: s.place?.name, sorter: sorter) {
+            s.category = materialize(m.id)
+        }
+        return s
+    }
+
+    // MARK: - trouvailles
 
     public enum AddResult: Equatable { case added(UUID), duplicate(UUID), limit }
 
@@ -62,10 +209,21 @@ public struct Library: Codable, Sendable {
     public mutating func add(_ save: Save, pro: Bool, now: Date = Date()) -> AddResult {
         if let old = saves.first(where: { $0.url == save.url }) { return .duplicate(old.id) }
         if !pro && !save.isExample && realCount >= Self.freeLimit { return .limit }
-        saves.insert(save, at: 0)
-        if save.category != Categories.inbox.id && !categories.contains(save.category) { categories.append(save.category) }
-        if !save.isExample { game.earn(.saved, now: now) }
-        return .added(save.id)
+        if playlists.isEmpty { ensurePlaylists(chosen: []) }
+        var s = save
+        s.category = materialize(s.category)
+        saves.insert(s, at: 0)
+        if !s.isExample { game.earn(.saved, now: now) }
+        return .added(s.id)
+    }
+
+    /// Ajout en une fois d'un lot (exemples) : bien plus rapide qu'un par un.
+    public mutating func addExamples(_ list: [Save]) {
+        removeExamples()
+        if playlists.isEmpty { ensurePlaylists(chosen: []) }
+        for key in Set(list.map(\.category)) { _ = materialize(key) }
+        saves.append(contentsOf: list)
+        saves.sort { $0.createdAt > $1.createdAt }
     }
 
     public mutating func update(_ id: UUID, _ change: (inout Save) -> Void) {

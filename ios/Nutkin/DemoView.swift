@@ -77,7 +77,7 @@ struct DemoView: View {
                         Spacer()
                     }
                     ForEach(tiles.indices, id: \.self) { i in
-                        let cat = Categories.by(tiles[i].0)
+                        let cat = DefaultCollections.def(tiles[i].0).map { Playlist($0) } ?? .inbox
                         VStack(spacing: 6) {
                             Text(cat.emoji).font(.title)
                             Text("\(landed * tiles[i].2 / total)").font(.title2.bold()).monospacedDigit()

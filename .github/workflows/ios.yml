@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ios]
-    paths: ["ios/**", "tools/keywords/**", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "app/src/main/java/app/nutkin/core/Keywords.kt", ".github/workflows/ios.yml"]
 permissions:
   contents: read
 concurrency:
@@ -37,10 +37,10 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
           xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/Nutkin.app
-          for s in onboarding home collection globe zoom swipe me paywall demo; do
+          for s in onboarding onboardinggoals onboardinggesture onboardingsetup home collection newplaylist share globe zoom swipe me paywall demo; do
             xcrun simctl terminate "$UDID" app.nutkin.ios 2>/dev/null || true
             xcrun simctl launch "$UDID" app.nutkin.ios -shot $s -AppleLanguages "(fr)" -AppleLocale fr_FR
-            case $s in globe|zoom) sleep 14 ;; demo) sleep 5 ;; *) sleep 6 ;; esac
+            case $s in globe|zoom) sleep 14 ;; demo) sleep 5 ;; onboardingsetup) sleep 12 ;; *) sleep 6 ;; esac
             xcrun simctl io "$UDID" screenshot "out/$s.png"
           done
           find ~/Library/Logs/DiagnosticReports -name 'Nutkin*' -exec cp {} out/ \; || true

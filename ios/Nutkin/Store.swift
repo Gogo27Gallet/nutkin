@@ -8,70 +8,133 @@ import UserNotifications
 final class Store {
     private(set) var library: Library { didSet { persist() } }
     var onboarded: Bool { didSet { UserDefaults.standard.set(onboarded, forKey: "onboarded") } }
+    var firstName: String { didSet { UserDefaults.standard.set(firstName, forKey: "firstName") } }
+    /// « fr », « en » ou nil (comme le téléphone).
+    var language: String? {
+        didSet { Shared.defaults.set(language, forKey: "language"); Shared.applyLanguage() }
+    }
+    /// Mode démo : plus de limite des 30 (les achats ne fonctionnent pas sur une installation gratuite).
+    var limitOff: Bool { didSet { Shared.defaults.set(limitOff, forKey: "limitOff") } }
     var limitHit = false
 
-    @ObservationIgnored let sorter: Sorter
-    @ObservationIgnored let places: Gazetteer
     @ObservationIgnored private let file: URL
+    @ObservationIgnored private var pro = UserDefaults.standard.bool(forKey: "pro")
 
     init() {
-        let folder = Shared.folder
-        file = folder.appendingPathComponent("library.json")
+        Shared.applyLanguage()
+        file = Shared.folder.appendingPathComponent("library.json")
         library = (try? JSONDecoder().decode(Library.self, from: Data(contentsOf: file))) ?? Library()
         onboarded = UserDefaults.standard.bool(forKey: "onboarded")
-        sorter = Shared.sorter()
-        places = Gazetteer(tsv: Shared.text("places", "tsv"))
+        firstName = UserDefaults.standard.string(forKey: "firstName") ?? ""
+        language = Shared.defaults.string(forKey: "language")
+        limitOff = Shared.limitOff
         if let shot = Shot.name {
             library = Shot.library
-            onboarded = shot != "onboarding"
+            onboarded = !shot.hasPrefix("onboarding")
+            firstName = "Léa"
         }
+        if library.playlists.isEmpty && onboarded { library.ensurePlaylists(chosen: []) }
+        Shared.write(ShareSnapshot(library, pro: pro))
     }
 
     private func persist() {
         do { try JSONEncoder().encode(library).write(to: file, options: .atomic) }
         catch { print("Nutkin : bibliothèque non écrite, \(error)") }
+        Shared.write(ShareSnapshot(library, pro: pro))
     }
 
-    // MARK: - choix
-
-    func setCategories(_ ids: [String]) {
-        library.categories = ids
-        Shared.saveCategories(ids)
+    func setPro(_ on: Bool) {
+        pro = on
+        Shared.write(ShareSnapshot(library, pro: on))
     }
+
+    // MARK: - playlists
+
+    var playlists: [Playlist] { library.playlists }
+    func playlist(_ id: String) -> Playlist { library.playlist(id) }
+
+    func start(goals: [String], custom: [(emoji: String, name: String)]) {
+        library.ensurePlaylists(chosen: goals)
+        for c in custom where !library.playlists.contains(where: { $0.name.caseInsensitiveCompare(c.name) == .orderedSame }) {
+            library.createPlaylist(name: c.name, emoji: c.emoji)
+        }
+    }
+
+    @discardableResult
+    func createPlaylist(name: String, emoji: String, rules: PlaylistRules) -> String {
+        library.createPlaylist(name: name, emoji: emoji, rules: rules)
+    }
+
+    func editPlaylist(_ id: String, name: String, emoji: String, rules: PlaylistRules) {
+        library.editPlaylist(id, name: name, emoji: emoji, rules: rules)
+    }
+
+    func deletePlaylist(_ id: String) { library.deletePlaylist(id) }
 
     // MARK: - ajouter
 
-    /// Range un lien : tout de suite avec le texte connu, puis complété par l'aperçu du réseau.
+    /// Range un lien : tout de suite avec le texte connu, puis complété (et trié) par l'aperçu du réseau.
     @discardableResult
-    func add(link: String, text: String = "", category: String? = nil, pro: Bool) -> Library.AddResult? {
+    func add(link: String, text: String = "", playlist: String? = nil, pro: Bool) -> Library.AddResult? {
         guard let raw = Links.first(in: link) else { return nil }
         let url = Links.normalize(raw)
         let caption = text.replacingOccurrences(of: raw, with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
-        var save = Save(url: url, platform: Links.platform(url), title: String(caption.prefix(140)), category: category ?? Categories.inbox.id)
-        save = Filing.file(save, text: caption, sorter: sorter, places: places, among: library.categories)
-        let result = library.add(save, pro: pro)
+        var lib = library
+        if lib.playlists.isEmpty { lib.ensurePlaylists(chosen: []) }
+        var save = Save(url: url, platform: Links.platform(url), title: String(caption.prefix(140)), caption: caption,
+                        category: playlist ?? DefaultCollections.inboxID)
+        if playlist == nil { save = lib.file(save, sorter: Shared.sorter, places: Shared.places) }
+        let result = lib.add(save, pro: pro || limitOff)
         switch result {
-        case .added(let id): Task { await enrich(id, caption: caption) }
+        case .added(let id):
+            library = lib
+            Task { await enrich(id, sort: playlist == nil) }
         case .limit: limitHit = true
         case .duplicate: break
         }
         return result
     }
 
-    private func enrich(_ id: UUID, caption: String) async {
+    private func enrich(_ id: UUID, sort: Bool) async {
         guard let save = library.saves.first(where: { $0.id == id }), let meta = await Fetcher.metadata(for: save.url) else { return }
-        let categories = library.categories      // lu avant d'écrire : pas d'accès croisé à la bibliothèque
-        library.update(id) { s in
-            if let t = meta.title, !t.isEmpty { s.title = String(t.prefix(140)) }
-            s.author = meta.author ?? s.author
-            s.thumbnail = meta.image ?? s.thumbnail
-            s = Filing.file(s, text: caption, sorter: sorter, places: places, among: categories)
+        var lib = library
+        guard var s = lib.saves.first(where: { $0.id == id }) else { return }
+        if let t = meta.title, !t.isEmpty {
+            s.title = String(t.prefix(140))
+            s.caption = t
         }
+        s.author = meta.author ?? s.author
+        s.thumbnail = meta.image ?? s.thumbnail
+        if sort { s = lib.file(s, sorter: Shared.sorter, places: Shared.places) }
+        else if s.place == nil { s.place = Shared.places.find(s.caption) }
+        lib.update(id) { $0 = s }
+        library = lib
     }
 
+    /// Ce que la feuille de partage a déposé.
     func drainInbox(pro: Bool) async {
         for share in Inbox.drain(Shared.inbox) {
-            add(link: share.url, text: share.text, category: share.category, pro: pro)
+            var lib = library
+            if lib.playlists.isEmpty { lib.ensurePlaylists(chosen: []) }
+            if let p = share.newPlaylist { lib.insertPlaylist(p) }
+            let url = Links.normalize(share.url)
+            let caption = share.text.replacingOccurrences(of: share.url, with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+            var save = Save(url: url, platform: Links.platform(url), title: String((share.title ?? caption).prefix(140)),
+                            caption: share.title ?? caption, author: share.author ?? "", thumbnail: share.thumbnail,
+                            createdAt: share.date)
+            if let c = share.category {
+                save.category = lib.materialize(c)
+                save.place = Shared.places.find(save.caption)
+            } else {
+                save = lib.file(save, sorter: Shared.sorter, places: Shared.places)
+            }
+            switch lib.add(save, pro: pro || limitOff) {
+            case .added(let id):
+                library = lib
+                if share.title == nil || share.thumbnail == nil { await enrich(id, sort: share.category == nil) }
+            case .limit: limitHit = true
+            case .duplicate: break
+            }
         }
     }
 
@@ -81,16 +144,17 @@ final class Store {
     func importItems(_ items: [ImportParser.Item], pro: Bool, progress: (Int) -> Void) async -> Int {
         let sorted = items.sorted { ($0.savedAt ?? .distantPast) > ($1.savedAt ?? .distantPast) }
         var added = 0
-        for item in pro ? sorted : Array(sorted.prefix(100)) {
+        if library.playlists.isEmpty { library.ensurePlaylists(chosen: []) }
+        for item in pro || limitOff ? sorted : Array(sorted.prefix(100)) {
             if library.saves.contains(where: { $0.url == item.url }) { continue }
-            var save = Save(url: item.url, platform: item.platform, createdAt: item.savedAt ?? Date())
             let meta = await Fetcher.metadata(for: item.url)
-            save.title = String((meta?.title ?? "").prefix(140))
-            save.author = meta?.author ?? ""
-            save.thumbnail = meta?.image
-            save = Filing.file(save, text: "", sorter: sorter, places: places, among: library.categories)
+            var lib = library
+            var save = Save(url: item.url, platform: item.platform, title: String((meta?.title ?? "").prefix(140)),
+                            caption: meta?.title ?? "", author: meta?.author ?? "", thumbnail: meta?.image,
+                            createdAt: item.savedAt ?? Date())
+            save = lib.file(save, sorter: Shared.sorter, places: Shared.places)
             // l'import a sa propre limite (100), la limite des 30 ne s'applique pas
-            if case .added = library.add(save, pro: true) { added += 1 }
+            if case .added = lib.add(save, pro: true) { added += 1; library = lib }
             progress(added)
         }
         return added
@@ -99,29 +163,65 @@ final class Store {
     // MARK: - modifier
 
     func toggleDone(_ id: UUID) { library.toggleDone(id) }
+    func toggleFavorite(_ id: UUID) { library.update(id) { $0.favorite.toggle() } }
     func update(_ id: UUID, _ change: (inout Save) -> Void) { library.update(id, change) }
     func delete(_ id: UUID) { library.delete(id) }
-
-    func markShown(_ id: UUID) { library.update(id) { $0.lastShownAt = Date() } }
-
-    /// Carte triée d'un balayage : gardée pour bientôt, rangée de côté, ou déjà faite.
-    func triage(_ id: UUID, _ choice: Triage) {
-        switch choice {
-        case .keep: library.update(id) { $0.lastShownAt = Date() }
-        case .archive: library.update(id) { $0.archived = true }
-        case .done: library.toggleDone(id)
-        }
-        library.game.earn(.sorted)
+    func move(_ ids: Set<UUID>, to playlist: String) {
+        var lib = library
+        for id in ids { lib.update(id) { $0.category = playlist } }
+        library = lib
+    }
+    func delete(_ ids: Set<UUID>) {
+        var lib = library
+        for id in ids { lib.delete(id) }
+        library = lib
+    }
+    /// Annuler une suppression.
+    func restore(_ save: Save) {
+        var lib = library
+        lib.saves.append(save)
+        lib.saves.sort { $0.createdAt > $1.createdAt }
+        library = lib
     }
 
-    func addExamples() {
-        library.removeExamples()
-        for save in Demo.saves() { library.add(save, pro: true) }
+    func markShown(_ id: UUID) { library.update(id) { $0.lastShownAt = Date() } }
+    func earnSorted() { library.game.earn(.sorted) }
+
+    // MARK: - exemples
+
+    /// « Voir avec des exemples » : les sept d'Android.
+    func addBasicExamples() {
+        var lib = library
+        lib.addExamples(Demo.saves())
+        library = lib
+    }
+
+    /// Mode démo : les 412 trouvailles rangées dans les playlists, avec photos et lieux.
+    func addDemoLibrary() {
+        var lib = library
+        lib.addExamples(DemoData.saves())
+        library = lib
     }
 
     func removeExamples() { library.removeExamples() }
 
-    // MARK: - rappel quotidien (la pioche)
+    // MARK: - données
+
+    func exportFile() -> URL? {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("nutkin-export.json")
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted]
+        encoder.dateEncodingStrategy = .iso8601
+        do { try encoder.encode(library).write(to: url, options: .atomic); return url } catch { return nil }
+    }
+
+    func wipe() {
+        library = Library()
+        firstName = ""
+        onboarded = false
+    }
+
+    // MARK: - rappel quotidien
 
     func setDailyReminder(_ on: Bool) async -> Bool {
         let center = UNUserNotificationCenter.current()
@@ -133,24 +233,5 @@ final class Store {
         let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 18, minute: 30), repeats: true)
         try? await center.add(UNNotificationRequest(identifier: "daily", content: content, trigger: trigger))
         return true
-    }
-}
-
-enum Triage { case keep, archive, done }
-
-enum Fetcher {
-    /// L'aperçu officiel (oEmbed) sinon les balises de la page. Jamais d'erreur : au pire, rien.
-    static func metadata(for url: String) async -> Metadata? {
-        if url.hasPrefix("https://nutkin.app/exemple/") { return nil }
-        func get(_ u: URL) async -> Data? {
-            var r = URLRequest(url: u, timeoutInterval: 8)
-            r.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148", forHTTPHeaderField: "User-Agent")
-            guard let (data, resp) = try? await URLSession.shared.data(for: r), (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-            return data
-        }
-        if let o = MetadataParser.oembed(for: url), let d = await get(o), let m = MetadataParser.parseOEmbed(d) { return m }
-        guard let u = URL(string: url), let d = await get(u) else { return nil }
-        let m = MetadataParser.parseHTML(String(decoding: d.prefix(600_000), as: UTF8.self))
-        return m.title == nil && m.image == nil ? nil : m
     }
 }

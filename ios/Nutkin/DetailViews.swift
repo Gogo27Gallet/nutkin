@@ -1,77 +1,6 @@
 import NutkinCore
 import SwiftUI
 
-struct CollectionView: View {
-    @Environment(Store.self) private var store
-    let category: NutkinCore.Niche
-    @State private var todoOnly = false
-    @Namespace private var zoom
-
-    var body: some View {
-        let all = store.library.saves(in: category.id)
-        let shown = todoOnly ? all.filter { $0.doneAt == nil } : all
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text("\(all.filter { $0.doneAt != nil }.count) / \(all.count) · \(category.doneLabel)")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    Spacer()
-                    Toggle(tr("À faire", "To do"), isOn: $todoOnly.animation(.smooth)).toggleStyle(.button).buttonStyle(.glass)
-                }
-                if let surprise = shown.filter({ $0.doneAt == nil }).randomElement() {
-                    NavigationLink(value: surprise.id) {
-                        Label(tr("Surprends-moi", "Surprise me"), systemImage: "dice.fill").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.glassProminent)
-                }
-                SaveGrid(saves: shown, namespace: zoom)
-            }
-            .padding(20)
-        }
-        .nutkinBackground()
-        .navigationTitle("\(category.emoji) \(category.name)")
-        .overlay {
-            if shown.isEmpty {
-                ContentUnavailableView(tr("Rien ici pour l'instant", "Nothing here yet"), systemImage: category.symbol)
-            }
-        }
-    }
-}
-
-struct SaveGrid: View {
-    @Environment(Store.self) private var store
-    let saves: [Save]
-    let namespace: Namespace.ID
-
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 16) {
-            ForEach(saves) { save in
-                NavigationLink(value: save.id) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Thumb(save: save)
-                            .frame(height: 200)
-                            .frame(maxWidth: .infinity)
-                            .clipShape(.rect(cornerRadius: 18))
-                            .overlay(alignment: .topTrailing) {
-                                if save.doneAt != nil {
-                                    Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(.white, .green).padding(8)
-                                }
-                            }
-                        Text(save.displayTitle).font(.subheadline.weight(.semibold)).lineLimit(2)
-                        Text(save.platform.label).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                .buttonStyle(.plain)
-                .matchedTransitionSource(id: save.id, in: namespace)
-                .contextMenu {
-                    Button(Categories.by(save.category).doneLabel, systemImage: "checkmark") { store.toggleDone(save.id) }
-                    Button(tr("Supprimer", "Delete"), systemImage: "trash", role: .destructive) { store.delete(save.id) }
-                }
-            }
-        }
-    }
-}
-
 struct DetailView: View {
     @Environment(Store.self) private var store
     @Environment(\.openURL) private var openURL
@@ -87,21 +16,22 @@ struct DetailView: View {
     }
 
     private func content(_ save: Save) -> some View {
-        let cat = Categories.by(save.category)
+        let p = store.playlist(save.category)
         return ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Thumb(save: save)
-                    .frame(height: 360)
-                    .frame(maxWidth: .infinity)
+                Color.clear.frame(height: 360)
+                    .overlay { Thumb(save: save, emoji: p.emoji, tint: p.hex) }
+                    .clipped()
                     .backgroundExtensionEffect()
                 VStack(alignment: .leading, spacing: 14) {
                     Text(save.displayTitle).font(.system(.title, design: .serif).bold())
                     Text([save.platform.label, save.author].filter { !$0.isEmpty }.joined(separator: " · "))
                         .foregroundStyle(.secondary)
-                    Picker("Playlist", selection: binding(save, \.category)) {
-                        ForEach(Categories.all + [Categories.inbox]) { Text("\($0.emoji) \($0.name)").tag($0.id) }
-                    }
-                    .pickerStyle(.menu)
+                    Menu {
+                        ForEach(store.playlists) { other in
+                            Button("\(other.emoji) \(other.name)") { store.move([save.id], to: other.id) }
+                        }
+                    } label: { Label("\(p.emoji) \(p.name)", systemImage: "chevron.up.chevron.down") }
                     .buttonStyle(.glass)
                     if let place = save.place {
                         Button {
@@ -122,6 +52,9 @@ struct DetailView: View {
         .ignoresSafeArea(edges: .top)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                Button(tr("Favori", "Favorite"), systemImage: save.favorite ? "star.fill" : "star") { store.toggleFavorite(save.id) }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 if let u = URL(string: save.url), !save.isExample { ShareLink(item: u) }
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -132,7 +65,7 @@ struct DetailView: View {
             GlassEffectContainer(spacing: 10) {
                 HStack(spacing: 10) {
                     Button { withAnimation(.bouncy) { store.toggleDone(save.id) } } label: {
-                        Label(save.doneAt == nil ? tr("Marquer « \(cat.doneLabel) »", "Mark “\(cat.doneLabel)”") : cat.doneLabel,
+                        Label(save.doneAt == nil ? tr("Marquer « \(p.doneLabel) »", "Mark “\(p.doneLabel)”") : p.doneLabel,
                               systemImage: save.doneAt == nil ? "circle" : "checkmark.circle.fill")
                             .frame(maxWidth: .infinity)
                     }
@@ -170,14 +103,15 @@ struct SearchView: View {
             }
             .overlay { if results.isEmpty && !query.isEmpty { ContentUnavailableView.search(text: query) } }
         }
-        .searchable(text: $query, prompt: tr("Un titre, un lieu, une niche…", "A title, a place, a topic…"))
+        .searchable(text: $query, prompt: tr("Un titre, un lieu, une playlist…", "A title, a place, a playlist…"))
     }
 
     private var results: [Save] {
-        let q = Sorter.fold(query)
-        guard !q.isEmpty else { return store.library.active }
-        return store.library.active.filter { s in
-            Sorter.fold([s.title, s.author, s.note, s.place?.name ?? "", Categories.by(s.category).name, s.platform.label].joined(separator: " ")).contains(q)
+        let q = TextFold.fold(query)
+        let all = store.library.active.sorted { $0.createdAt > $1.createdAt }
+        guard !q.isEmpty else { return all }
+        return all.filter { s in
+            TextFold.fold([s.title, s.caption, s.author, s.note, s.place?.name ?? "", store.playlist(s.category).name, s.platform.label].joined(separator: " ")).contains(q)
         }
     }
 }
@@ -186,6 +120,7 @@ struct AddLinkView: View {
     @Environment(Store.self) private var store
     @Environment(Pro.self) private var pro
     @Environment(\.dismiss) private var dismiss
+    var playlist: String?
     var onLimit: () -> Void
     @State private var text = ""
     @State private var message = ""
@@ -200,6 +135,9 @@ struct AddLinkView: View {
                     .padding(16).card(radius: 18)
                 PasteButton(payloadType: String.self) { strings in text = strings.joined(separator: " ") }
                     .buttonBorderShape(.capsule)
+                Text(playlist.map { tr("Rangé dans \(store.playlist($0).emoji) \(store.playlist($0).name)", "Saved to \(store.playlist($0).emoji) \(store.playlist($0).name)") }
+                     ?? tr("La playlist est choisie toute seule.", "The playlist is picked automatically."))
+                    .font(.footnote).foregroundStyle(.secondary)
                 if !message.isEmpty { Text(message).font(.footnote).foregroundStyle(.secondary) }
                 Spacer()
             }
@@ -219,7 +157,7 @@ struct AddLinkView: View {
     private func add() {
         let links = Links.all(in: text)
         for link in links.count > 1 ? links : [text] {
-            switch store.add(link: link, text: links.count > 1 ? "" : text, pro: pro.isPro) {
+            switch store.add(link: link, text: links.count > 1 ? "" : text, playlist: playlist, pro: pro.isPro) {
             case .limit?: onLimit(); return
             case .duplicate?: if links.count <= 1 { message = tr("Déjà gardé.", "Already saved."); return }
             case .added?: break
@@ -227,5 +165,34 @@ struct AddLinkView: View {
             }
         }
         dismiss()
+    }
+}
+
+/// « Comment ranger » : le geste, et comment mettre Nutkin en tête de la feuille de partage d'iOS.
+struct HowToView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section(tr("Ranger une vidéo", "Save a video")) {
+                    step("1", tr("Dans TikTok, Insta ou YouTube, touche Partager.", "In TikTok, Insta or YouTube, tap Share."))
+                    step("2", tr("Choisis Nutkin. Dans TikTok : « Plus » au bout de la rangée.", "Pick Nutkin. In TikTok: “More” at the end of the row."))
+                    step("3", tr("La playlist est déjà choisie : touche « Ranger ».", "The playlist is already picked: tap “Save”."))
+                }
+                Section(tr("Mettre Nutkin en premier", "Put Nutkin first")) {
+                    step("1", tr("Sur la feuille de partage d'iPhone, fais défiler la rangée des apps et touche « Plus ».", "On the iPhone share sheet, scroll the app row and tap “More”."))
+                    step("2", tr("Touche « Modifier », puis le + vert à côté de Nutkin.", "Tap “Edit”, then the green + next to Nutkin."))
+                    step("3", tr("Fais glisser Nutkin tout en haut des favoris.", "Drag Nutkin to the top of favorites."))
+                }
+            }
+            .navigationTitle(tr("Comment ranger", "How to save"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } } }
+        }
+    }
+
+    private func step(_ n: String, _ text: String) -> some View {
+        Label { Text(text) } icon: { Image(systemName: "\(n).circle.fill").foregroundStyle(Theme.accent) }
     }
 }

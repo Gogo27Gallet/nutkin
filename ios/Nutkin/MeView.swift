@@ -1,60 +1,261 @@
 import NutkinCore
 import SwiftUI
 
+/// Les réglages d'Android : profil, chiffres, apparence, langue, bien démarrer, exemples, abonnement, données.
+/// Les badges et le récap du mois restent en plus.
 struct MeView: View {
     @Environment(Store.self) private var store
     @Environment(Pro.self) private var pro
     @AppStorage("dailyReminder") private var reminder = false
-    @AppStorage("devMode") private var devMode = false
+    @AppStorage("devMode") private var devMode = true
+    @AppStorage("theme") private var theme = "system"
+    @AppStorage("checklistDismissed") private var checklistDismissed = false
+    @AppStorage("importHidden") private var importHidden = false
+    @AppStorage("rediscovered") private var rediscovered = ""
     @State private var taps = 0
     @State private var paywall = false
     @State private var demo = Shot.name == "demo"
+    @State private var importing = false
+    @State private var howTo = false
+    @State private var renaming = false
+    @State private var draftName = ""
+    @State private var wiping = false
+    @State private var message = ""
+    @State private var exported: URL?
 
     var body: some View {
-        let lib = store.library
         NavigationStack {
             List {
-                Section {
-                    GameHeader(game: lib.game).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                }
-                Section(tr("Tes badges", "Your badges")) {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 14) { ForEach(badges, id: \.title) { b in badge(b) } }.padding(.vertical, 6)
-                    }
-                    .scrollIndicators(.hidden)
-                }
-                Section(tr("Ton mois", "Your month")) {
-                    RecapCard(recap: recap).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                    ShareLink(item: recapImage, preview: SharePreview(tr("Mon mois sur Nutkin", "My month on Nutkin"), image: recapImage)) {
-                        Label(tr("Partager mon récap", "Share my recap"), systemImage: "square.and.arrow.up")
-                    }
-                }
-                Section {
-                    Toggle(tr("Pioche du jour à 18 h 30", "Daily pick at 6:30 pm"), isOn: Binding(
-                        get: { reminder },
-                        set: { on in Task { reminder = await store.setDailyReminder(on) } }
-                    ))
-                    if !pro.isPro { Button("Nutkin Pro", systemImage: "star.fill") { paywall = true } }
-                }
-                if devMode {
-                    Section(tr("Mode démo", "Demo mode")) {
-                        Button(tr("Ajouter des exemples", "Add examples")) { store.addExamples() }
-                        Button(tr("Retirer les exemples", "Remove examples")) { store.removeExamples() }
-                        Button(tr("Démo à filmer", "Demo to film")) { demo = true }
-                    }
-                }
-                Section {
-                    Text("Nutkin \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .onTapGesture { taps += 1; if taps >= 5 { taps = 0; devMode.toggle() } }
-                }
+                summary
+                looks
+                starting
+                demoSection
+                streak
+                accountAndData
+                footer
             }
             .scrollContentBackground(.hidden)
             .nutkinBackground()
             .navigationTitle(tr("Moi", "Me"))
+            .safeAreaInset(edge: .bottom) {
+                if !message.isEmpty {
+                    Text(message).font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 18).padding(.vertical, 12)
+                        .glassEffect(.regular, in: .capsule)
+                        .padding(.bottom, 8)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .task(id: message) { try? await Task.sleep(for: .seconds(2.5)); withAnimation { message = "" } }
+                }
+            }
+            .animation(.smooth, value: message)
             .sheet(isPresented: $paywall) { PaywallView() }
+            .sheet(isPresented: $importing) { ImportView() }
+            .sheet(isPresented: $howTo) { HowToView() }
             .fullScreenCover(isPresented: $demo) { DemoView() }
+            .alert(tr("Ton prénom", "Your first name"), isPresented: $renaming) {
+                TextField(tr("Prénom", "First name"), text: $draftName)
+                Button(tr("Enregistrer", "Save")) { store.firstName = String(draftName.trimmingCharacters(in: .whitespaces).prefix(24)) }
+                Button(tr("Annuler", "Cancel"), role: .cancel) {}
+            }
+            .confirmationDialog(tr("Tout supprimer ?", "Delete everything?"), isPresented: $wiping, titleVisibility: .visible) {
+                Button(tr("Tout supprimer", "Delete everything"), role: .destructive) {
+                    checklistDismissed = false; importHidden = false; rediscovered = ""
+                    store.wipe()
+                }
+            } message: {
+                Text(tr("Trouvailles, playlists et lieux seront effacés de ce téléphone. Impossible de revenir en arrière.", "Finds, playlists and places will be erased from this phone. This can't be undone."))
+            }
         }
+    }
+
+    @ViewBuilder private var summary: some View {
+        let lib = store.library
+        let real = lib.saves.filter { !$0.isExample }
+        Section {
+            profile.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+        }
+        Section {
+            HStack {
+                stat(counted.count, tr("trouvailles", "finds"))
+                Divider()
+                stat(Set(counted.compactMap { $0.place?.name }).count, tr("lieux", "places"))
+                Divider()
+                stat(lib.playlists.filter { !$0.isInbox }.count, "playlists")
+            }
+        }
+        if !pro.isPro { Section { proCard(real.count).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) } }
+    }
+
+    @ViewBuilder private var looks: some View {
+        Section(tr("Apparence", "Appearance")) {
+            Picker(tr("Apparence", "Appearance"), selection: $theme) {
+                Text(tr("Système", "System")).tag("system")
+                Text(tr("Clair", "Light")).tag("light")
+                Text(tr("Sombre", "Dark")).tag("dark")
+            }
+            .pickerStyle(.segmented)
+        }
+        Section(tr("Langue", "Language")) {
+            Picker(tr("Langue", "Language"), selection: Binding(get: { store.language ?? "" }, set: { store.language = $0.isEmpty ? nil : $0 })) {
+                Text("Auto").tag("")
+                Text("Français").tag("fr")
+                Text("English").tag("en")
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+
+    @ViewBuilder private var starting: some View {
+        Section(tr("Bien démarrer", "Getting started")) {
+            row("📦", tr("Importer mes enregistrés", "Import my saved posts"), tr("TikTok, Instagram, YouTube, Pinterest : tout rangé d'un coup", "TikTok, Instagram, YouTube, Pinterest: all sorted in one go")) { importing = true }
+            row("👆", tr("Comment ranger", "How to save"), tr("Revoir le geste Partager, Nutkin, et le mettre en premier", "See Share, Nutkin again, and put it first")) { howTo = true }
+            row("💡", tr("Revoir les astuces", "Show tips again"), tr("La carte des premiers pas et les conseils dans l'app", "The getting-started card and the tips in the app")) {
+                checklistDismissed = false; importHidden = false; rediscovered = ""
+                message = tr("Les astuces reviendront au bon endroit.", "Tips will come back in the right places.")
+            }
+            ShareLink(item: tr("Je range les vidéos que je garde (TikTok, Insta, YouTube) avec Nutkin : une playlist en un geste, et une carte de tous les lieux. Sans compte, sans pub. https://nutkin.app",
+                               "I save the videos I want to keep (TikTok, Insta, YouTube) with Nutkin: a playlist in one move, and a map of every place. No account, no ads. https://nutkin.app")) {
+                rowLabel("💌", tr("Invite un ami", "Invite a friend"), tr("Partage Nutkin à quelqu'un qui garde tout en favoris", "Share Nutkin with someone who bookmarks everything"))
+            }
+            .tint(.primary)
+        }
+    }
+
+    @ViewBuilder private var demoSection: some View {
+        if devMode {
+            Section(tr("Mode démo", "Demo mode")) {
+                row("➕", tr("Ajouter des exemples", "Add examples"), tr("412 trouvailles rangées dans tes playlists, avec photos et lieux", "412 finds sorted into your playlists, with photos and places")) {
+                    store.addDemoLibrary(); message = tr("412 exemples ajoutés.", "412 examples added.")
+                }
+                row("➖", tr("Retirer les exemples", "Remove examples"), tr("Tes vraies trouvailles ne bougent pas", "Your real finds stay untouched")) {
+                    store.removeExamples(); message = tr("Exemples retirés.", "Examples removed.")
+                }
+                row("🎬", tr("Démo : tout ranger d'un coup", "Demo: sort everything at once"), tr("Pour filmer : Connecter, Démarrer, c'est rangé", "For filming: Connect, Start, done")) { demo = true }
+                row(store.limitOff ? "🔓" : "🔒",
+                    store.limitOff ? tr("Limite des 30 vidéos : désactivée", "30-video limit: off") : tr("Limite des 30 vidéos : activée", "30-video limit: on"),
+                    store.limitOff ? tr("Touche pour la réactiver", "Tap to turn it back on") : tr("Touche pour la désactiver", "Tap to turn it off")) { store.limitOff.toggle() }
+                row("🙈", tr("Quitter le mode démo", "Leave demo mode"), tr("Cache cette section (5 touches sur la version pour la revoir)", "Hides this section (tap the version 5 times to get it back)")) { devMode = false }
+            }
+        }
+    }
+
+    @ViewBuilder private var streak: some View {
+        let lib = store.library
+        Section(tr("Ta série", "Your streak")) {
+            GameHeader(game: lib.game).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            ScrollView(.horizontal) {
+                HStack(spacing: 14) { ForEach(badges, id: \.title) { b in badge(b) } }.padding(.vertical, 6)
+            }
+            .scrollIndicators(.hidden)
+            Toggle(tr("Pioche du jour à 18 h 30", "Daily pick at 6:30 pm"), isOn: Binding(
+                get: { reminder },
+                set: { on in Task { reminder = await store.setDailyReminder(on) } }
+            ))
+        }
+        Section(tr("Ton mois", "Your month")) {
+            RecapCard(recap: recap).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            ShareLink(item: recapImage, preview: SharePreview(tr("Mon mois sur Nutkin", "My month on Nutkin"), image: recapImage)) {
+                Label(tr("Partager mon récap", "Share my recap"), systemImage: "square.and.arrow.up")
+            }
+        }
+    }
+
+    @ViewBuilder private var accountAndData: some View {
+        let lib = store.library
+        Section(tr("Abonnement", "Subscription")) {
+            row("🧾", tr("Restaurer mes achats", "Restore purchases"), tr("Retrouve ton abonnement App Store", "Get your App Store subscription back")) { Task { await pro.restore() } }
+        }
+
+        Section(tr("Tes données", "Your data")) {
+            ShareLink(item: playlistText(nil, lib.active.sorted { $0.createdAt > $1.createdAt })) {
+                rowLabel("📤", tr("Partager ma bibliothèque", "Share my library"), tr("Envoyer la liste de tes trouvailles", "Send the list of your finds"))
+            }
+            .tint(.primary)
+            row("💾", tr("Exporter en JSON", "Export as JSON"), tr("Tous tes liens, notes, lieux et playlists", "All your links, notes, places and playlists")) { exported = store.exportFile() }
+            if let exported { ShareLink(item: exported) { Label("nutkin-export.json", systemImage: "square.and.arrow.up") } }
+            row("🗑️", tr("Supprimer mes données", "Delete my data"), tr("Efface tout ce que Nutkin garde sur ce téléphone", "Erases everything Nutkin keeps on this phone"), danger: true) { wiping = true }
+        }
+    }
+
+    @ViewBuilder private var footer: some View {
+        Section {
+            Text(tr("Sans compte, sans pub. Tout reste sur ton téléphone. Seul l'aperçu du lien partagé passe par Internet.", "No account, no ads. Everything stays on your phone. Only the shared link preview goes through the internet."))
+            Text("Nutkin \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · \(tr("Lieux", "Places")) © OpenStreetMap")
+                .onTapGesture {
+                    taps += 1
+                    if taps >= 5 { taps = 0; devMode.toggle(); message = devMode ? tr("Mode démo activé.", "Demo mode on.") : tr("Mode démo masqué.", "Demo mode hidden.") }
+                }
+        }
+        .font(.footnote).foregroundStyle(.secondary).listRowBackground(Color.clear)
+    }
+
+    private var profile: some View {
+        Button { draftName = store.firstName; renaming = true } label: {
+            HStack(spacing: 16) {
+                Text(store.firstName.isEmpty ? "N" : String(store.firstName.prefix(1)).uppercased())
+                    .font(.system(size: 34, weight: .heavy, design: .serif)).foregroundStyle(.white)
+                    .frame(width: 76, height: 76)
+                    .background(LinearGradient(colors: [Theme.accent, Theme.color(0xB8430A)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .circle)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(store.firstName.isEmpty ? tr("Toi", "You") : store.firstName).font(.title.bold())
+                    Text(pro.isPro ? "✦ Nutkin Pro" : tr("Offre gratuite", "Free plan"))
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(pro.isPro ? Theme.accent : Theme.soft, in: .capsule)
+                        .foregroundStyle(pro.isPro ? .white : .primary)
+                }
+                Spacer()
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(tr("Changer mon prénom", "Change my first name"))
+    }
+
+    private func stat(_ n: Int, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            Text("\(n)").font(.title.bold()).monospacedDigit().contentTransition(.numericText())
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func proCard(_ count: Int) -> some View {
+        Button { paywall = true } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(tr("Garde tout, sans limite", "Keep everything, no limits")).font(.title2.bold())
+                if store.limitOff {
+                    Text(tr("Limite désactivée pour la démo", "Limit turned off for the demo"))
+                } else {
+                    Text(tr("\(count) sur \(Library.freeLimit) trouvailles gratuites", "\(count) of \(Library.freeLimit) free finds"))
+                    ProgressView(value: Double(min(count, Library.freeLimit)), total: Double(Library.freeLimit)).tint(.white)
+                }
+                Label(tr("Découvrir Pro", "Discover Pro"), systemImage: "arrow.right").font(.subheadline.weight(.bold))
+                    .foregroundStyle(Theme.color(0xB8430A))
+                    .padding(.horizontal, 16).padding(.vertical, 10).background(.white, in: .capsule)
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20)
+            .background(LinearGradient(colors: [Theme.accent, Theme.color(0xB8430A)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 26))
+        }
+        .buttonStyle(PressStyle())
+    }
+
+    private func rowLabel(_ emoji: String, _ title: String, _ subtitle: String, danger: Bool = false) -> some View {
+        HStack(spacing: 14) {
+            EmojiTile(emoji: emoji, size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.semibold)).foregroundStyle(danger ? .red : .primary)
+                Text(subtitle).font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(.rect)
+    }
+
+    private func row(_ emoji: String, _ title: String, _ subtitle: String, danger: Bool = false, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { rowLabel(emoji, title, subtitle, danger: danger) }.buttonStyle(.plain)
     }
 
     /// Tant qu'il n'y a que des exemples, on les compte : l'écran ne reste pas à zéro.
@@ -72,7 +273,7 @@ struct MeView: View {
         let done = s.filter { $0.doneAt != nil }
         return [
             Badge(emoji: "🌰", title: tr("Première noisette", "First acorn"), have: s.count, goal: 1),
-            Badge(emoji: "👩‍🍳", title: tr("Chef", "Chef"), have: done.filter { $0.category == "cuisine" }.count, goal: 5),
+            Badge(emoji: "👩‍🍳", title: tr("Chef", "Chef"), have: done.filter { store.playlist($0.category).slug == "cuisine" }.count, goal: 5),
             Badge(emoji: "🌍", title: tr("Explorateur", "Explorer"), have: Set(s.compactMap { $0.place?.name }).count, goal: 10),
             Badge(emoji: "✅", title: tr("Pas qu'un collectionneur", "Not just a hoarder"), have: done.count, goal: 10),
             Badge(emoji: "🔥", title: tr("Une semaine d'affilée", "A week in a row"), have: store.library.game.bestStreak, goal: 7),
@@ -100,7 +301,7 @@ struct MeView: View {
         let month = counted.filter { $0.createdAt >= since }
         let top = Dictionary(grouping: month, by: \.category).max { $0.value.count < $1.value.count }?.key
         return Recap(saved: month.count, done: counted.filter { ($0.doneAt ?? .distantPast) >= since }.count,
-                     places: Set(month.compactMap { $0.place?.name }).count, top: top.map { Categories.by($0) })
+                     places: Set(month.compactMap { $0.place?.name }).count, top: top.map { store.playlist($0) })
     }
 
     private var recapImage: Image {
@@ -110,7 +311,7 @@ struct MeView: View {
     }
 }
 
-struct Recap { let saved: Int; let done: Int; let places: Int; let top: NutkinCore.Niche? }
+struct Recap { let saved: Int; let done: Int; let places: Int; let top: Playlist? }
 
 /// Le récap du mois, pensé pour être partagé en story.
 struct RecapCard: View {
@@ -124,7 +325,7 @@ struct RecapCard: View {
                 stat(recap.done, tr("faites", "done"))
                 stat(recap.places, tr("lieux", "places"))
             }
-            if let top = recap.top { Text(tr("Ta niche du mois : \(top.emoji) \(top.name)", "Your top topic: \(top.emoji) \(top.name)")).font(.subheadline) }
+            if let top = recap.top { Text(tr("Ta playlist du mois : \(top.emoji) \(top.name)", "Your top playlist: \(top.emoji) \(top.name)")).font(.subheadline) }
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -138,5 +339,33 @@ struct RecapCard: View {
             Text(label).font(.caption)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Niveau de l'écureuil et série de jours.
+struct GameHeader: View {
+    let game: Game
+
+    var body: some View {
+        GlassEffectContainer(spacing: 10) {
+            HStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    Text(game.level.emoji).font(.title)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(game.level.name) · \(game.acorns) 🌰").font(.subheadline.weight(.semibold))
+                        ProgressView(value: game.progress).tint(Theme.accent)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                .glassEffect(.regular, in: .rect(cornerRadius: 22))
+                VStack(spacing: 0) {
+                    Text("🔥 \(game.currentStreak())").font(.title3.bold())
+                    Text(tr("jours", "days")).font(.caption2).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .glassEffect(.regular, in: .rect(cornerRadius: 22))
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }

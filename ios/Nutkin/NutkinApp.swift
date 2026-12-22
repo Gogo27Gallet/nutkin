@@ -24,12 +24,18 @@ struct NutkinApp: App {
 
 struct RootView: View {
     @Environment(Store.self) private var store
+    @Environment(Pro.self) private var pro
+    @AppStorage("theme") private var theme = "system"
 
     var body: some View {
         Group {
             if store.onboarded { MainTabs() } else { OnboardingView() }
         }
+        // changer de langue redessine tout
+        .id(store.language ?? "auto")
+        .preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
         .task { await store.drainInbox(pro: UserDefaults.standard.bool(forKey: "pro")) }
+        .onChange(of: pro.isPro) { _, on in store.setPro(on) }
         .animation(.smooth, value: store.onboarded)
     }
 }
@@ -62,8 +68,12 @@ struct MainTabs: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab(tr("Réserve", "Stash"), systemImage: "square.stack.fill", value: AppTab.home) { HomeView() }
-            Tab("Globe", systemImage: "globe.europe.africa.fill", value: AppTab.globe) { GlobeView() }
+            Tab(tr("Réserve", "Stash"), systemImage: "square.stack.fill", value: AppTab.home) {
+                HomeView(openMap: { tab = .globe })
+            }
+            Tab("Globe", systemImage: "globe.europe.africa.fill", value: AppTab.globe) {
+                GlobeView().onAppear { UserDefaults.standard.set(true, forKey: "mapVisited") }
+            }
             Tab(tr("Moi", "Me"), systemImage: "person.crop.circle.fill", value: AppTab.me) { MeView() }
             Tab(value: AppTab.search, role: .search) { SearchView() }
         }
@@ -75,6 +85,10 @@ struct MainTabs: View {
                 .presentationDetents([.medium])
         }
         .sheet(isPresented: $paywall) { PaywallView() }
+        // capture : la feuille de partage telle qu'elle s'ouvre depuis une autre app
+        .sheet(isPresented: .constant(Shot.name == "share")) {
+            ShareSheet(model: ShareModel(url: Demo.prefix + "partage", text: tr("La nouvelle chanson en live 🎶 #musique #concert", "The new song live 🎶 #music #concert"))) { _ in }
+        }
         .onChange(of: store.limitHit) { _, hit in
             if hit { paywall = true; store.limitHit = false }
         }

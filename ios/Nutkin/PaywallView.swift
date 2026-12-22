@@ -122,3 +122,25 @@ struct PaywallView: View {
         .accessibilityAddTraits(yearly == isYearly ? .isSelected : [])
     }
 }
+
+/// Quatre photos en éventail.
+struct FanOfPhotos: View {
+    var body: some View {
+        ZStack {
+            ForEach(Array([(102, -16.0, -96.0), (49, -6.0, -40.0), (103, 6.0, 40.0), (21, 16.0, 96.0)].enumerated()), id: \.offset) { _, item in
+                if let img = DemoImages.image(item.0) {
+                    Image(uiImage: img)
+                        .resizable().scaledToFill()
+                        .frame(width: 112, height: 148)
+                        .clipShape(.rect(cornerRadius: 18))
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white, lineWidth: 4))
+                        .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
+                        .rotationEffect(.degrees(item.1))
+                        .offset(x: item.2, y: abs(item.1))
+                }
+            }
+        }
+        .frame(height: 200)
+        .accessibilityHidden(true)
+    }
+}

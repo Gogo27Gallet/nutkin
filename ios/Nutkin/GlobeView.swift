@@ -18,12 +18,13 @@ struct GlobeView: View {
 
     private var usedCategories: [String] {
         let used = Set(store.library.active.filter { $0.place != nil }.map(\.category))
-        return (Categories.all + [Categories.inbox]).map(\.id).filter(used.contains)
+        return store.playlists.map(\.id).filter(used.contains)
     }
 
     var body: some View {
         NavigationStack {
             GlobeMap(groups: MapCluster.groups(placed, distance: distance), selected: focused, flight: flight,
+                     emojis: Dictionary(store.playlists.map { ($0.id, $0.emoji) }, uniquingKeysWith: { a, _ in a }),
                      onDistance: { distance = $0 }, onTap: tap)
             .ignoresSafeArea()
             .safeAreaInset(edge: .top) { chips }
@@ -36,7 +37,7 @@ struct GlobeView: View {
                 if store.library.active.allSatisfy({ $0.place == nil }) {
                     VStack(spacing: 10) {
                         Text(tr("Aucun lieu pour l'instant", "No places yet")).font(.headline)
-                        Button(tr("Voir avec des exemples", "Try with examples")) { store.addExamples() }.buttonStyle(.glassProminent)
+                        Button(tr("Voir avec des exemples", "Try with examples")) { store.addDemoLibrary() }.buttonStyle(.glassProminent)
                     }
                     .padding(22).glassEffect(.regular, in: .rect(cornerRadius: 26))
                 }
@@ -55,7 +56,7 @@ struct GlobeView: View {
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
                     chip(tr("Tout", "All"), nil)
-                    ForEach(usedCategories, id: \.self) { id in chip("\(Categories.by(id).emoji) \(Categories.by(id).name)", id) }
+                    ForEach(usedCategories, id: \.self) { id in chip("\(store.playlist(id).emoji) \(store.playlist(id).name)", id) }
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 6)
@@ -141,15 +142,17 @@ struct GlobeView: View {
 }
 
 struct PlaceCard: View {
+    @Environment(Store.self) private var store
     let save: Save
 
     var body: some View {
-        HStack(spacing: 12) {
-            Thumb(save: save).frame(width: 72, height: 84).clipShape(.rect(cornerRadius: 14))
+        let p = store.playlist(save.category)
+        return HStack(spacing: 12) {
+            Thumb(save: save, emoji: p.emoji, tint: p.hex).frame(width: 72, height: 84).clipShape(.rect(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 4) {
                 Text(save.displayTitle).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
                 Label(save.place?.name ?? "", systemImage: "mappin").font(.caption).foregroundStyle(Theme.accent)
-                Text("\(Categories.by(save.category).emoji) \(Categories.by(save.category).name)").font(.caption).foregroundStyle(.secondary)
+                Text("\(p.emoji) \(p.name)").font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }

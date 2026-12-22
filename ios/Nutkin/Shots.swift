@@ -11,9 +11,10 @@ enum Shot {
     #endif
 
     static var library: Library {
-        var lib = Library(categories: ["cuisine", "escapades", "tables", "mouvement", "style", "inspirations"])
-        for save in Demo.saves() { lib.add(save, pro: true) }
-        for (i, s) in lib.saves.enumerated() where i % 4 == 0 { lib.toggleDone(s.id) }
+        var lib = Library()
+        lib.ensurePlaylists(chosen: ["cuisine", "escapades", "tables", "mouvement"])
+        lib.addExamples(DemoData.saves())
+        for (i, s) in lib.saves.enumerated() where i % 7 == 0 { lib.toggleDone(s.id); lib.update(s.id) { $0.favorite = true } }
         lib.game.acorns = 142
         lib.game.streak = 6
         lib.game.bestStreak = 9
