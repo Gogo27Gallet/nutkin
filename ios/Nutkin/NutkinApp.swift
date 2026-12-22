@@ -36,11 +36,27 @@ struct RootView: View {
 
 enum AppTab: Hashable { case home, globe, me, search }
 
+private extension View {
+    @ViewBuilder
+    func addLinkAccessory(shown: Bool, _ action: @escaping () -> Void) -> some View {
+        let button = Button(action: action) {
+            Label(tr("Garder un lien", "Save a link"), systemImage: "plus.circle.fill")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+        }
+        if #available(iOS 26.1, *) {
+            tabViewBottomAccessory(isEnabled: shown) { button }
+        } else {
+            tabViewBottomAccessory { button }
+        }
+    }
+}
+
 /// La navigation d'Apple : barre d'onglets en verre qui se replie au défilement, et « Coller un lien »
 /// posé dessus comme le lecteur d'Apple Music.
 struct MainTabs: View {
     @Environment(Store.self) private var store
-    @State private var tab: AppTab = Shot.name == "globe" ? .globe : (Shot.name == "me" || Shot.name == "demo") ? .me : .home
+    @State private var tab: AppTab = Shot.name == "globe" || Shot.name == "zoom" ? .globe : (Shot.name == "me" || Shot.name == "demo") ? .me : .home
     @State private var adding = false
     @State private var paywall = Shot.name == "paywall"
 
@@ -52,13 +68,8 @@ struct MainTabs: View {
             Tab(value: AppTab.search, role: .search) { SearchView() }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory {
-            Button { adding = true } label: {
-                Label(tr("Garder un lien", "Save a link"), systemImage: "plus.circle.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-            }
-        }
+        // sur le globe, la place va aux cartes des lieux
+        .addLinkAccessory(shown: tab != .globe) { adding = true }
         .sheet(isPresented: $adding) {
             AddLinkView(onLimit: { adding = false; paywall = true })
                 .presentationDetents([.medium])

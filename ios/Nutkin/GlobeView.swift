@@ -6,7 +6,7 @@ import SwiftUI
 /// qu'on fait glisser : le globe vole vers chacune. Toucher une épingle amène sa carte.
 struct GlobeView: View {
     @Environment(Store.self) private var store
-    @State private var position: MapCameraPosition = .camera(MapCamera(centerCoordinate: .init(latitude: 30, longitude: 8), distance: 30_000_000))
+    @State private var flight = Flight()
     @State private var distance: Double = 30_000_000
     @State private var filter: String?
     @State private var focused: UUID?
@@ -23,18 +23,9 @@ struct GlobeView: View {
 
     var body: some View {
         NavigationStack {
-            Map(position: $position) {
-                ForEach(MapCluster.groups(placed, distance: distance)) { group in
-                    Annotation(group.saves[0].place?.name ?? "", coordinate: .init(latitude: group.lat, longitude: group.lon), anchor: .bottom) {
-                        PinView(group: group, selected: group.saves.contains { $0.id == focused })
-                            .onTapGesture { tap(group) }
-                    }
-                    .annotationTitles(.hidden)
-                }
-            }
-            .mapStyle(.hybrid(elevation: .realistic, pointsOfInterest: .excludingAll))
-            .mapControls { MapCompass() }
-            .onMapCameraChange(frequency: .onEnd) { distance = $0.camera.distance }
+            GlobeMap(groups: MapCluster.groups(placed, distance: distance), selected: focused, flight: flight,
+                     onDistance: { distance = $0 }, onTap: tap)
+            .ignoresSafeArea()
             .safeAreaInset(edge: .top) { chips }
             .safeAreaInset(edge: .bottom) { cards }
             .toolbar(.hidden, for: .navigationBar)
@@ -52,6 +43,11 @@ struct GlobeView: View {
             }
         }
         .sensoryFeedback(.selection, trigger: focused)
+        .task {
+            guard Shot.name == "zoom" else { return }
+            try? await Task.sleep(for: .seconds(3))
+            focused = placed.first?.id
+        }
     }
 
     private var chips: some View {
@@ -110,9 +106,7 @@ struct GlobeView: View {
         .padding(.bottom, 8)
         .onChange(of: focused) { _, id in
             guard let id, let place = placed.first(where: { $0.id == id })?.place else { return }
-            withAnimation(.easeInOut(duration: 1.3)) {
-                position = .camera(MapCamera(centerCoordinate: .init(latitude: place.lat, longitude: place.lon), distance: 6_000, pitch: 45))
-            }
+            fly(place.lat, place.lon, distance: 6_000, pitch: 45)
         }
     }
 
@@ -127,41 +121,22 @@ struct GlobeView: View {
         if group.saves.count == 1 {
             withAnimation(.smooth) { focused = group.saves[0].id }
         } else {
-            withAnimation(.easeInOut(duration: 0.9)) {
-                position = .camera(MapCamera(centerCoordinate: .init(latitude: group.lat, longitude: group.lon), distance: max(distance / 5, 3_000)))
-            }
+            fly(group.lat, group.lon, distance: max(distance / 5, 3_000))
         }
     }
 
+    private func fly(_ lat: Double, _ lon: Double, distance: Double, pitch: Double = 0) {
+        flight = Flight(id: flight.id + 1, lat: lat, lon: lon, distance: distance, pitch: pitch)
+    }
+
+    /// Cadre tous les lieux : de près s'ils sont voisins, sinon le globe entier tourné vers eux.
     private func showAll() {
-        withAnimation(.easeInOut(duration: 1.2)) {
-            position = placed.isEmpty
-                ? .camera(MapCamera(centerCoordinate: .init(latitude: 30, longitude: 8), distance: 30_000_000))
-                : .automatic
-        }
-    }
-}
-
-struct PinView: View {
-    let group: MapCluster.Group
-    let selected: Bool
-
-    var body: some View {
-        Thumb(save: group.saves[0])
-            .frame(width: 46, height: 46)
-            .clipShape(.circle)
-            .overlay(Circle().stroke(selected ? Theme.accent : .white, lineWidth: 3))
-            .shadow(radius: 4, y: 2)
-            .overlay(alignment: .topTrailing) {
-                if group.saves.count > 1 {
-                    Text("\(group.saves.count)").font(.caption2.bold()).foregroundStyle(.black)
-                        .padding(.horizontal, 6).padding(.vertical, 3)
-                        .background(.white, in: .capsule)
-                        .offset(x: 8, y: -6)
-                }
-            }
-            .scaleEffect(selected ? 1.35 : 1, anchor: .bottom)
-            .animation(.bouncy, value: selected)
+        let points = placed.compactMap(\.place)
+        guard !points.isEmpty else { return fly(30, 8, distance: 30_000_000) }
+        let lats = points.map(\.lat), lons = points.map(\.lon)
+        let span = max(lats.max()! - lats.min()!, lons.max()! - lons.min()!)
+        fly((lats.max()! + lats.min()!) / 2, (lons.max()! + lons.min()!) / 2,
+            distance: min(30_000_000, max(20_000, span * 160_000)))
     }
 }
 

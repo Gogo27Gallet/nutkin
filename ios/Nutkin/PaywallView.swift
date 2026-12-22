@@ -55,7 +55,7 @@ struct PaywallView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18) {
-                    FanOfPhotos()
+                    FanOfPhotos().scaleEffect(0.8).frame(height: 160)
                     Text(tr("Garde tout, sans limite", "Keep it all, no limits")).font(.system(.largeTitle, design: .serif).bold()).multilineTextAlignment(.center)
                     VStack(alignment: .leading, spacing: 14) {
                         benefit("infinity", tr("Trouvailles sans limite (30 gratuites)", "Unlimited finds (30 free)"))
@@ -89,7 +89,9 @@ struct PaywallView: View {
                     }
                     Button(tr("Restaurer mes achats", "Restore purchases")) { Task { await pro.restore() } }.font(.footnote)
                 }
-                .padding(.horizontal, 20).padding(.bottom, 8)
+                .padding(.horizontal, 20).padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .background(Theme.canvas)
             }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } } }
             .onChange(of: pro.isPro) { _, on in if on { dismiss() } }

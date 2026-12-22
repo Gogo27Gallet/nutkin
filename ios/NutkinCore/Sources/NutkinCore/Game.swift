@@ -88,7 +88,9 @@ public struct Game: Codable, Sendable, Equatable {
 /// La « pioche du jour » : une trouvaille oubliée, la même toute la journée.
 public enum Rediscover {
     public static func daily(_ saves: [Save], now: Date = Date(), calendar: Calendar = .current) -> Save? {
-        let pool = saves.filter { !$0.archived && $0.doneAt == nil }
+        let open = saves.filter { !$0.archived && $0.doneAt == nil }
+        let pictured = open.filter { $0.thumbnail != nil }      // la pioche du jour se montre en image
+        let pool = pictured.isEmpty ? open : pictured
         guard !pool.isEmpty else { return nil }
         // d'abord ce qui n'a pas été montré depuis longtemps, puis le plus ancien
         let sorted = pool.sorted {

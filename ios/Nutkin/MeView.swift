@@ -57,12 +57,18 @@ struct MeView: View {
         }
     }
 
+    /// Tant qu'il n'y a que des exemples, on les compte : l'écran ne reste pas à zéro.
+    private var counted: [Save] {
+        let real = store.library.saves.filter { !$0.isExample }
+        return real.isEmpty ? store.library.saves : real
+    }
+
     // MARK: badges
 
     private struct Badge { let emoji: String; let title: String; let have: Int; let goal: Int }
 
     private var badges: [Badge] {
-        let s = store.library.saves.filter { !$0.isExample }
+        let s = counted
         let done = s.filter { $0.doneAt != nil }
         return [
             Badge(emoji: "🌰", title: tr("Première noisette", "First acorn"), have: s.count, goal: 1),
@@ -91,9 +97,9 @@ struct MeView: View {
 
     private var recap: Recap {
         let since = Date().addingTimeInterval(-30 * 86_400)
-        let month = store.library.saves.filter { !$0.isExample && $0.createdAt >= since }
+        let month = counted.filter { $0.createdAt >= since }
         let top = Dictionary(grouping: month, by: \.category).max { $0.value.count < $1.value.count }?.key
-        return Recap(saved: month.count, done: store.library.saves.filter { !$0.isExample && ($0.doneAt ?? .distantPast) >= since }.count,
+        return Recap(saved: month.count, done: counted.filter { ($0.doneAt ?? .distantPast) >= since }.count,
                      places: Set(month.compactMap { $0.place?.name }).count, top: top.map { Categories.by($0) })
     }
 

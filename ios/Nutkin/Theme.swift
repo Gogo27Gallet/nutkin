@@ -40,6 +40,7 @@ struct Thumb: View {
     var body: some View {
         let cat = Categories.by(save.category)
         ZStack {
+            Rectangle().fill(Theme.card)
             Rectangle().fill(Theme.color(cat.hex).opacity(0.18))
             Text(cat.emoji).font(.largeTitle)
             if let t = save.thumbnail {
