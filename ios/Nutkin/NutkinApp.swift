@@ -40,9 +40,9 @@ enum AppTab: Hashable { case home, globe, me, search }
 /// posé dessus comme le lecteur d'Apple Music.
 struct MainTabs: View {
     @Environment(Store.self) private var store
-    @State private var tab: AppTab = .home
+    @State private var tab: AppTab = Shot.name == "globe" ? .globe : (Shot.name == "me" || Shot.name == "demo") ? .me : .home
     @State private var adding = false
-    @State private var paywall = false
+    @State private var paywall = Shot.name == "paywall"
 
     var body: some View {
         TabView(selection: $tab) {

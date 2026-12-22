@@ -8,7 +8,7 @@ struct MeView: View {
     @AppStorage("devMode") private var devMode = false
     @State private var taps = 0
     @State private var paywall = false
-    @State private var demo = false
+    @State private var demo = Shot.name == "demo"
 
     var body: some View {
         let lib = store.library

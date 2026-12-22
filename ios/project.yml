@@ -41,7 +41,7 @@ targets:
         com.apple.security.application-groups: [group.app.nutkin]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.nutkin
+        PRODUCT_BUNDLE_IDENTIFIER: app.nutkin.ios
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - package: NutkinCore
@@ -74,6 +74,6 @@ targets:
         com.apple.security.application-groups: [group.app.nutkin]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.nutkin.share
+        PRODUCT_BUNDLE_IDENTIFIER: app.nutkin.ios.share
     dependencies:
       - package: NutkinCore

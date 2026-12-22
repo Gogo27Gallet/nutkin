@@ -4,7 +4,8 @@ import SwiftUI
 /// La réserve : ce qui te fait revenir d'abord (série, pioche du jour, tri éclair), puis les playlists.
 struct HomeView: View {
     @Environment(Store.self) private var store
-    @State private var swiping = false
+    @State private var swiping = Shot.name == "swipe"
+    @State private var path = NavigationPath(Shot.name == "collection" ? ["escapades"] : [])
     @State private var importing = false
     @Namespace private var zoom
 
@@ -17,7 +18,7 @@ struct HomeView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     GameHeader(game: store.library.game)

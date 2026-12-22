@@ -21,6 +21,10 @@ final class Store {
         onboarded = UserDefaults.standard.bool(forKey: "onboarded")
         sorter = Shared.sorter()
         places = Gazetteer(tsv: Shared.text("places", "tsv"))
+        if let shot = Shot.name {
+            library = Shot.library
+            onboarded = shot != "onboarding"
+        }
     }
 
     private func persist() {

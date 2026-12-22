@@ -5,8 +5,8 @@ import SwiftUI
 /// C'est une mise en scène, rien n'est lu sur un compte.
 struct DemoView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var step = 0
-    @State private var start = Date.distantFuture
+    @State private var step = Shot.name == "demo" ? 3 : 0
+    @State private var start = Shot.name == "demo" ? Date() : Date.distantFuture
 
     private let total = 412
     private let duration = 9.0
