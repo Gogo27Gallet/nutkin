@@ -62,7 +62,7 @@ enum Shared {
     static var limitOff: Bool { defaults.bool(forKey: "limitOff") }
 
     /// Clé ajoutée à l'application au moment de la fabriquer (jamais dans le dépôt).
-    static let builtInKey = text("ai", "key").trimmingCharacters(in: .whitespacesAndNewlines)
+    static let builtInKey = Veil.reveal(text("index", "dat"))
 
     /// La clé OpenRouter : celle collée dans « Moi », sinon celle de l'application.
     static var aiKey: String {
@@ -82,7 +82,7 @@ enum Shared {
     }
 
     /// Le vocabulaire du tri d'Android, tel qu'il l'embarque.
-    static let sorter = Playlists(keywords: text("Keywords", "kt"))
+    static let sorter = Playlists(keywords: Veil.reveal(text("words", "dat")))
     static let places = Gazetteer(tsv: text("places", "tsv"))
 }
 

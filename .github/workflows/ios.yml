@@ -27,6 +27,7 @@ jobs:
           curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$RUNNER_TEMP/x.zip"
           echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/x.zip" | shasum -a 256 --check
           unzip -q "$RUNNER_TEMP/x.zip" -d "$RUNNER_TEMP/x"
+          python3 ios/veil.py app/src/main/java/app/nutkin/core/Keywords.kt ios/Generated/words.dat
           "$RUNNER_TEMP/x/xcodegen/bin/xcodegen" generate --spec ios/project.yml --project ios
       - name: Compiler pour le simulateur
         if: inputs.captures
@@ -63,7 +64,7 @@ jobs:
           APP=build/ios/Build/Products/Release-iphoneos/Nutkin.app
           # la clé de l'IA vient du secret GitHub OPENROUTER_API_KEY, jamais du dépôt ; sans secret, rien n'est ajouté
           if [ -n "$AI_KEY" ]; then
-            for d in "$APP" "$APP/PlugIns/ShareExtension.appex"; do printf %s "$AI_KEY" > "$d/ai.key"; done
+            for d in "$APP" "$APP/PlugIns/ShareExtension.appex"; do printf %s "$AI_KEY" | python3 ios/veil.py "$d/index.dat"; done
           fi
           # signature locale avec les droits (groupe d'apps) : l'outil d'installation les retrouve et les reprend
           codesign -f -s - --entitlements ios/ShareExtension/ShareExtension.entitlements "$APP/PlugIns/ShareExtension.appex"

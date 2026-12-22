@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -28,6 +29,13 @@ val googleWebClientId: String = localProps.getProperty("GOOGLE_WEB_CLIENT_ID") ?
 val posthogKey: String = localProps.getProperty("POSTHOG_KEY") ?: System.getenv("POSTHOG_KEY") ?: ""
 val connectRedirect: String = localProps.getProperty("CONNECT_REDIRECT") ?: "https://nutkin-login.netlify.app/connect/"
 
+/** Voile lu par app.nutkin.core.Veil : la clé n'apparaît pas telle quelle dans l'APK. */
+fun veil(value: String): String {
+    val pad = "reserve-d-ecureuil".toByteArray()
+    val data = value.toByteArray()
+    return Base64.getEncoder().encodeToString(ByteArray(data.size) { (data[it].toInt() xor pad[it % pad.size].toInt()).toByte() })
+}
+
 android {
     namespace = "app.nutkin"
     compileSdk = 35
@@ -40,8 +48,8 @@ android {
         versionName = "0.1.0"
         buildConfigField("String", "REVENUECAT_API_KEY", "\"$revenueCatKey\"")
         buildConfigField("String", "ENTITLEMENT_ID", "\"pro\"")
-        // Raccourci de TEST : la clé est lisible dans l'APK. En production, passer par la fonction serveur (supabase/functions/classify).
-        buildConfigField("String", "OPENROUTER_API_KEY", "\"$openRouterKey\"")
+        // Raccourci de TEST : la clé est voilée mais reste récupérable. En production, passer par la fonction serveur (supabase/functions/classify).
+        buildConfigField("String", "AI_SEED", "\"${veil(openRouterKey)}\"")
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SHARE_BASE_URL", "\"$shareBaseUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")

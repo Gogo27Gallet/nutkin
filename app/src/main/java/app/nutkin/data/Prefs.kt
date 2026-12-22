@@ -48,7 +48,7 @@ class Prefs(context: Context, name: String = "nutkin") {
 
     /** Tri assisté par IA : désactivé tant que la personne ne l'a pas demandé. */
     var aiEnabled: Boolean
-        get() = sp.getBoolean(KEY_AI, app.nutkin.BuildConfig.OPENROUTER_API_KEY.isNotBlank())
+        get() = sp.getBoolean(KEY_AI, app.nutkin.BuildConfig.AI_SEED.isNotBlank())
         set(v) = sp.edit().putBoolean(KEY_AI, v).apply()
 
     /** Liens rangés par l'import sans Nutkin Pro (100 offerts). */

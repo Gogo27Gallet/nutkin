@@ -12,6 +12,15 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
+  configs:
+    # version livrée : noms internes retirés du programme
+    Release:
+      DEPLOYMENT_POSTPROCESSING: YES
+      STRIP_INSTALLED_PRODUCT: YES
+      STRIP_SWIFT_SYMBOLS: YES
+      STRIP_STYLE: all
+      COPY_PHASE_STRIP: YES
+      DEAD_CODE_STRIPPING: YES
 targets:
   Nutkin:
     type: application
@@ -22,7 +31,8 @@ targets:
       - path: Shared
       - path: ../app/src/main/res/drawable-nodpi
         type: folder
-      - path: ../app/src/main/java/app/nutkin/core/Keywords.kt
+      # vocabulaire du tri d'Android, voilé par « python3 veil.py » (voir .github/workflows/ios.yml)
+      - path: Generated/words.dat
         buildPhase: resources
       - path: ../app/src/main/assets/places.tsv
     info:
@@ -56,7 +66,8 @@ targets:
     sources:
       - path: ShareExtension
       - path: Shared
-      - path: ../app/src/main/java/app/nutkin/core/Keywords.kt
+      # vocabulaire du tri d'Android, voilé par « python3 veil.py » (voir .github/workflows/ios.yml)
+      - path: Generated/words.dat
         buildPhase: resources
       - path: ../app/src/main/assets/places.tsv
     info:

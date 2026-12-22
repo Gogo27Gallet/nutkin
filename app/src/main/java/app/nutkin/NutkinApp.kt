@@ -40,8 +40,8 @@ class AppContainer(app: Application) {
         val backend = if (auth != null) SupabaseBackend(http, url, key, auth) else LocalOnlyBackend
         if (auth != null) repository.ai = EdgeAiClassifier(http, url, key, auth)
         // Test : clé OpenRouter directe (local.properties) -> Jev sans serveur ni compte ; sinon fonction serveur Supabase.
-        if (BuildConfig.OPENROUTER_API_KEY.isNotBlank()) {
-            repository.ai = DirectJevClassifier(http, BuildConfig.OPENROUTER_API_KEY)
+        if (BuildConfig.AI_SEED.isNotBlank()) {
+            repository.ai = DirectJevClassifier(http, app.nutkin.core.Veil.reveal(BuildConfig.AI_SEED))
             repository.aiNeedsAccount = false
         }
         SyncManager(app, db, prefs, repository, CoroutineScope(SupervisorJob() + Dispatchers.Default), auth, backend)

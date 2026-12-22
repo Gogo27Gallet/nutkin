@@ -281,3 +281,11 @@ final class ShareRoutesTests: XCTestCase {
         XCTAssertEqual(PendingShare(appURL: url)?.category, "tables")
     }
 }
+
+final class VeilTests: XCTestCase {
+    func testMatchesTheBuildScript() {
+        // python3 ios/veil.py sur « sk-test é »
+        XCTAssertEqual(Veil.reveal("pas du base64 !"), "")
+        XCTAssertEqual(Veil.reveal("AQ5eERcFEQ2nhA==\n"), "sk-test é")
+    }
+}
