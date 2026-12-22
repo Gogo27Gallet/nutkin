@@ -1,5 +1,6 @@
 package app.nutkin
 
+import app.nutkin.core.Veil
 import android.app.Application
 import app.nutkin.billing.BillingManager
 import app.nutkin.core.MetadataFetcher
@@ -41,7 +42,7 @@ class AppContainer(app: Application) {
         if (auth != null) repository.ai = EdgeAiClassifier(http, url, key, auth)
         // Test : clé OpenRouter directe (local.properties) -> Jev sans serveur ni compte ; sinon fonction serveur Supabase.
         if (BuildConfig.AI_SEED.isNotBlank()) {
-            repository.ai = DirectJevClassifier(http, app.nutkin.core.Veil.reveal(BuildConfig.AI_SEED))
+            repository.ai = DirectJevClassifier(http, Veil.reveal(BuildConfig.AI_SEED))
             repository.aiNeedsAccount = false
         }
         SyncManager(app, db, prefs, repository, CoroutineScope(SupervisorJob() + Dispatchers.Default), auth, backend)
