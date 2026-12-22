@@ -24,6 +24,14 @@ final class CoreTests: XCTestCase {
         }
     }
 
+    func testReadsTheRenamedAppGroup() {
+        let plist = "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>Entitlements</key><dict>"
+            + "<key>com.apple.security.application-groups</key><array><string>group.app.nutkin.AB12CD34</string></array></dict></dict></plist>"
+        let signed = Data([0x30, 0x82, 0x01]) + Data(plist.utf8) + Data([0x00, 0xff])
+        XCTAssertEqual(ProvisioningProfile.appGroup(signed), "group.app.nutkin.AB12CD34")
+        XCTAssertNil(ProvisioningProfile.appGroup(Data("rien".utf8)))
+    }
+
     func testSortsManyNiches() throws {
         let s = try sorter()
         XCTAssertEqual(s.suggest("Pâtes au citron #recette", among: [])?.category, "cuisine")

@@ -3,7 +3,10 @@ import NutkinCore
 
 /// Ce que l'app et sa feuille de partage mettent en commun (groupe d'apps).
 enum Shared {
-    static let group = "group.app.nutkin"
+    static let group: String = {
+        let profile = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) }
+        return profile.flatMap { ProvisioningProfile.appGroup($0) } ?? "group.app.nutkin"
+    }()
 
     static var folder: URL {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)

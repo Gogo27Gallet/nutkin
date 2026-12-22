@@ -50,6 +50,11 @@ jobs:
           xcodebuild -project ios/Nutkin.xcodeproj -scheme Nutkin -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build/ios \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > out/build-device.log 2>&1 || { grep -E "error:" out/build-device.log | sort -u | head -60; exit 1; }
+          # signature locale avec les droits (groupe d'apps) : l'outil d'installation les retrouve et les reprend
+          APP=build/ios/Build/Products/Release-iphoneos/Nutkin.app
+          codesign -f -s - --entitlements ios/ShareExtension/ShareExtension.entitlements "$APP/PlugIns/ShareExtension.appex"
+          codesign -f -s - --entitlements ios/Nutkin/Nutkin.entitlements "$APP"
+          codesign -d --entitlements - "$APP" 2>&1 | grep -q group.app.nutkin
           mkdir -p build/ipa/Payload
           ditto build/ios/Build/Products/Release-iphoneos/Nutkin.app build/ipa/Payload/Nutkin.app
           ditto -c -k --sequesterRsrc --keepParent build/ipa/Payload out/Nutkin-v2.ipa
