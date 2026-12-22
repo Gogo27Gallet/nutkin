@@ -6,7 +6,7 @@ public enum Demo {
         "cuisine": [102, 75, 23, 107, 98, 112, 113, 30], "escapades": [49, 43, 57, 61, 74, 84, 88, 122, 142, 134, 29, 15, 10, 28, 37, 46, 62, 77],
         "tables": [42, 56, 63, 129, 117, 76, 144], "mouvement": [103, 17, 70, 22, 31, 69, 71, 127],
         "inspirations": [20, 24, 36, 60, 90, 104, 82, 106], "style": [21, 26, 64, 65, 55, 111, 141], "cinema": [39, 137, 117, 91],
-        "shopping": [21, 26, 36, 111], "culture": [24, 91, 145], "gaming": [96, 119], "musique": [39, 145],
+        "shopping": [21, 26, 36, 111], "culture": [24, 91, 145], "gaming": [119], "musique": [39, 145],
     ]
 
     private static func items() -> [(String, String, String, Place?)] {

@@ -23,18 +23,16 @@ struct GlobeMap: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> MKMapView {
-        let map = MKMapView()
+        let map = SizedMapView()
         let style = MKHybridMapConfiguration(elevationStyle: .realistic)
         style.pointOfInterestFilter = .excludingAll
         map.preferredConfiguration = style
         map.delegate = context.coordinator
-        map.camera = camera(flight)
         context.coordinator.flown = flight.id
-        if Shot.name?.hasPrefix("globe") == true {
-            let wanted = UserDefaults.standard.double(forKey: "dist")
-            if wanted > 0 { map.camera = MKMapCamera(lookingAtCenter: map.centerCoordinate, fromDistance: wanted, pitch: 0, heading: 0) }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 9) { Shot.dump(map) }
-        }
+        // La caméra ne se règle qu'une fois la carte à sa taille : avant, MKMapView place les épingles
+        // comme s'il regardait encore sa région par défaut.
+        let start = camera(flight)
+        map.onFirstSize = { [weak map] in map?.camera = start }
         return map
     }
 
@@ -59,6 +57,18 @@ struct GlobeMap: UIViewRepresentable {
 
     private func camera(_ f: Flight) -> MKMapCamera {
         MKMapCamera(lookingAtCenter: CLLocationCoordinate2D(latitude: f.lat, longitude: f.lon), fromDistance: f.distance, pitch: f.pitch, heading: 0)
+    }
+
+    /// Prévient la première fois que la carte a une taille.
+    final class SizedMapView: MKMapView {
+        var onFirstSize: (() -> Void)?
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard bounds.width > 0, let ready = onFirstSize else { return }
+            onFirstSize = nil
+            DispatchQueue.main.async(execute: ready)
+        }
     }
 
     final class PinAnnotation: NSObject, MKAnnotation {

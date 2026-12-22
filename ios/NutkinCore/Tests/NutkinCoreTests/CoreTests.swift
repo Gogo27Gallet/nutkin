@@ -16,6 +16,14 @@ final class CoreTests: XCTestCase {
         return Sorter(languageFiles: try files.map { try String(contentsOf: dir.appendingPathComponent($0), encoding: .utf8) }, blocklist: block)
     }
 
+    func testEveryExamplePhotoExists() {
+        let folder = repo.appendingPathComponent("app/src/main/res/drawable-nodpi")
+        for save in Demo.saves() {
+            let file = "nk_demo_\(save.thumbnail!.dropFirst(5)).webp"
+            XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent(file).path), file)
+        }
+    }
+
     func testSortsManyNiches() throws {
         let s = try sorter()
         XCTAssertEqual(s.suggest("Pâtes au citron #recette", among: [])?.category, "cuisine")
