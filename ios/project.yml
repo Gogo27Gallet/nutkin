@@ -1,0 +1,79 @@
+# Projet Xcode généré par XcodeGen (brew install xcodegen && xcodegen) : on ne versionne pas le .xcodeproj.
+name: Nutkin
+options:
+  deploymentTarget:
+    iOS: "26.0"
+packages:
+  NutkinCore:
+    path: NutkinCore
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  Nutkin:
+    type: application
+    platform: iOS
+    sources:
+      - path: Nutkin
+      # partagés avec Android, sans copie : photos d'exemple, mots du tri, villes
+      - path: ../app/src/main/res/drawable-nodpi
+        type: folder
+      - path: ../tools/keywords/lang
+        type: folder
+      - path: ../tools/keywords/blocklist.txt
+      - path: ../app/src/main/assets/places.tsv
+    info:
+      path: Nutkin/Info.plist
+      properties:
+        CFBundleDisplayName: Nutkin
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [fr, en]
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    entitlements:
+      path: Nutkin/Nutkin.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.nutkin]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.nutkin
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - package: NutkinCore
+      - target: ShareExtension
+  ShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+      - path: Nutkin/Shared.swift
+      - path: ../tools/keywords/lang
+        type: folder
+      - path: ../tools/keywords/blocklist.txt
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Nutkin
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+    entitlements:
+      path: ShareExtension/ShareExtension.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.nutkin]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.nutkin.share
+    dependencies:
+      - package: NutkinCore

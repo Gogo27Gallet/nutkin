@@ -15,3 +15,6 @@ __pycache__/
 *.apk
 app/signing/
 .kotlin/
+ios/*.xcodeproj
+ios/NutkinCore/.build/
+ios/**/Info.plist
