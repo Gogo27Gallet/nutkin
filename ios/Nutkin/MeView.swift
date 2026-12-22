@@ -1,5 +1,6 @@
 import NutkinCore
 import SwiftUI
+import UIKit
 
 /// Les réglages d'Android : profil, chiffres, apparence, langue, bien démarrer, exemples, abonnement, données.
 /// Les badges et le récap du mois restent en plus.
@@ -7,6 +8,9 @@ struct MeView: View {
     @Environment(Store.self) private var store
     @Environment(Pro.self) private var pro
     @AppStorage("dailyReminder") private var reminder = false
+    @AppStorage("weekendIdeas") private var weekend = false
+    @State private var enteringCode = false
+    @State private var draftCode = ""
     @AppStorage("devMode") private var devMode = true
     @AppStorage("theme") private var theme = "system"
     @AppStorage("checklistDismissed") private var checklistDismissed = false
@@ -25,7 +29,9 @@ struct MeView: View {
     @State private var draftKey = ""
     @State private var working = false
 
-    var body: some View {
+    var body: some View { screenBody.tracked("settings") }
+
+    @ViewBuilder private var screenBody: some View {
         NavigationStack {
             ScrollViewReader { proxy in
             List {
@@ -36,6 +42,7 @@ struct MeView: View {
                 starting
                 demoSection
                 streak
+                privacy
                 accountAndData
                 footer
             }
@@ -59,7 +66,7 @@ struct MeView: View {
                 }
             }
             .animation(.smooth, value: message)
-            .sheet(isPresented: $paywall) { PaywallView() }
+            .sheet(isPresented: $paywall) { PaywallView(from: "settings") }
             .sheet(isPresented: $importing) { ImportView() }
             .sheet(isPresented: $howTo) { HowToView() }
             .fullScreenCover(isPresented: $demo) { DemoView() }
@@ -71,7 +78,10 @@ struct MeView: View {
             .confirmationDialog(tr("Tout supprimer ?", "Delete everything?"), isPresented: $wiping, titleVisibility: .visible) {
                 Button(tr("Tout supprimer", "Delete everything"), role: .destructive) {
                     checklistDismissed = false; importHidden = false; rediscovered = ""
+                    weekend = false
+                    Analytics.shared.reset()
                     store.wipe()
+                    Task { _ = await WeekendIdeas.set(false, library: store.library) }
                 }
             } message: {
                 Text(tr("Trouvailles, playlists et lieux seront effacés de ce téléphone. Impossible de revenir en arrière.", "Finds, playlists and places will be erased from this phone. This can't be undone."))
@@ -145,7 +155,9 @@ struct MeView: View {
             } else {
                 row("✨", tr("Tester l'IA", "Test the AI"), tr("Une requête d'essai", "A test request")) { test() }
                 row("📥", tr("Ranger « En vrac » avec l'IA", "Sort “Unsorted” with AI"), tr("Elle relit ce qui n'a pas trouvé sa place", "It rereads what hasn't found its place")) { sortInbox() }
-                row("🔑", tr("Retirer la clé", "Remove the key"), tr("Retour au tri par mots, sur le téléphone", "Back to on-phone keyword sorting")) { store.aiKey = "" }
+                if store.aiKey != Shared.builtInKey {
+                    row("🔑", tr("Retirer la clé", "Remove the key"), tr("Retour au tri par mots, sur le téléphone", "Back to on-phone keyword sorting")) { store.aiKey = "" }
+                }
             }
             if working { ProgressView() }
         } header: {
@@ -217,21 +229,54 @@ struct MeView: View {
     @ViewBuilder private var streak: some View {
         let lib = store.library
         Section(tr("Ta série", "Your streak")) {
-            GameHeader(game: lib.game).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-            ScrollView(.horizontal) {
-                HStack(spacing: 14) { ForEach(badges, id: \.title) { b in badge(b) } }.padding(.vertical, 6)
+            GameHeader(game: lib.game)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 8, alignment: .top)], spacing: 14) {
+                ForEach(badges, id: \.title) { b in badge(b) }
             }
-            .scrollIndicators(.hidden)
+            .padding(.vertical, 6)
             Toggle(tr("Pioche du jour à 18 h 30", "Daily pick at 6:30 pm"), isOn: Binding(
                 get: { reminder },
                 set: { on in Task { reminder = await store.setDailyReminder(on) } }
             ))
+            Toggle(isOn: Binding(
+                get: { weekend },
+                set: { on in Task { weekend = await WeekendIdeas.set(on, library: store.library); if weekend { Analytics.shared.feature("weekend_ideas") } } }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("Idées du week-end", "Weekend ideas"))
+                    Text(tr("Vendredi des adresses à tester, samedi de quoi regarder", "Places to try on Friday, something to watch on Saturday")).font(.caption).foregroundStyle(.secondary)
+                }
+            }
         }
         Section(tr("Ton mois", "Your month")) {
             RecapCard(recap: recap).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             ShareLink(item: recapImage, preview: SharePreview(tr("Mon mois sur Nutkin", "My month on Nutkin"), image: recapImage)) {
                 Label(tr("Partager mon récap", "Share my recap"), systemImage: "square.and.arrow.up")
             }
+        }
+    }
+
+    @ViewBuilder private var privacy: some View {
+        let stats = Analytics.shared
+        Section {
+            Toggle(tr("Statistiques d'usage", "Usage statistics"), isOn: Binding(get: { stats.consent == true }, set: { stats.setConsent($0) }))
+            row("🎟️", stats.ref.isEmpty ? tr("J'ai un code", "I have a code") : tr("Mon code : \(stats.ref)", "My code: \(stats.ref)"),
+                tr("Celui de la personne qui t'a fait découvrir Nutkin", "From whoever introduced you to Nutkin")) { draftCode = stats.ref; enteringCode = true }
+            row("🔢", tr("Mon numéro anonyme", "My anonymous number"), tr("Copie-le pour demander l'effacement de tes statistiques", "Copy it to ask us to erase your statistics")) {
+                UIPasteboard.general.string = stats.id
+                message = tr("Numéro copié.", "Number copied.")
+            }
+            Link(tr("Conditions d'utilisation", "Terms of use"), destination: Legal.terms)
+            Link(tr("Politique de confidentialité", "Privacy policy"), destination: Legal.privacy)
+        } header: {
+            Text(tr("Confidentialité", "Privacy"))
+        } footer: {
+            Text(tr("Usage seulement : jamais tes liens, titres ou lieux.", "Usage only: never your links, titles or places."))
+        }
+        .alert(tr("Ton code", "Your code"), isPresented: $enteringCode) {
+            TextField("Code", text: $draftCode).textInputAutocapitalization(.characters)
+            Button(tr("Enregistrer", "Save")) { if let c = Telemetry.refCode(draftCode) { stats.ref = c } }
+            Button(tr("Annuler", "Cancel"), role: .cancel) {}
         }
     }
 
@@ -363,7 +408,7 @@ struct MeView: View {
                 .gaugeStyle(.accessoryCircularCapacity)
                 .tint(Theme.accent)
                 .grayscale(won ? 0 : 1)
-            Text(b.title).font(.caption2).multilineTextAlignment(.center).frame(width: 78)
+            Text(b.title).font(.caption2).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
         }
         .accessibilityElement(children: .combine)
         .accessibilityValue("\(min(b.have, b.goal)) / \(b.goal)")
@@ -422,25 +467,23 @@ struct GameHeader: View {
     let game: Game
 
     var body: some View {
-        GlassEffectContainer(spacing: 10) {
-            HStack(spacing: 10) {
-                HStack(spacing: 10) {
-                    Text(game.level.emoji).font(.title)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\(game.level.name) · \(game.acorns) 🌰").font(.subheadline.weight(.semibold))
-                        ProgressView(value: game.progress).tint(Theme.accent)
-                    }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Text(game.level.emoji).font(.largeTitle)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(game.level.name).font(.headline)
+                    Text("\(game.acorns) 🌰").font(.subheadline).foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                .glassEffect(.regular, in: .rect(cornerRadius: 22))
+                Spacer(minLength: 8)
                 VStack(spacing: 0) {
                     Text("🔥 \(game.currentStreak())").font(.title3.bold())
                     Text(tr("jours", "days")).font(.caption2).foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 14).padding(.vertical, 12)
-                .glassEffect(.regular, in: .rect(cornerRadius: 22))
+                .fixedSize()
             }
+            ProgressView(value: game.progress).tint(Theme.accent)
         }
+        .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }
 }

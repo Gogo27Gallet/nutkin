@@ -29,6 +29,7 @@ class PaywallActivity : ComponentActivity() {
             NutkinTheme {
                 PaywallScreen(
                     vm = vm,
+                    from = "share",
                     onClose = { finish() },
                     onUnlocked = {
                         if (pending != null) {

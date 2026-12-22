@@ -137,8 +137,9 @@ fun annualMath(annual: String, monthly: String): Pair<String?, String?> {
  * collé en bas. Croix visible tout de suite, « Restaurer » toujours là, prix et conditions toujours lisibles.
  */
 @Composable
-fun PaywallScreen(vm: PaywallViewModel, onClose: () -> Unit, onUnlocked: () -> Unit) {
+fun PaywallScreen(vm: PaywallViewModel, onClose: () -> Unit, onUnlocked: () -> Unit, from: String = "app") {
     val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { app.nutkin.data.Analytics.log("paywall_viewed", "from" to from) }
     val context = LocalContext.current
     val name = context.container.prefs.firstName.trim()
     val count by remember { context.container.repository.observeCount() }.collectAsStateWithLifecycle(0)
@@ -151,10 +152,15 @@ fun PaywallScreen(vm: PaywallViewModel, onClose: () -> Unit, onUnlocked: () -> U
     val (perMonth, discount) = remember(annual, monthly) { annualMath(annual, monthly) }
     val syncAvailable = remember { context.container.sync.enabled }
     val left = (FREE_LIMIT - count).coerceAtLeast(0)
+    // les envies choisies à l'accueil, reprises dans le titre
+    val goalsLine = remember {
+        app.nutkin.core.DefaultCollections.goals.filter { it.key in context.container.prefs.goals }.take(2)
+            .joinToString(tr(" et ", " and ")) { it.name }
+    }
 
     Box(Modifier.fillMaxSize().background(NK.canvas)) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = topBarInset(), bottom = 190.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = topBarInset(), bottom = 230.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -173,6 +179,7 @@ fun PaywallScreen(vm: PaywallViewModel, onClose: () -> Unit, onUnlocked: () -> U
                 )
                 Text(
                     when {
+                        from == "onboarding" && goalsLine.isNotEmpty() -> tr("$goalsLine : garde tout, sans compter.", "$goalsLine: keep it all, no counting.")
                         left == 0 -> tr("Tes $FREE_LIMIT trouvailles gratuites sont pleines. Rien ne disparaît.", "Your $FREE_LIMIT free finds are full. Nothing disappears.")
                         count == 0 -> tr("$FREE_LIMIT trouvailles offertes. Pro enlève la limite.", "$FREE_LIMIT finds free. Pro removes the limit.")
                         else -> tr("Encore $left gratuites. Avec Pro, plus de compteur.", "$left free left. With Pro, no more counting.")
@@ -181,7 +188,7 @@ fun PaywallScreen(vm: PaywallViewModel, onClose: () -> Unit, onUnlocked: () -> U
                 )
             }
 
-            ProGrid(Modifier.enter(80))
+            FreeVsPro(Modifier.enter(80))
 
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).enter(140), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PlanCard(
@@ -217,10 +224,11 @@ fun PaywallScreen(vm: PaywallViewModel, onClose: () -> Unit, onUnlocked: () -> U
                 )
             }
             Text(
-                if (isAnnual) tr("Rien à payer aujourd'hui. Puis $annual par an, annulable à tout moment dans Google Play.", "Nothing to pay today. Then $annual per year, cancel anytime in Google Play.")
-                else tr("$monthly par mois, sans engagement. Annulable à tout moment dans Google Play.", "$monthly per month, no commitment. Cancel anytime in Google Play."),
+                if (isAnnual) tr("Rien à payer aujourd'hui. Puis $annual par an, renouvelé automatiquement. Annulable à tout moment dans Google Play.", "Nothing to pay today. Then $annual per year, renews automatically. Cancel anytime in Google Play.")
+                else tr("$monthly par mois, renouvelé automatiquement, sans engagement. Annulable à tout moment dans Google Play.", "$monthly per month, renews automatically, no commitment. Cancel anytime in Google Play."),
                 style = NkText.caption, color = NK.muted, textAlign = TextAlign.Center,
             )
+            LegalLinks()
             Text(
                 tr("Restaurer mes achats", "Restore purchases"),
                 Modifier.heightIn(min = 44.dp).clip(NkShapes.pill).clickable(role = Role.Button, enabled = !state.busy, onClick = vm::restore)
@@ -344,27 +352,29 @@ internal fun perMonthShort(annual: String): String? {
     return Regex("(\\d+(?:[.,]\\d{1,2})?)").replaceFirst(annual.replace("\u00A0", " "), num)
 }
 
-/** Ce que Pro apporte, en 4 tuiles : lisible d'un coup d'œil. */
+/** Gratuit ou Pro, côte à côte : seulement ce qui change vraiment, puis ce qui reste offert. */
 @Composable
-private fun ProGrid(modifier: Modifier = Modifier) {
-    val items = listOf(
-        "♾️" to tr("Trouvailles sans limite", "Unlimited finds"),
-        "📦" to tr("Import TikTok, Insta, YouTube, Pinterest", "Import TikTok, Insta, YouTube, Pinterest"),
-        "🌍" to tr("Tous tes lieux sur le globe", "All your places on the globe"),
-        "✨" to tr("Rangé tout seul", "Sorted for you"),
+private fun FreeVsPro(modifier: Modifier = Modifier) {
+    val rows = listOf(
+        Triple(tr("Trouvailles", "Finds"), "$FREE_LIMIT", "∞"),
+        Triple(tr("Import TikTok, Insta…", "TikTok, Insta… import"), "${app.nutkin.data.Importer.FREE_IMPORT}", "∞"),
+        Triple(tr("Carte et globe", "Map and globe"), "✓", "✓"),
+        Triple(tr("Tri automatique", "Auto-sorting"), "✓", "✓"),
     )
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (e, t) ->
-                    Row(
-                        Modifier.weight(1f).fillMaxHeight().clip(NkShapes.tile).background(NK.surface).padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(e, fontSize = 22.sp)
-                        Text(t, style = NkText.label, color = NK.ink)
-                    }
-                }
+    Column(modifier.fillMaxWidth().clip(NkShapes.card).background(NK.surface).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clearAndSetSemantics { }) {
+            Spacer(Modifier.weight(1f))
+            Text(tr("Gratuit", "Free"), Modifier.width(64.dp), style = NkText.label, color = NK.muted, textAlign = TextAlign.Center)
+            Text("Pro", Modifier.width(56.dp), style = NkText.label, color = NK.accent, textAlign = TextAlign.Center)
+        }
+        rows.forEach { (label, free, pro) ->
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 7.dp).semantics(mergeDescendants = true) { contentDescription = tr("$label : gratuit $free, Pro $pro", "$label: free $free, Pro $pro") },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(label, Modifier.weight(1f), style = NkText.body, color = NK.ink)
+                Text(free, Modifier.width(64.dp), style = NkText.bodyStrong, color = NK.muted, textAlign = TextAlign.Center)
+                Text(pro, Modifier.width(56.dp), style = NkText.bodyStrong, color = NK.accent, textAlign = TextAlign.Center)
             }
         }
     }

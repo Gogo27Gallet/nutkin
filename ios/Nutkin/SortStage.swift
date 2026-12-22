@@ -198,14 +198,11 @@ struct SortStage<Actions: View>: View {
 
     private func grid(_ frame: SortPlan.Frame?) -> some View {
         VStack(spacing: 10) {
-            ForEach(Array(stride(from: 0, to: spec.lists.count, by: 3)), id: \.self) { row in
+            // jamais une playlist seule en bas : 4 → 2+2, 7 → 3+2+2
+            ForEach(Rows.balanced(spec.lists.count), id: \.lowerBound) { row in
                 HStack(spacing: 10) {
-                    ForEach(row..<row + 3, id: \.self) { i in
-                        if i < spec.lists.count {
-                            tile(i, count: frame?.counts[i] ?? 0, pulse: frame?.pulses[i] ?? 0)
-                        } else {
-                            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
-                        }
+                    ForEach(row, id: \.self) { i in
+                        tile(i, count: frame?.counts[i] ?? 0, pulse: frame?.pulses[i] ?? 0)
                     }
                 }
             }

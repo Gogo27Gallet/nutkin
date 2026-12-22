@@ -13,7 +13,9 @@ struct DemoView: View {
     @State private var found = 0
     @State private var examples: Task<[Save], Never>?
 
-    var body: some View {
+    var body: some View { screenBody.tracked("demo") }
+
+    @ViewBuilder private var screenBody: some View {
         NavigationStack {
             Group {
                 if step == .running {

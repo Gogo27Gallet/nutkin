@@ -136,6 +136,7 @@ private fun NavHostController.tab(route: String) {
 
 /** Outils (accueil, playlist) : [cid] 0 = toute la bibliothèque. « Au hasard » ouvre une trouvaille tirée au sort. */
 private fun NavHostController.tool(t: HomeTool, cid: Long) {
+    app.nutkin.data.Analytics.feature(t.name.lowercase())
     when (t) {
         HomeTool.Decide -> navigate("decide/$cid")
         HomeTool.Clean -> navigate("clean/$cid")
@@ -165,6 +166,10 @@ private fun NutkinNav() {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route?.substringBefore('?') ?: start
     var adding by remember { mutableStateOf(false) }
+    // temps passé par écran (le parcours d'accueil note lui-même ses étapes)
+    LaunchedEffect(route) {
+        if (route != Route.ONBOARDING) app.nutkin.data.Analytics.screen(route.substringBefore('/'))
+    }
 
     // Un seul thème pour tout l'écran (réglage « Apparence » de Profil) : plus de bascule clair/sombre entre
     // l'onboarding et la bibliothèque, qui faisait clignoter la sortie de l'onboarding. Barres système : NutkinTheme.
@@ -251,7 +256,7 @@ private fun NutkinNav() {
             }
             composable(Route.PAYWALL) {
                 val vm = appViewModel { c -> PaywallViewModel(c.billing) }
-                PaywallScreen(vm, onClose = { nav.popBackStack() }, onUnlocked = { nav.popBackStack() })
+                PaywallScreen(vm, onClose = { nav.popBackStack() }, onUnlocked = { nav.popBackStack() }, from = "app")
             }
             composable(Route.SETTINGS) {
                 SettingsScreen(
@@ -263,6 +268,7 @@ private fun NutkinNav() {
             }
         }
 
+        if (route == Route.HOME) app.nutkin.ui.screens.ConsentSheet()
         if (route in tabs.map { it.route }) {
             NkNavBar(
                 tabs, route, onSelect = { nav.tab(it) }, onAdd = { adding = true },

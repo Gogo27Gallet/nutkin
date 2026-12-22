@@ -46,7 +46,9 @@ struct PlaylistView: View {
 
     private var playlist: Playlist? { id.map { store.playlist($0) } }
 
-    var body: some View {
+    var body: some View { screenBody.tracked("collection") }
+
+    @ViewBuilder private var screenBody: some View {
         let full = (id.map { store.library.saves(in: $0) } ?? store.library.active.sorted { $0.createdAt > $1.createdAt })
         let current = tab ?? start
         let list = filtered(full, current)
@@ -102,6 +104,7 @@ struct PlaylistView: View {
             }
         }
         .safeAreaInset(edge: .bottom) { if selecting { selectionBar(list) } }
+        .ownsBottom(selecting)
         .sheet(isPresented: $editing) {
             if let p = playlist {
                 PlaylistEditor(title: tr("Modifier", "Edit"), confirm: tr("Enregistrer", "Save"), playlist: p) { n, e, r in store.editPlaylist(p.id, name: n, emoji: e, rules: r) }

@@ -120,6 +120,7 @@ class Importer(
                 return
             }
             queue.addAll(fresh)
+            Analytics.log("feature_used", "feature" to "import", "count" to fresh.size)
             val per = s.perPlatform.toMutableMap()
             fresh.forEach { per[it.platform] = (per[it.platform] ?: 0) + 1 }
             val freeLeft = if (prefs.isPro.value || !prefs.limitEnabled) Int.MAX_VALUE else (FREE_IMPORT - prefs.importedFree).coerceAtLeast(0)

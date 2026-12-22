@@ -13,21 +13,42 @@ enum Shared {
     static var folder: URL { container ?? documents }
 
     /// Vu de la feuille de partage : écrit-elle là où l'app lit ? L'app y pose son instantané à chaque lancement.
-    /// Une installation gratuite peut ne pas accorder de groupe d'apps : chacune a alors son dossier à elle.
-    static var linked: Bool { container != nil && FileManager.default.fileExists(atPath: snapshotFile.path) }
+    /// Une installation gratuite peut ne pas accorder de groupe d'apps : on essaie alors le trousseau.
+    private static var grouped: Bool { container != nil && FileManager.default.fileExists(atPath: snapshotFile.path) }
+    static var linked: Bool { grouped || Keychain.read("snapshot") != nil }
 
     static var inbox: URL { folder.appendingPathComponent("inbox", isDirectory: true) }
     private static var snapshotFile: URL { folder.appendingPathComponent("share.json") }
 
     static func write(_ snapshot: ShareSnapshot) {
-        try? JSONEncoder().encode(snapshot).write(to: snapshotFile, options: .atomic)
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        try? data.write(to: snapshotFile, options: .atomic)
+        _ = Keychain.write("snapshot", data)
     }
 
     static func snapshot() -> ShareSnapshot {
-        if let d = try? Data(contentsOf: snapshotFile), let s = try? JSONDecoder().decode(ShareSnapshot.self, from: d) { return s }
+        let data = grouped ? try? Data(contentsOf: snapshotFile) : Keychain.read("snapshot")
+        if let data, let s = try? JSONDecoder().decode(ShareSnapshot.self, from: data) { return s }
         var lib = Library()
         lib.ensurePlaylists(chosen: [])
         return ShareSnapshot(lib, pro: false)
+    }
+
+    /// Dépose un partage pour l'app (seulement quand `linked`).
+    static func deliver(_ share: PendingShare) throws {
+        if grouped { return try Inbox.write(share, to: inbox) }
+        let data = try JSONEncoder().encode(share)
+        guard Keychain.write("inbox." + UUID().uuidString, data) else { throw CocoaError(.fileWriteUnknown) }
+    }
+
+    /// Tout ce que la feuille a déposé, du plus ancien au plus récent.
+    static func pending() -> [PendingShare] {
+        var out = Inbox.drain(inbox)
+        for account in Keychain.accounts() where account.hasPrefix("inbox.") {
+            if let d = Keychain.read(account), let s = try? JSONDecoder().decode(PendingShare.self, from: d) { out.append(s) }
+            Keychain.delete(account)
+        }
+        return out.sorted { $0.date < $1.date }
     }
 
     /// Réglages lus aussi par la feuille de partage : la langue et la limite gratuite.
@@ -40,10 +61,19 @@ enum Shared {
 
     static var limitOff: Bool { defaults.bool(forKey: "limitOff") }
 
-    /// La clé OpenRouter collée dans « Moi » : elle reste sur le téléphone, elle n'est pas dans l'application livrée.
+    /// Clé ajoutée à l'application au moment de la fabriquer (jamais dans le dépôt).
+    static let builtInKey = text("ai", "key").trimmingCharacters(in: .whitespacesAndNewlines)
+
+    /// La clé OpenRouter : celle collée dans « Moi », sinon celle de l'application.
     static var aiKey: String {
-        get { defaults.string(forKey: "aiKey") ?? "" }
-        set { defaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "aiKey") }
+        get {
+            let own = defaults.string(forKey: "aiKey") ?? ""
+            return own.isEmpty ? builtInKey : own
+        }
+        set {
+            let key = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            defaults.set(key == builtInKey ? "" : key, forKey: "aiKey")
+        }
     }
 
     static func text(_ name: String, _ ext: String) -> String {

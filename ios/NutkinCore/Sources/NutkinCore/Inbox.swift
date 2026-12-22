@@ -42,18 +42,23 @@ public struct ShareSnapshot: Codable, Sendable {
 extension PendingShare {
     /// Quand la feuille de partage ne peut pas écrire chez l'app (installation gratuite sans groupe d'apps),
     /// elle ouvre l'app avec le partage dans l'adresse.
-    public var appURL: URL? {
+    public var appURL: URL? { link("share") }
+
+    /// La playlist a déjà été choisie dans la feuille : l'app range sans rien redemander.
+    public var saveURL: URL? { link("save") }
+
+    private func link(_ host: String) -> URL? {
         guard let data = try? JSONEncoder().encode(self) else { return nil }
         var c = URLComponents()
         c.scheme = "nutkin"
-        c.host = "share"
+        c.host = host
         let packed = data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
         c.queryItems = [URLQueryItem(name: "d", value: packed)]
         return c.url
     }
 
     public init?(appURL url: URL) {
-        guard url.scheme == "nutkin", url.host == "share",
+        guard url.scheme == "nutkin", url.host == "share" || url.host == "save",
               let packed = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "d" })?.value,
               let data = Data(base64Encoded: packed.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")),
               let share = try? JSONDecoder().decode(PendingShare.self, from: data)

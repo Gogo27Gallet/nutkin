@@ -1,5 +1,6 @@
 import NutkinCore
 import SwiftUI
+import UIKit
 
 @main
 struct NutkinApp: App {
@@ -17,8 +18,11 @@ struct NutkinApp: App {
         }
         // au retour dans l'app : ce que la feuille de partage a déposé se range
         .onChange(of: phase) { _, now in
-            if now == .active { Task { await store.drainInbox(pro: pro.isPro) } }
-            else if now == .background { store.flush() }
+            if now == .active {
+                Analytics.shared.foreground()
+                Task { await store.drainInbox(pro: pro.isPro); await WeekendIdeas.schedule(store.library) }
+            }
+            else if now == .background { store.flush(); Analytics.shared.background() }
         }
     }
 }
@@ -35,12 +39,28 @@ struct RootView: View {
         // changer de langue redessine tout
         .id(store.language ?? "auto")
         .preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
-        .task { await store.drainInbox(pro: UserDefaults.standard.bool(forKey: "pro")) }
+        .task {
+            Analytics.shared.foreground()
+            await store.drainInbox(pro: UserDefaults.standard.bool(forKey: "pro"))
+        }
         .onChange(of: pro.isPro) { _, on in store.setPro(on) }
         // le partage quand la feuille n'a pas de dossier commun avec l'app : elle nous ouvre avec le lien
         .onOpenURL { url in
-            if let share = PendingShare(appURL: url) { store.incoming = IncomingShare(share: share) }
+            guard let share = PendingShare(appURL: url) else { return }
+            // « save » : la playlist a été touchée dans la feuille, rien à redemander
+            if url.host == "save" { store.notice = store.receive(share, pro: pro.isPro) }
+            else { store.incoming = IncomingShare(share: share) }
         }
+        .overlay(alignment: .top) {
+            if let notice = store.notice {
+                Text(notice).font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 18).padding(.vertical, 12)
+                    .glassEffect(.regular, in: .capsule)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .task(id: notice) { try? await Task.sleep(for: .seconds(3)); store.notice = nil }
+            }
+        }
+        .animation(.smooth, value: store.notice)
         .sheet(item: Binding(get: { store.incoming }, set: { store.incoming = $0 })) { incoming in
             ShareSheet(model: ShareModel(url: incoming.share.url, text: incoming.share.text, preferred: incoming.share.category,
                                          snapshot: store.snapshot) { share in store.receive(share, pro: pro.isPro) }) { _ in store.incoming = nil }
@@ -48,6 +68,31 @@ struct RootView: View {
         }
         .animation(.smooth, value: store.onboarded)
     }
+}
+
+@MainActor func hideKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+}
+
+/// Un écran dont le bas est pris par ses propres boutons : la barre d'onglets et « Garder un lien » s'effacent.
+private struct OwnsBottom: ViewModifier {
+    @Environment(Store.self) private var store
+    let on: Bool
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .toolbarVisibility(on ? .hidden : .automatic, for: .tabBar)
+            .onAppear { if on { store.bottomTaken.insert(id) } }
+            .onDisappear { store.bottomTaken.remove(id) }
+            .onChange(of: on) { _, now in
+                if now { store.bottomTaken.insert(id) } else { store.bottomTaken.remove(id) }
+            }
+    }
+}
+
+extension View {
+    func ownsBottom(_ on: Bool = true) -> some View { modifier(OwnsBottom(on: on)) }
 }
 
 enum AppTab: Hashable { case home, globe, me, search }
@@ -75,6 +120,10 @@ struct MainTabs: View {
     @State private var tab: AppTab = Shot.name == "globe" || Shot.name == "zoom" ? .globe : (Shot.name == "me" || Shot.name == "demo" || Shot.name == "examples") ? .me : .home
     @State private var adding = false
     @State private var paywall = Shot.name == "paywall"
+    @State private var askStats = false
+
+    /// Pas par-dessus un partage en cours.
+    private var incomingIsFree: Bool { store.incoming == nil && !adding && !paywall }
 
     var body: some View {
         TabView(selection: $tab) {
@@ -89,12 +138,18 @@ struct MainTabs: View {
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         // sur le globe, la place va aux cartes des lieux
-        .addLinkAccessory(shown: tab != .globe) { adding = true }
+        .addLinkAccessory(shown: tab != .globe && store.bottomTaken.isEmpty) { adding = true }
         .sheet(isPresented: $adding) {
             AddLinkView(onLimit: { adding = false; paywall = true })
                 .presentationDetents([.medium])
         }
         .sheet(isPresented: $paywall) { PaywallView() }
+        .sheet(isPresented: $askStats) { ConsentSheet() }
+        .task {
+            guard Analytics.shared.consent == nil, Shot.name == nil else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            if incomingIsFree { askStats = true }
+        }
         // capture : la feuille de partage telle qu'elle s'ouvre depuis une autre app
         .sheet(isPresented: .constant(Shot.name == "share")) {
             ShareSheet(model: ShareModel(url: Demo.prefix + "partage", text: tr("La nouvelle chanson en live 🎶 #musique #concert", "The new song live 🎶 #music #concert"), snapshot: store.snapshot) { _ in }) { _ in }
@@ -102,7 +157,7 @@ struct MainTabs: View {
         .onChange(of: store.wantsGlobe) { _, wants in
             if wants { tab = .globe; store.wantsGlobe = false }
         }
-        .onChange(of: store.limitHit) { _, hit in
+        .onChange(of: store.limitHit, initial: true) { _, hit in
             if hit { paywall = true; store.limitHit = false }
         }
     }

@@ -336,12 +336,17 @@ internal fun SortStage(
             }
             Spacer(Modifier.weight(1f))
             // les playlists
-            lists.chunked(3).forEachIndexed { r, row ->
+            // jamais une playlist seule en bas : 4 → 2+2, 7 → 3+2+2
+            val rows = (lists.size + 2) / 3
+            var next = 0
+            (0 until rows).map { r ->
+                val size = lists.size / rows + if (r < lists.size % rows) 1 else 0
+                (next until next + size).toList().also { next += size }
+            }.forEachIndexed { r, row ->
                 Row(Modifier.fillMaxWidth().padding(top = if (r == 0) 0.dp else 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEachIndexed { c, pl ->
-                        val i = r * 3 + c
+                    row.forEach { i ->
                         PlaylistTile(
-                            pl, counts[i], { pulses[i] }, { frame.longValue },
+                            lists[i], counts[i], { pulses[i] }, { frame.longValue },
                             Modifier.weight(1f).onGloballyPositioned { g -> centers[i] = g.positionInRoot() + Offset(g.size.width / 2f, g.size.height / 2f) },
                         )
                     }

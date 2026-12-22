@@ -4,6 +4,7 @@ import app.nutkin.core.tr
 import android.app.Activity
 import android.app.Application
 import app.nutkin.BuildConfig
+import app.nutkin.data.Analytics
 import app.nutkin.data.Prefs
 import com.revenuecat.purchases.CustomerInfo
 import com.revenuecat.purchases.Package
@@ -77,13 +78,20 @@ class BillingManager(private val app: Application, private val prefs: Prefs) {
 
     suspend fun purchase(activity: Activity, plan: Plan): PurchaseResult {
         val pkg = packages[plan] ?: return PurchaseResult.Error(tr("L'offre n'est pas disponible. Réessaie dans un instant.", "This plan isn't available right now. Try again in a moment."))
+        val label = plan.name.lowercase()
+        Analytics.log("purchase_started", "plan" to label)
+        // le code d'affiliation suit l'achat chez RevenueCat : c'est lui qui sert à payer les commissions
+        Analytics.ref.takeIf { it.isNotEmpty() }?.let { Purchases.sharedInstance.setAttributes(mapOf("ref" to it)) }
         return suspendCancellableCoroutine { cont ->
             Purchases.sharedInstance.purchaseWith(
                 PurchaseParams.Builder(activity, pkg).build(),
                 onError = { error, cancelled ->
+                    Analytics.log(if (cancelled) "purchase_cancelled" else "purchase_failed", "plan" to label)
                     cont.resume(if (cancelled) PurchaseResult.Cancelled else PurchaseResult.Error(error.message))
                 },
                 onSuccess = { _, info ->
+                    Analytics.log("purchase_done", "plan" to label)
+                    Analytics.flush()
                     apply(info)
                     cont.resume(PurchaseResult.Success)
                 },

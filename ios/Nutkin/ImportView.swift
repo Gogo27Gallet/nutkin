@@ -22,7 +22,9 @@ struct ImportView: View {
         ("Pinterest", "https://www.pinterest.com/settings/privacy", "data"),
     ]
 
-    var body: some View {
+    var body: some View { screenBody.tracked("import") }
+
+    @ViewBuilder private var screenBody: some View {
         NavigationStack {
             List {
                 Section(tr("1 · Demande tes fichiers", "1 · Request your files")) {

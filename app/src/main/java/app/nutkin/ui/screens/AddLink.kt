@@ -58,7 +58,7 @@ class AddLinkViewModel(private val saver: LinkSaver, private val repo: SaveRepos
             when (val r = saver.save(text)) {
                 LinkSaver.Result.NoLink -> message.value = tr("Je ne trouve pas de lien. Essaie une adresse comme nike.com.", "I can't find a link. Try an address like nike.com.")
                 is LinkSaver.Result.Done -> when (val o = r.outcome) {
-                    is SaveOutcome.Saved -> onSaved(o.id)
+                    is SaveOutcome.Saved -> { app.nutkin.data.Analytics.feature("add_link"); onSaved(o.id) }
                     is SaveOutcome.Duplicate -> {
                         // déjà rangé : on dit où avant d'ouvrir la fiche
                         val where = repo.get(o.id)?.collectionId?.let { id -> repo.collectionList().firstOrNull { it.id == id } }
@@ -91,6 +91,7 @@ class AddLinkViewModel(private val saver: LinkSaver, private val repo: SaveRepos
                     else -> acc.copy(failed = acc.failed + 1)
                 }
             }
+            app.nutkin.data.Analytics.feature("add_links")
             progress.value = BatchProgress(links.size, links.size)
             result.value = acc
             busy.value = false

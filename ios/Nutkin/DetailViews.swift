@@ -7,7 +7,9 @@ struct DetailView: View {
     @Environment(\.dismiss) private var dismiss
     let id: UUID
 
-    var body: some View {
+    var body: some View { screenBody.tracked("detail") }
+
+    @ViewBuilder private var screenBody: some View {
         if let save = store.library.saves.first(where: { $0.id == id }) {
             content(save)
         } else {
@@ -67,6 +69,7 @@ struct DetailView: View {
                     Button { withAnimation(.bouncy) { store.toggleDone(save.id) } } label: {
                         Label(save.doneAt == nil ? tr("Marquer « \(p.doneLabel) »", "Mark “\(p.doneLabel)”") : p.doneLabel,
                               systemImage: save.doneAt == nil ? "circle" : "checkmark.circle.fill")
+                            .lineLimit(1).minimumScaleFactor(0.7)
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.glass)
@@ -78,6 +81,7 @@ struct DetailView: View {
                 .padding(.horizontal, 20)
             }
         }
+        .ownsBottom()
         .sensoryFeedback(.success, trigger: save.doneAt != nil)
     }
 
@@ -91,7 +95,9 @@ struct SearchView: View {
     @State private var query = ""
     @Namespace private var zoom
 
-    var body: some View {
+    var body: some View { screenBody.tracked("search") }
+
+    @ViewBuilder private var screenBody: some View {
         NavigationStack {
             ScrollView {
                 SaveGrid(saves: results, namespace: zoom).padding(20)

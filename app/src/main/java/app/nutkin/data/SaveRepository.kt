@@ -250,6 +250,7 @@ class SaveRepository(
 
     suspend fun createCollection(name: String, emoji: String, rules: app.nutkin.core.PlaylistRules = app.nutkin.core.PlaylistRules()): Long {
         val position = collections.getAll().count { it.position != DefaultCollections.INBOX_POSITION }
+        Analytics.feature("new_playlist")
         return collections.insert(CollectionEntity(name = name.trim(), emoji = emoji, position = position, rules = rules.encode())).also { onChanged() }
     }
 

@@ -57,8 +57,23 @@ class NutkinApp : Application() {
         app.nutkin.core.Lang.apply(app.nutkin.ui.UiPrefs.get(this).language)
         app.nutkin.core.Gazetteer.loader = { assets.open("places.tsv").bufferedReader().use { it.readText() } }
         container = AppContainer(this)
+        startStats()
         container.billing.start()
         container.sync.start()
+    }
+
+    private fun startStats() {
+        app.nutkin.data.Analytics.init(this, app.nutkin.core.MetadataFetcher.defaultClient()) { container.prefs.isPro.value }
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: android.app.Activity) = app.nutkin.data.Analytics.activityStarted()
+            override fun onActivityStopped(activity: android.app.Activity) = app.nutkin.data.Analytics.activityStopped()
+            override fun onActivityCreated(activity: android.app.Activity, state: android.os.Bundle?) {}
+            override fun onActivityResumed(activity: android.app.Activity) {}
+            override fun onActivityPaused(activity: android.app.Activity) {}
+            override fun onActivitySaveInstanceState(activity: android.app.Activity, state: android.os.Bundle) {}
+            override fun onActivityDestroyed(activity: android.app.Activity) {}
+        })
+        app.nutkin.data.InstallRef.read(this)
     }
 
     /** Langue du téléphone changée pendant que l'app tourne : on suit, sauf si Profil l'impose. */

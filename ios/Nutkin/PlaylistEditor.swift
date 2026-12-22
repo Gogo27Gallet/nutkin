@@ -30,12 +30,12 @@ struct PlaylistEditor: View {
                             .font(.title3.bold()).foregroundStyle(name.isEmpty ? .tertiary : .primary).lineLimit(1)
                     }
                     TextField(tr("Nom de la playlist", "Playlist name"), text: $name)
-                        .focused($naming)
+                        .focused($naming).submitLabel(.done)
                         .padding(14).background(Theme.card, in: .rect(cornerRadius: 16))
                         .onChange(of: name) { _, v in if !picked, let g = EmojiGuess.forName(v) { emoji = g } }
                     Text(picked ? tr("Un emoji pour la reconnaître", "An emoji to recognize it") : tr("Emoji choisi d'après le nom, touche-en un autre si tu veux", "Emoji picked from the name, tap another if you like"))
                         .font(.footnote).foregroundStyle(.secondary)
-                    EmojiChooser(emoji: $emoji) { picked = true }
+                    EmojiChooser(emoji: $emoji) { picked = true; naming = false }
                     Divider()
                     Toggle(isOn: $auto.animation(.smooth)) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -57,6 +57,7 @@ struct PlaylistEditor: View {
                 }
                 .padding(20)
             }
+            .scrollDismissesKeyboard(.immediately)
             .nutkinBackground()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)

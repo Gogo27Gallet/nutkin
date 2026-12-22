@@ -24,6 +24,8 @@ val tiktokClientKey: String = localProps.getProperty("TIKTOK_CLIENT_KEY") ?: ""
 val mapboxToken: String = localProps.getProperty("MAPBOX_TOKEN") ?: System.getenv("MAPBOX_TOKEN") ?: ""
 // Identifiant client OAuth « Web » de Google (public) : « Continuer avec Google ». Vide = bouton masqué.
 val googleWebClientId: String = localProps.getProperty("GOOGLE_WEB_CLIENT_ID") ?: ""
+// Statistiques (PostHog, Europe). Clé PUBLIQUE d'envoi « phc_… » : vide = aucune mesure ne quitte le téléphone.
+val posthogKey: String = localProps.getProperty("POSTHOG_KEY") ?: System.getenv("POSTHOG_KEY") ?: ""
 val connectRedirect: String = localProps.getProperty("CONNECT_REDIRECT") ?: "https://nutkin-login.netlify.app/connect/"
 
 android {
@@ -48,6 +50,8 @@ android {
         buildConfigField("String", "CONNECT_REDIRECT", "\"$connectRedirect\"")
         buildConfigField("String", "MAPBOX_TOKEN", "\"$mapboxToken\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
+        buildConfigField("String", "POSTHOG_KEY", "\"$posthogKey\"")
+        buildConfigField("String", "POSTHOG_HOST", "\"https://eu.i.posthog.com\"")
         // téléphones réels seulement (le moteur de la carte est en code natif : x86 doublerait l'APK pour rien)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -123,6 +127,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.revenuecat.purchases:purchases:8.10.6")
+    // d'où vient l'installation (lien d'affiliation vers le Play Store)
+    implementation("com.android.installreferrer:installreferrer:2.2")
     // Carte : MapLibre GL JS (assets/map) dans une WebView, servie par WebViewAssetLoader (pas de file://).
     implementation("androidx.webkit:webkit:1.12.1")
     // installe les profils de compilation (Compose, et le nôtre : baseline-prof.txt) même pour un APK installé à la main

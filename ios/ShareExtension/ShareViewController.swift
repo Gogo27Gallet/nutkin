@@ -3,11 +3,12 @@ import NutkinCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Partager → Nutkin. Deux chemins :
-/// - la feuille et l'app partagent leur dossier : on choisit la playlist ici et on retourne à sa vidéo ;
-/// - sinon (installation gratuite sans groupe d'apps) : on ouvre Nutkin avec le lien, qui affiche la même feuille.
+/// Partager → Nutkin : la vidéo, son titre et les playlists s'affichent ici, dans tous les cas.
+/// - la feuille et l'app communiquent : on range et on retourne à sa vidéo ;
+/// - sinon (installation gratuite sans rien en commun) : après le choix, on ouvre Nutkin qui enregistre.
 final class ShareViewController: UIViewController {
     private var finished = false
+    private var waiting: PendingShare?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -17,11 +18,7 @@ final class ShareViewController: UIViewController {
             let (url, text) = await read()
             // la playlist touchée dans les suggestions en haut de la feuille d'iOS
             let preferred = (extensionContext?.intent as? INSendMessageIntent)?.conversationIdentifier
-            if let url, !Shared.linked {
-                await handOff(PendingShare(url: url, text: text, category: preferred))
-            } else {
-                show(url: url, text: text, preferred: preferred)
-            }
+            show(url: url, text: text, preferred: preferred)
         }
     }
 
@@ -42,10 +39,14 @@ final class ShareViewController: UIViewController {
     }
 
     private func show(url: String?, text: String, preferred: String?) {
-        let model = ShareModel(url: url, text: text, preferred: preferred, snapshot: Shared.snapshot()) { share in
-            try Inbox.write(share, to: Shared.inbox)
+        let linked = Shared.linked
+        let model = ShareModel(url: url, text: text, preferred: preferred, snapshot: Shared.snapshot(), opensApp: !linked) { [weak self] share in
+            if linked { try Shared.deliver(share) } else { self?.waiting = share }
         }
-        host(ShareSheet(model: model) { [weak self] _ in self?.finish() })
+        host(ShareSheet(model: model) { [weak self] _ in
+            guard let self else { return }
+            if let share = waiting { Task { @MainActor in await self.handOff(share) } } else { finish() }
+        })
     }
 
     private func host<V: View>(_ root: V) {
@@ -63,12 +64,9 @@ final class ShareViewController: UIViewController {
     }
 
     private func handOff(_ share: PendingShare) async {
-        host(Text(tr("Ouverture de Nutkin…", "Opening Nutkin…")).font(.headline).frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.canvas))
-        // la chaîne des réponses n'existe qu'une fois la feuille à l'écran
-        for _ in 0..<40 where view.window == nil { try? await Task.sleep(for: .milliseconds(50)) }
         var responder: UIResponder? = self
         while let r = responder {
-            if let application = r as? UIApplication, let link = share.appURL, open(link, in: application, or: share) { return }
+            if let application = r as? UIApplication, let link = share.saveURL, open(link, in: application, or: share) { return }
             responder = r.next
         }
         giveUp(share)

@@ -18,6 +18,10 @@ final class Store {
     var limitHit = false
     /// Un partage arrivé en ouvrant l'app (installation sans dossier commun) : la feuille « Ranger » s'affiche.
     var incoming: IncomingShare?
+    /// Message bref en haut de l'écran (« Rangé dans … »).
+    var notice: String?
+    /// Écrans qui ont leurs propres boutons en bas : « Garder un lien » s'efface.
+    var bottomTaken: Set<UUID> = []
     /// « Voir sur le globe » depuis la démo.
     var wantsGlobe = false
     /// La clé de l'IA (collée dans « Moi ») et ce qui ne va pas, le cas échéant.
@@ -94,7 +98,8 @@ final class Store {
 
     @discardableResult
     func createPlaylist(name: String, emoji: String, rules: PlaylistRules) -> String {
-        library.createPlaylist(name: name, emoji: emoji, rules: rules)
+        Analytics.shared.feature("new_playlist")
+        return library.createPlaylist(name: name, emoji: emoji, rules: rules)
     }
 
     func editPlaylist(_ id: String, name: String, emoji: String, rules: PlaylistRules) {
@@ -120,6 +125,8 @@ final class Store {
         switch result {
         case .added(let id):
             library = lib
+            Analytics.shared.feature("add_link")
+            Analytics.shared.log("save_added", ["platform": .text(save.platform.rawValue), "via": .text("add")])
             Task { await enrich(id, sort: playlist == nil) }
         case .limit: limitHit = true
         case .duplicate: break
@@ -199,11 +206,13 @@ final class Store {
 
     /// Ce que la feuille de partage a déposé.
     func drainInbox(pro: Bool) async {
-        for share in Inbox.drain(Shared.inbox) { receive(share, pro: pro) }
+        for share in Shared.pending() { receive(share, pro: pro) }
     }
 
     /// Range un partage : la playlist choisie est respectée, sinon les mots puis l'IA décident.
-    func receive(_ share: PendingShare, pro: Bool) {
+    /// Rend la phrase à afficher quand le partage arrive par l'adresse de l'app.
+    @discardableResult
+    func receive(_ share: PendingShare, pro: Bool) -> String? {
         var lib = library
         if lib.playlists.isEmpty { lib.ensurePlaylists(chosen: []) }
         if let p = share.newPlaylist { lib.insertPlaylist(p) }
@@ -219,17 +228,23 @@ final class Store {
             save = lib.file(save, sorter: Shared.sorter, places: Shared.places)
         }
         lastShare = Date()
+        Analytics.shared.feature("share")
         switch lib.add(save, pro: pro || limitOff) {
         case .added(let id):
             library = lib
+            Analytics.shared.log("save_added", ["platform": .text(save.platform.rawValue), "via": .text("share")])
             if share.title == nil || share.thumbnail == nil || share.category == nil {
                 Task { await enrich(id, sort: share.category == nil) }
             }
+            let p = playlist(save.category)
+            return tr("\(p.emoji) Rangé dans \(p.name)", "\(p.emoji) Saved to \(p.name)")
         case .duplicate(let id):
             // déjà gardée : la playlist touchée devient la sienne
             if share.category != nil { lib.update(id) { $0.category = save.category }; library = lib }
+            return tr("Déjà gardée", "Already saved")
         case .limit: limitHit = true
         }
+        return nil
     }
 
     // MARK: - importer
@@ -256,6 +271,7 @@ final class Store {
             }
             progress(added)
         }
+        Analytics.shared.log("feature_used", ["feature": .text("import"), "count": .number(added)])
         return added
     }
 
@@ -316,7 +332,7 @@ final class Store {
     }
 
     func wipe() {
-        aiKey = ""
+        aiKey = Shared.builtInKey
         lastShare = nil
         Suggestions.forgetAll()
         library = Library()

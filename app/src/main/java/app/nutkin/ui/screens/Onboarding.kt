@@ -127,13 +127,13 @@ private fun decodeGoal(raw: String): Pair<String, String>? =
     raw.split('|', limit = 2).takeIf { it.size == 2 && it[1].isNotBlank() }?.let { it[0] to it[1] }
 
 /**
- * 8 pages, chacune apporte quelque chose de neuf (plus de « Génial ! », de questions sans effet, de démo répétée ni
+ * 9 pages, chacune apporte quelque chose de neuf (plus de « Génial ! », de questions sans effet, de démo répétée ni
  * d'annonce de l'essai avant l'offre qui le redit) : qui tu es, ce que tu gardes, le geste, le tri auto, la carte,
  * ta bibliothèque se prépare, l'offre. Juste après : l'import de tous tes enregistrés.
  */
 private object P {
-    const val WELCOME = 0; const val NAME = 1; const val SYNC = 2; const val GOALS = 3; const val GESTURE = 4
-    const val GLOBE = 5; const val SETUP = 6; const val PAYWALL = 7
+    const val WELCOME = 0; const val NAME = 1; const val ABOUT = 2; const val SYNC = 3; const val GOALS = 4; const val GESTURE = 5
+    const val GLOBE = 6; const val SETUP = 7; const val PAYWALL = 8
     /** Dernière page avant l'offre (barre de progression). */
     const val LAST = SETUP
 }
@@ -161,11 +161,22 @@ fun OnboardingScreen(onDone: () -> Unit, startPage: Int = 0) {
     BackHandler(enabled = page in 1..P.PAYWALL) { go(page - 1) }
     var finished by remember { mutableStateOf(false) }
     // « Fermer » et « achat réussi » peuvent arriver coup sur coup : on ne sort qu'une fois.
-    fun finish() { if (finished) return; finished = true; vm.finish(); onDone() }
+    fun finish() {
+        if (finished) return
+        finished = true
+        app.nutkin.data.Analytics.log("onboarding_done", "goals" to vm.goals.toList().sorted(), "custom_goals" to vm.customGoals.size)
+        vm.finish(); onDone()
+    }
+    // où l'on s'arrête, et le temps passé sur chaque étape
+    LaunchedEffect(page) {
+        val step = listOf("welcome", "name", "about", "sync", "goals", "gesture", "globe", "setup", "paywall").getOrElse(page) { "$page" }
+        app.nutkin.data.Analytics.log("onboarding_step", "step" to step)
+        app.nutkin.data.Analytics.screen("onboarding_$step")
+    }
 
     // L'offre glisse comme une page (fondu), au lieu de remplacer l'écran d'un coup.
     AnimatedContent(page == P.PAYWALL, Modifier.fillMaxSize(), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) }, label = "onboarding-paywall") { paywall ->
-        if (paywall) PaywallScreen(paywallVm, onClose = ::finish, onUnlocked = ::finish)
+        if (paywall) PaywallScreen(paywallVm, onClose = ::finish, onUnlocked = ::finish, from = "onboarding")
         else OnboardingPages(vm, page, forward, ::go)
     }
 }
@@ -191,7 +202,8 @@ private fun OnboardingPages(vm: OnboardingViewModel, page: Int, forward: Boolean
             val settled = transition.currentState == transition.targetState && transition.targetState == androidx.compose.animation.EnterExitState.Visible
             when (p) {
                 P.WELCOME -> Welcome { go(P.NAME) }
-                P.NAME -> NamePage(vm) { go(P.SYNC) }
+                P.NAME -> NamePage(vm) { go(P.ABOUT) }
+                P.ABOUT -> AboutPage { go(P.SYNC) }
                 P.SYNC -> SyncPage { go(P.GOALS) }
                 P.GOALS -> Question(
                     vm.name.ifBlank { null }?.let { tr("Qu'est-ce que tu aimes garder, $it ?", "What do you like to save, $it?") } ?: tr("Qu'est-ce que tu aimes garder ?", "What do you like to save?"),
@@ -346,7 +358,8 @@ private fun Welcome(onNext: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             NkButton(tr("Commencer", "Get started"), onNext, full = true, modifier = Modifier.enter(1_100, 16.dp))
-            Text(tr("Sans compte · 100 % sur ton téléphone · sans pub", "No account · 100% on your phone · no ads"), style = NkText.small, color = NK.muted, modifier = Modifier.enter(1_250, 8.dp))
+            Text(tr("Sans compte · tes trouvailles restent sur ton téléphone · sans pub", "No account · your finds stay on your phone · no ads"), style = NkText.small, color = NK.muted, textAlign = TextAlign.Center, modifier = Modifier.enter(1_250, 8.dp))
+            LegalLinks(Modifier.enter(1_300, 0.dp))
         }
     }
 }

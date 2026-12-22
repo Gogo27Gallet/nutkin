@@ -285,6 +285,8 @@ class ShareViewModel(
                 ),
             )
             s.collectionId?.let { prefs.lastCollection = it }
+            app.nutkin.data.Analytics.feature("share")
+            if (outcome is SaveOutcome.Saved) app.nutkin.data.Analytics.log("save_added", "platform" to s.platform, "via" to "share")
             val phase = when (outcome) {
                 is SaveOutcome.Saved -> Phase.Saved
                 is SaveOutcome.Duplicate -> Phase.Duplicate

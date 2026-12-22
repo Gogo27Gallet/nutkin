@@ -62,6 +62,7 @@ class DriveBackup(private val context: Context, private val http: OkHttpClient, 
 
     /** Activée depuis Profil : sauvegarde tout de suite, puis chaque jour. */
     suspend fun enableAndBackup(token: String) {
+        Analytics.feature("drive_backup")
         enabled = true
         schedule(context)
         backup(token)

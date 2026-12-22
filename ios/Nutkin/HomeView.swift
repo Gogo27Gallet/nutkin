@@ -69,7 +69,9 @@ struct HomeView: View {
     var openMap: () -> Void = {}
     @Namespace private var zoom
 
-    var body: some View {
+    var body: some View { screenBody.tracked("home") }
+
+    @ViewBuilder private var screenBody: some View {
         let lib = store.library
         let saves = lib.active.sorted { $0.createdAt > $1.createdAt }
         let real = saves.filter { !$0.isExample }

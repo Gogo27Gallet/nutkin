@@ -15,7 +15,9 @@ struct DecideView: View {
     @State private var spinning = false
     @State private var rolls = 0
 
-    var body: some View {
+    var body: some View { screenBody.tracked("decide") }
+
+    @ViewBuilder private var screenBody: some View {
         let all = pool(store, playlist)
         let list = all.filter { !onlyTodo || $0.doneAt == nil }
         let save = all.first { $0.id == shown }
@@ -86,7 +88,9 @@ struct TripsView: View {
     @Environment(Store.self) private var store
     let playlist: String?
 
-    var body: some View {
+    var body: some View { screenBody.tracked("trips") }
+
+    @ViewBuilder private var screenBody: some View {
         let cities = Dictionary(grouping: pool(store, playlist).filter { $0.place != nil }, by: { $0.place!.name })
             .sorted { $0.value.count != $1.value.count ? $0.value.count > $1.value.count : $0.key < $1.key }
         List {
@@ -130,7 +134,9 @@ struct TidyView: View {
     @State private var removed: Save?
     @AppStorage("tidyKept") private var kept = ""
 
-    var body: some View {
+    var body: some View { screenBody.tracked("clean") }
+
+    @ViewBuilder private var screenBody: some View {
         NavigationStack {
             VStack(spacing: 20) {
                 if let top = deck.first {

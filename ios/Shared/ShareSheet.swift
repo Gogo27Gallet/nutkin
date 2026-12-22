@@ -27,9 +27,11 @@ final class ShareModel {
     private var picked = false
     private var created: Playlist? = nil
     private let deliver: (PendingShare) throws -> Void
+    /// Rien en commun avec l'app : elle s'ouvrira après le choix pour enregistrer.
+    let opensApp: Bool
 
     /// `preferred` : la playlist touchée dans les suggestions d'iOS.
-    init(url: String?, text: String, preferred: String? = nil, snapshot: ShareSnapshot, deliver: @escaping (PendingShare) throws -> Void) {
+    init(url: String?, text: String, preferred: String? = nil, snapshot: ShareSnapshot, opensApp: Bool = false, deliver: @escaping (PendingShare) throws -> Void) {
         var lib = snapshot.library
         if lib.playlists.isEmpty { lib.ensurePlaylists(chosen: []) }
         library = lib
@@ -37,6 +39,7 @@ final class ShareModel {
         self.url = url.map(Links.normalize)
         self.text = text
         self.deliver = deliver
+        self.opensApp = opensApp
         playlists = lib.playlists
         if let preferred, lib.playlists.contains(where: { $0.id == preferred }) {
             selected = preferred
@@ -144,7 +147,7 @@ struct ShareSheet: View {
                 confirm(model.selectedPlaylist.emoji, tr("Rangé", "Saved"), tr("dans \(model.selectedPlaylist.name)", "in \(model.selectedPlaylist.name)"))
                     .task {
                         await Suggestions.donate(model.selectedPlaylist)
-                        try? await Task.sleep(for: .seconds(1.1))
+                        try? await Task.sleep(for: .seconds(model.opensApp ? 0.6 : 1.1))
                         close(true)
                     }
             case .limit: confirm("🌰", tr("Tes 30 places gratuites sont prises", "Your 30 free spots are taken"), tr("Ouvre Nutkin pour passer à Pro.", "Open Nutkin to go Pro."))
@@ -189,6 +192,7 @@ struct ShareSheet: View {
                     Flow(spacing: 8) {
                         ForEach(model.playlists) { p in
                             Chip(label: p.name, emoji: p.emoji, selected: p.id == model.selected) {
+                                naming = false
                                 withAnimation(.smooth) { model.choose(p.id); model.save() }
                             }
                         }
@@ -214,19 +218,22 @@ struct ShareSheet: View {
         .safeAreaInset(edge: .bottom) {
             let p = model.selectedPlaylist
             PrimaryButton(model.duplicate ? tr("Déplacer dans \(p.emoji) \(p.name)", "Move to \(p.emoji) \(p.name)") : tr("Ranger dans \(p.emoji) \(p.name)", "Save to \(p.emoji) \(p.name)")) {
+                naming = false
                 withAnimation(.smooth) { model.save() }
             }
         }
+        .scrollDismissesKeyboard(.immediately)
     }
 
     private var creator: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 TextField(tr("Nom de la playlist", "Playlist name"), text: $name)
-                    .focused($naming)
+                    .focused($naming).submitLabel(.done)
                     .padding(14).background(Theme.card, in: .rect(cornerRadius: 16))
                     .onChange(of: name) { _, v in if !emojiPicked, let g = EmojiGuess.forName(v) { emoji = g } }
                 Button(tr("Créer et ranger", "Create and save")) {
+                    naming = false
                     withAnimation(.smooth) {
                         model.create(name: name, emoji: emoji)
                         model.save()
@@ -236,7 +243,7 @@ struct ShareSheet: View {
                 .buttonStyle(.glassProminent)
                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            EmojiChooser(emoji: $emoji) { emojiPicked = true }
+            EmojiChooser(emoji: $emoji) { emojiPicked = true; naming = false }
         }
     }
 

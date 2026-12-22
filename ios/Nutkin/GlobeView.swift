@@ -21,7 +21,9 @@ struct GlobeView: View {
         return store.playlists.map(\.id).filter(used.contains)
     }
 
-    var body: some View {
+    var body: some View { screenBody.tracked("map") }
+
+    @ViewBuilder private var screenBody: some View {
         NavigationStack {
             GlobeMap(groups: MapCluster.groups(placed, distance: distance), selected: focused, flight: flight,
                      emojis: Dictionary(store.playlists.map { ($0.id, $0.emoji) }, uniquingKeysWith: { a, _ in a }),

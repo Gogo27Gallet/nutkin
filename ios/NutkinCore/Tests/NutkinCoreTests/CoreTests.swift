@@ -233,3 +233,51 @@ final class ShareAndAITests: XCTestCase {
         XCTAssertEqual(back.focus, ["mouvement", own])
     }
 }
+
+final class TelemetryTests: XCTestCase {
+    func testBodyIsAnonymous() throws {
+        let data = try XCTUnwrap(Telemetry.body(key: "phc_x", id: "abc",
+                                                events: [TelemetryEvent("onboarding_done", ["goals": .list(["cuisine"])], at: Date(timeIntervalSince1970: 0))],
+                                                common: ["platform": .text("ios"), "pro": .flag(false)]))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(json["api_key"] as? String, "phc_x")
+        let e = try XCTUnwrap((json["batch"] as? [[String: Any]])?.first)
+        XCTAssertEqual(e["event"] as? String, "onboarding_done")
+        XCTAssertEqual(e["timestamp"] as? String, "1970-01-01T00:00:00Z")
+        let p = try XCTUnwrap(e["properties"] as? [String: Any])
+        XCTAssertEqual(p["distinct_id"] as? String, "abc")
+        XCTAssertEqual(p["platform"] as? String, "ios")
+        XCTAssertEqual(p["goals"] as? [String], ["cuisine"])
+        XCTAssertEqual(p["$process_person_profile"] as? Bool, false)
+    }
+
+    func testAffiliateCodesAndSlots() throws {
+        XCTAssertEqual(Telemetry.refCode(" lea 10 "), "LEA10")
+        XCTAssertNil(Telemetry.refCode("a"))
+        XCTAssertNil(Telemetry.refCode("<script>"))
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Europe/Paris")!
+        let tuesday = cal.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 9))!
+        let friday = cal.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 18))!
+        XCTAssertEqual(Nudges.next(after: tuesday, weekday: 6, hour: 18, calendar: cal), friday)
+        XCTAssertEqual(Nudges.next(after: friday, weekday: 6, hour: 18, calendar: cal), cal.date(byAdding: .day, value: 7, to: friday))
+    }
+}
+
+final class ShareRoutesTests: XCTestCase {
+    func testNoLonelyTile() {
+        XCTAssertEqual(Rows.balanced(4).map(\.count), [2, 2])
+        XCTAssertEqual(Rows.balanced(7).map(\.count), [3, 2, 2])
+        XCTAssertEqual(Rows.balanced(6).map(\.count), [3, 3])
+        XCTAssertEqual(Rows.balanced(1).map(\.count), [1])
+        XCTAssertEqual(Rows.balanced(0), [])
+        XCTAssertEqual(Rows.balanced(5), [0..<3, 3..<5])
+    }
+
+    func testSaveLinkKeepsTheChoice() throws {
+        let share = PendingShare(url: "https://vm.tiktok.com/x", category: "tables", title: "Bistrot")
+        let url = try XCTUnwrap(share.saveURL)
+        XCTAssertEqual(url.host, "save")
+        XCTAssertEqual(PendingShare(appURL: url)?.category, "tables")
+    }
+}

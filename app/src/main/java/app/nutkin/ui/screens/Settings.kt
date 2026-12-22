@@ -4,6 +4,7 @@ import app.nutkin.core.tr
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -77,7 +78,7 @@ class SettingsViewModel(private val repo: SaveRepository, private val billing: B
     fun setLimit(on: Boolean) { prefs.limitEnabled = on }
     fun addExamples() { viewModelScope.launch { runCatching { app.nutkin.ui.Examples.addDemo(repo) } } }
     fun removeExamples() { viewModelScope.launch { runCatching { app.nutkin.ui.Examples.remove(repo) } } }
-    fun deleteAll(done: () -> Unit) { viewModelScope.launch { repo.deleteEverything(); done() } }
+    fun deleteAll(done: () -> Unit) { viewModelScope.launch { repo.deleteEverything(); app.nutkin.data.Analytics.reset(); done() } }
 }
 
 @Composable
@@ -146,13 +147,14 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit, onImport: () -> U
         AiGroup(Modifier.enter(160), onSignIn = { scope.launch { scroll.animateScrollTo(syncY) } })
         SyncGroup(Modifier.enter(170).onGloballyPositioned { syncY = it.positionInParent().y.toInt() })
         DriveGroup(Modifier.enter(175))
+        PrivacyGroup(Modifier.enter(190))
         Group(tr("Tes données", "Your data"), Modifier.enter(200)) {
             SettingRow(tr("Partager ma bibliothèque", "Share my library"), tr("Envoyer la liste, un lien public, Markdown ou CSV", "Send the list, a public link, Markdown or CSV"), emoji = "📤", onClick = { sharingAll = true })
             SettingRow(tr("Exporter en JSON", "Export as JSON"), tr("Tous tes liens, notes, lieux et playlists", "All your links, notes, places and playlists"), emoji = "💾", onClick = { exporter.launch("nutkin-export.json") })
             SettingRow(tr("Supprimer mes données", "Delete my data"), tr("Efface tout ce que Nutkin garde sur ce téléphone", "Erases everything Nutkin keeps on this phone"), emoji = "🗑️", danger = true, last = true, onClick = { confirmWipe = true })
         }
         Text(
-            tr("Sans compte, sans pub. Tout reste sur ton téléphone. Seuls l'aperçu du lien partagé et la recherche d'un lieu passent par Internet.", "No account, no ads. Everything stays on your phone. Only the shared link preview and place search go through the internet."),
+            tr("Sans pub. Tes trouvailles restent sur ton téléphone. Passent par Internet : l'aperçu d'un lien, la recherche d'un lieu, le tri par l'IA s'il est activé, et les statistiques si tu les acceptes.", "No ads. Your finds stay on your phone. These go through the internet: link previews, place search, AI sorting if you turn it on, and statistics if you accept them."),
             style = NkText.small, color = NK.muted, modifier = Modifier.enter(260),
         )
         if (message != null) Text(message!!, style = NkText.body, color = NK.green)
@@ -321,11 +323,14 @@ private fun ProCard(count: Int, onPaywall: () -> Unit, modifier: Modifier = Modi
 
 /** Changer son prénom. */
 @Composable
-private fun RenameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+private fun RenameSheet(
+    current: String, onSave: (String) -> Unit, onDismiss: () -> Unit,
+    title: String = tr("Ton prénom", "Your first name"), placeholder: String = title, label: String = tr("Prénom", "First name"),
+) {
     var v by remember { mutableStateOf(current) }
     NkSheet(onDismiss) {
-        Text(tr("Ton prénom", "Your first name"), style = NkText.title2, color = NK.ink)
-        NkField(v, { v = it.take(24) }, tr("Ton prénom", "Your first name"), label = tr("Prénom", "First name"))
+        Text(title, style = NkText.title2, color = NK.ink)
+        NkField(v, { v = it.take(24) }, placeholder, label = label)
         NkButton(tr("Enregistrer", "Save"), { onSave(v) }, full = true)
     }
 }
@@ -428,6 +433,57 @@ private fun SyncGroup(modifier: Modifier) {
             is app.nutkin.data.sync.SyncState.Disabled -> Unit
         }
     }
+}
+
+/** Statistiques (accord retirable à tout moment), code d'affiliation, idées du week-end, pages légales. */
+@Composable
+private fun PrivacyGroup(modifier: Modifier) {
+    val context = LocalContext.current
+    val consent by app.nutkin.data.Analytics.consent.collectAsStateWithLifecycle()
+    var code by remember { mutableStateOf(app.nutkin.data.Analytics.ref) }
+    var entering by remember { mutableStateOf(false) }
+    var nudges by remember { mutableStateOf(app.nutkin.data.WeekendIdeas.enabled(context)) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { app.nutkin.data.WeekendIdeas.set(context, true); nudges = true }
+    }
+    fun toggleNudges() {
+        if (nudges) { app.nutkin.data.WeekendIdeas.set(context, false); nudges = false }
+        else if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        else { app.nutkin.data.WeekendIdeas.set(context, true); nudges = true }
+    }
+    fun open(url: String) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Group(tr("Notifications", "Notifications")) {
+            SettingRow(
+                tr("Idées du week-end : ${if (nudges) "activées" else "désactivées"}", "Weekend ideas: ${if (nudges) "on" else "off"}"),
+                tr("Vendredi des adresses à tester, samedi de quoi regarder", "Places to try on Friday, something to watch on Saturday"),
+                emoji = "🔔", last = true, onClick = ::toggleNudges,
+            )
+        }
+        Group(tr("Confidentialité", "Privacy")) {
+            SettingRow(
+                tr("Statistiques : ${if (consent == true) "activées" else "désactivées"}", "Statistics: ${if (consent == true) "on" else "off"}"),
+                tr("Usage seulement, jamais tes liens ni tes lieux", "Usage only, never your links or places"),
+                emoji = "📊", onClick = { app.nutkin.data.Analytics.setConsent(consent != true) },
+            )
+            SettingRow(
+                if (code.isEmpty()) tr("J'ai un code", "I have a code") else tr("Mon code : $code", "My code: $code"),
+                tr("Celui de la personne qui t'a fait découvrir Nutkin", "From whoever introduced you to Nutkin"),
+                emoji = "🎟️", onClick = { entering = true },
+            )
+            SettingRow(tr("Mon numéro anonyme", "My anonymous number"), tr("Copie-le pour demander l'effacement de tes statistiques", "Copy it to ask us to erase your statistics"), emoji = "🔢", onClick = {
+                val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Nutkin", app.nutkin.data.Analytics.id))
+            })
+            SettingRow(tr("Conditions d'utilisation", "Terms of use"), tr("Sur le site Nutkin", "On the Nutkin website"), emoji = "📄", onClick = { open(app.nutkin.core.Legal.terms) })
+            SettingRow(tr("Politique de confidentialité", "Privacy policy"), tr("Ce qui est gardé, où, et tes droits", "What is kept, where, and your rights"), emoji = "🔐", last = true, onClick = { open(app.nutkin.core.Legal.privacy) })
+        }
+    }
+    if (entering) RenameSheet(code, { value ->
+        app.nutkin.core.Telemetry.refCode(value)?.let { app.nutkin.data.Analytics.ref = it; code = it }
+        entering = false
+    }, { entering = false }, title = tr("Ton code", "Your code"), label = "Code")
 }
 
 @Composable

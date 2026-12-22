@@ -1,20 +1,19 @@
-import MapKit
 import NutkinCore
 import SwiftUI
 
 struct OwnGoal: Hashable { let emoji: String; let name: String }
 
-/// Les étapes d'Android : bienvenue, prénom, envies, geste, globe, préparation, offre.
+/// Les étapes d'Android : bienvenue, prénom, provenance et statistiques, envies, geste, globe, préparation, offre.
 struct OnboardingView: View {
     @Environment(Store.self) private var store
-    @State private var page = Shot.name == "onboardinggoals" ? 2 : Shot.name == "onboardinggesture" ? 3 : Shot.name == "onboardingsetup" ? 5 : 0
+    @State private var page = Shot.name == "onboardinggoals" ? 3 : Shot.name == "onboardinggesture" ? 4 : Shot.name == "onboardingsetup" ? 6 : 0
     @State private var forward = true
     @State private var name = ""
     @State private var goals: [String] = []
     @State private var own: [OwnGoal] = []
     @State private var paywall = false
 
-    private let last = 5
+    private let last = 6
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,9 +30,10 @@ struct OnboardingView: View {
                 switch page {
                 case 0: welcome
                 case 1: namePage
-                case 2: goalsPage
-                case 3: gesturePage
-                case 4: globePage
+                case 2: AboutPage { go(3) }
+                case 3: goalsPage
+                case 4: gesturePage
+                case 5: globePage
                 default: SetupPage(goals: goals, own: own) { paywall = true }
                 }
             }
@@ -43,13 +43,28 @@ struct OnboardingView: View {
             .id(page)
         }
         .nutkinBackground()
-        .sheet(isPresented: $paywall, onDismiss: { store.onboarded = true }) { PaywallView() }
+        .sheet(isPresented: $paywall, onDismiss: {
+            Analytics.shared.log("onboarding_done", ["goals": .list(goals.sorted()), "custom_goals": .number(own.count)])
+            store.onboarded = true
+        }) { PaywallView(from: "onboarding") }
+        // où l'on s'arrête, et le temps passé sur chaque étape
+        .onChange(of: page, initial: true) { old, new in
+            if old != new { Analytics.shared.disappear("onboarding_\(stepName(old))") }
+            Analytics.shared.log("onboarding_step", ["step": .text(stepName(new))])
+            Analytics.shared.appear("onboarding_\(stepName(new))")
+        }
+        .onDisappear { Analytics.shared.disappear("onboarding_\(stepName(page))") }
         .sensoryFeedback(.selection, trigger: page)
         .sensoryFeedback(.selection, trigger: goals)
     }
 
+    private func stepName(_ i: Int) -> String {
+        ["welcome", "name", "about", "goals", "gesture", "globe", "setup"][min(max(i, 0), 6)]
+    }
+
     private func go(_ to: Int) {
         forward = to > page
+        hideKeyboard()
         withAnimation(.spring(duration: 0.45, bounce: 0.2)) { page = to }
     }
 
@@ -59,7 +74,7 @@ struct OnboardingView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20).padding(.vertical, 16)
         }
-        .scrollDismissesKeyboard(.interactively)
+        .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .bottom) { PrimaryButton(button, enabled: enabled, action: next) }
     }
 
@@ -84,8 +99,9 @@ struct OnboardingView: View {
                     "Keep what you find on TikTok, Instagram and YouTube. Find it again in a second, even on a map."))
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
             PrimaryButton(tr("Commencer", "Get started")) { go(1) }.padding(.horizontal, -20).padding(.top, 8)
-            Text(tr("Sans compte · 100 % sur ton téléphone · sans pub", "No account · 100% on your phone · no ads"))
-                .font(.footnote).foregroundStyle(.secondary)
+            Text(tr("Sans compte · tes trouvailles restent sur ton téléphone · sans pub", "No account · your finds stay on your phone · no ads"))
+                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            LegalLinks()
         }
         .padding(.horizontal, 20).padding(.bottom, 8)
     }
@@ -108,11 +124,12 @@ struct OnboardingView: View {
     }
 
     private var goalsPage: some View {
-        scaffold(tr("Continuer", "Continue"), enabled: !goals.isEmpty || !own.isEmpty, { go(3) }) {
+        scaffold(tr("Continuer", "Continue"), enabled: !goals.isEmpty || !own.isEmpty, { go(4) }) {
             heading(store.firstName.isEmpty ? tr("Qu'est-ce que tu aimes garder ?", "What do you like to save?") : tr("Qu'est-ce que tu aimes garder, \(store.firstName) ?", "What do you like to save, \(store.firstName)?"),
                     tr("Choisis tout ce qui te parle. Je crée tes playlists avec ça.", "Pick everything that speaks to you. I'll build your playlists from it."))
             ForEach(Array(DefaultCollections.goals.enumerated()), id: \.element.key) { i, d in
                 OptionCard(emoji: d.emoji, title: d.goal, subtitle: d.hint, selected: goals.contains(d.key)) {
+                    hideKeyboard()
                     withAnimation(.bouncy) { if let at = goals.firstIndex(of: d.key) { goals.remove(at: at) } else { goals.append(d.key) } }
                 }
                 .appear(i + 1, scrolls: false)
@@ -134,7 +151,7 @@ struct OnboardingView: View {
     }
 
     private var gesturePage: some View {
-        scaffold(tr("Continuer", "Continue"), { go(4) }) {
+        scaffold(tr("Continuer", "Continue"), { go(5) }) {
             heading(tr("Partage, c'est rangé", "Share, and it's sorted"),
                     tr("Dans n'importe quelle app : Partager, Nutkin. La playlist est proposée toute seule, tu la touches et c'est rangé.", "In any app: Share, Nutkin. The playlist is suggested for you, tap it and it's saved."))
             ShareDemoView(emoji: firstPlaylist.emoji, playlist: firstPlaylist.name, key: firstPlaylist.key)
@@ -143,7 +160,7 @@ struct OnboardingView: View {
     }
 
     private var globePage: some View {
-        GlobeTour { go(5) }
+        GlobeTour { go(6) }
     }
 }
 
@@ -196,7 +213,7 @@ private struct AddOwnGoal: View {
                         .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle)
                         .accessibilityLabel(text.isEmpty ? tr("Fermer", "Close") : tr("Ajouter", "Add"))
                 }
-                EmojiChooser(emoji: $emoji) { picked = true }
+                EmojiChooser(emoji: $emoji) { picked = true; typing = false }
             }
         } else {
             Button { withAnimation(.smooth) { open = true }; typing = true } label: {
@@ -214,6 +231,7 @@ private struct AddOwnGoal: View {
     private func submit() {
         let name = text.trimmingCharacters(in: .whitespaces)
         if !name.isEmpty { add(OwnGoal(emoji: emoji, name: String(name.prefix(32)))) }
+        typing = false
         text = ""; emoji = "✨"; picked = false
         withAnimation(.smooth) { open = false }
     }
@@ -267,7 +285,7 @@ private struct TourStop: Identifiable {
 /// « Tes lieux, sur un globe » : la caméra fait le tour de six trouvailles.
 private struct GlobeTour: View {
     let next: () -> Void
-    @State private var camera: MapCameraPosition = .camera(MapCamera(centerCoordinate: .init(latitude: 30, longitude: 0), distance: 30_000_000))
+    @State private var flight = Flight(lat: 30, lon: 0)
     @State private var current: Int?
     @State private var touring = true
 
@@ -282,21 +300,26 @@ private struct GlobeTour: View {
         ]
     }
 
-    var body: some View {
-        Map(position: $camera) {
-            ForEach(stops) { s in
-                Annotation(s.place, coordinate: .init(latitude: s.lat, longitude: s.lon)) {
-                    Text(s.emoji).font(.title3)
-                        .frame(width: 40, height: 40).background(.white, in: .circle)
-                        .overlay(Circle().stroke(current == s.id ? Theme.accent : .white, lineWidth: 3))
-                        .scaleEffect(current == s.id ? 1.35 : 1)
-                        .onTapGesture { touring = false; fly(s) }
-                }
-                .annotationTitles(.hidden)
-            }
+    private static let ids = (0..<6).map { _ in UUID() }
+
+    /// Date fixe : sinon chaque image referait les épingles.
+    private var pins: [Save] {
+        stops.map { s in
+            Save(id: Self.ids[s.id], url: "tour:\(s.id)", platform: .web, title: s.title, category: "tour\(s.id)",
+                 place: Place(name: s.place, lat: s.lat, lon: s.lon), createdAt: Date(timeIntervalSince1970: 0))
         }
-        .mapStyle(.hybrid(elevation: .realistic, pointsOfInterest: .excludingAll))
-        .mapControlVisibility(.hidden)
+    }
+
+    var body: some View {
+        GlobeMap(groups: MapCluster.groups(pins, distance: 0), selected: current.map { Self.ids[$0] }, flight: flight,
+                 emojis: Dictionary(uniqueKeysWithValues: stops.map { ("tour\($0.id)", $0.emoji) }),
+                 onDistance: { _ in },
+                 onTap: { g in
+                     guard let i = Self.ids.firstIndex(of: g.saves[0].id) else { return }
+                     touring = false
+                     fly(stops[i])
+                 })
+        .ignoresSafeArea()
         .simultaneousGesture(DragGesture(minimumDistance: 4).onChanged { _ in touring = false })
         .safeAreaInset(edge: .top) {
             VStack(alignment: .leading, spacing: 4) {
@@ -339,9 +362,7 @@ private struct GlobeTour: View {
     }
 
     private func fly(_ s: TourStop) {
-        withAnimation(.easeInOut(duration: 1.6)) {
-            camera = .camera(MapCamera(centerCoordinate: .init(latitude: s.lat, longitude: s.lon), distance: 4_000_000))
-        }
+        flight = Flight(id: flight.id + 1, lat: s.lat, lon: s.lon, distance: 4_000_000)
         withAnimation(.bouncy) { current = s.id }
     }
 }

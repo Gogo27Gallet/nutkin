@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy · Nutkin</title>
-<style>body{margin:0;background:#0b0b0d;color:#fff;font:16px/1.6 system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:48px 20px}a{color:#fff}h1{font-size:30px}p,li{color:#c9c9d0}</style>
+<style>body{margin:0;background:#0b0b0d;color:#fff;font:16px/1.6 system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:48px 20px}a{color:#fff}h1{font-size:30px}p,li{color:#c9c9d0}h2{font-size:19px;margin-top:32px}ul{padding-left:20px}</style>
 <style>html[lang="en"] [lang="fr"],html[lang="fr"] [lang="en"]{display:none}</style>
 <script>
 (function () {
@@ -18,24 +18,60 @@
 <body><main>
 <div lang="en">
 <h1>Privacy</h1>
-<p><b>Waitlist.</b> We only store your email address, your phone number if you choose to give it (for a text on launch day), whether you use Android, iPhone or both (to know which version to build first), and where you signed up from (the website or a shared link). We don't sell anything, run no ads, and never share your address or number.</p>
-<p><b>Use.</b> We only write to you about the app's launch. You can unsubscribe at any time by emailing us.</p>
-<p><b>Retention.</b> Your details are deleted on request, and at the latest after launch if you haven't downloaded the app.</p>
-<p><b>Your rights.</b> Access, correction, deletion: email us at <a href="mailto:contact@nutkin.app">contact@nutkin.app</a>.</p>
-<p><b>Hosting.</b> Sign-ups are stored with Supabase (in the European Union if the project is created in that region).</p>
-<p><b>The app: connected accounts.</b> When you choose to connect TikTok, Pinterest or YouTube in Nutkin, we only read the posts you saved there (TikTok favourite videos, Pinterest pins, YouTube playlists and liked videos) to add them to your Nutkin library on your phone. For TikTok, the official data export may contain other information (such as watch history or messages): Nutkin reads only the favourite videos list and deletes the file from your phone right after. Access tokens stay on your phone and are deleted once the import is done. We never post, like, follow or message on your behalf, and we never sell or share this data. Our server only exchanges the connection code for a token and stores nothing.</p>
-<p><b>The app: your library.</b> Your saved links, notes and playlists are stored on your phone. If you turn on sync, they are also stored in your Supabase account so you can find them on another device; you can delete everything from the app (Me → Delete my data).</p>
+<h2>Who is responsible</h2>
+<p>[Name or company], [address], [registration number]. Contact: <a href="mailto:contact@nutkin.app">contact@nutkin.app</a>. Last updated: 22 December 2026.</p>
+<h2>What stays on your phone</h2>
+<p>Your links, notes, playlists, places and first name are stored on your phone. You can erase everything in the app (Me → Delete my data).</p>
+<h2>What goes through the internet to make the app work</h2>
+<ul>
+<li>Link previews: your phone contacts the original platform (TikTok, Instagram, YouTube…).</li>
+<li>Place search and maps: OpenStreetMap, Mapbox (Android, which also collects anonymous usage data you can turn off from the map’s information button) or Apple (iPhone).</li>
+<li>AI sorting, when on: the text of the shared link (title, caption) is sent to OpenRouter to pick the playlist. You can turn it off in Me.</li>
+<li>Sync and backup, only if you turn them on: your Supabase account, or a hidden folder of your Google Drive.</li>
+</ul>
+<h2>Usage statistics (only if you say yes)</h2>
+<p>We ask before sending anything. If you agree we measure: screens opened and time spent, features used, onboarding steps, the interests picked from our list, purchase steps, language, phone type, app version, your answer to “how did you hear about Nutkin” and your code if any. Never the content of your finds (links, titles, names, places). A random number stands in for your identity. Tool: PostHog, servers in the European Union. Kept for 25 months at most. Legal basis: your consent, which you can withdraw at any time in Me.</p>
+<h2>Affiliate code</h2>
+<p>If you enter a code (or install Nutkin from a partner’s Play Store link), it is used to count the installs and subscriptions that partner brought, to pay them. The partner only receives totals, never your identity.</p>
+<h2>Subscription</h2>
+<p>Payment is handled by Google Play or the App Store: we never see your card. On Android, RevenueCat processes an anonymous identifier, the subscription bought and your code if any.</p>
+<h2>Connected accounts</h2>
+<p>If you connect TikTok, Pinterest or YouTube, Nutkin only reads what you saved there (TikTok favourite videos, pins, YouTube playlists and liked videos) to add it to your library. TikTok’s official export may contain other information (history, messages…): Nutkin only reads the favourites list and deletes the file right after. Tokens stay on your phone and are deleted after the import. Nothing is posted for you, nothing is sold or shared. Our server only exchanges the connection code for a token and stores nothing.</p>
+<h2>Notifications</h2>
+<p>They are prepared on your phone; nothing is sent to a server. Turn them on or off whenever you like.</p>
+<h2>Website waitlist</h2>
+<p>We store your email, your number if you give it (a text on launch day), your phone type and where you signed up from, with Supabase. Deleted on request, and at the latest after launch if you haven’t downloaded the app. No ads, no resale.</p>
+<h2>Your rights</h2>
+<p>Access, correction, erasure, objection, portability: write to <a href="mailto:contact@nutkin.app">contact@nutkin.app</a>. For statistics, include your “anonymous number” (Me → Privacy). You can also complain to your data protection authority (in France, the CNIL). If you are under 15, ask a parent before accepting statistics. We do not sell your data.</p>
 <p><a href="terms.html?lang=en">Terms</a> · <a href="index.html?lang=en">← Back</a></p>
 </div>
 <div lang="fr">
 <h1>Confidentialité</h1>
-<p><b>Liste d'attente.</b> Nous enregistrons uniquement ton adresse e-mail, ton numéro de téléphone si tu choisis de le donner (pour un texto au lancement), le type de téléphone que tu utilises (Android, iPhone ou les deux, pour savoir quelle version faire en premier), et la source de ton inscription (le site ou un lien de partage). Nous ne vendons rien, ne faisons aucune publicité, et ne partageons ni ton adresse ni ton numéro.</p>
-<p><b>Utilisation.</b> Nous t'écrivons uniquement pour l'ouverture de l'application. Tu peux te désinscrire à tout moment en nous écrivant.</p>
-<p><b>Conservation.</b> Ton adresse est supprimée sur demande, et au plus tard après l'ouverture de l'application si tu ne l'as pas téléchargée.</p>
-<p><b>Tes droits.</b> Accès, correction, suppression : écris-nous à <a href="mailto:contact@nutkin.app">contact@nutkin.app</a>.</p>
-<p><b>Hébergement.</b> Les inscriptions sont stockées chez Supabase (Union européenne si le projet est créé dans cette région).</p>
-<p><b>L'application : comptes connectés.</b> Quand tu choisis de connecter TikTok, Pinterest ou YouTube dans Nutkin, nous lisons uniquement ce que tu y as enregistré (vidéos favorites TikTok, épingles Pinterest, playlists et vidéos « J'aime » YouTube) pour l'ajouter à ta bibliothèque Nutkin, sur ton téléphone. Pour TikTok, l'export officiel peut contenir d'autres informations (historique, messages…) : Nutkin ne lit que la liste des vidéos favorites et supprime le fichier de ton téléphone juste après. Les jetons d'accès restent sur ton téléphone et sont effacés une fois l'import fini. Nous ne publions, n'aimons, ne suivons et n'écrivons jamais rien à ta place, et nous ne vendons ni ne partageons ces données. Notre serveur échange seulement le code de connexion contre un jeton et ne garde rien.</p>
-<p><b>L'application : ta bibliothèque.</b> Tes liens, notes et playlists sont enregistrés sur ton téléphone. Si tu actives la synchro, ils sont aussi stockés dans ton compte Supabase pour les retrouver sur un autre appareil ; tu peux tout supprimer depuis l'app (Moi → Supprimer mes données).</p>
+<h2>Qui est responsable</h2>
+<p>[Nom et prénom ou société], [adresse], [n° SIRET]. Contact : <a href="mailto:contact@nutkin.app">contact@nutkin.app</a>. Dernière mise à jour : 22 décembre 2026.</p>
+<h2>Ce qui reste sur ton téléphone</h2>
+<p>Tes liens, notes, playlists, lieux et ton prénom sont enregistrés sur ton téléphone. Tu peux tout effacer dans l’app (Moi → Supprimer mes données).</p>
+<h2>Ce qui passe par Internet pour faire marcher l’app</h2>
+<ul>
+<li>L’aperçu d’un lien : ton téléphone contacte la plateforme d’origine (TikTok, Instagram, YouTube…).</li>
+<li>La recherche d’un lieu et l’affichage des cartes : OpenStreetMap, Mapbox (Android, qui collecte aussi des données d’usage anonymes, désactivables depuis l’icône d’information de la carte) ou Apple (iPhone).</li>
+<li>Le tri par l’IA, quand il est activé : le texte du lien partagé (titre, légende) est envoyé à OpenRouter pour choisir la playlist. Tu peux le désactiver dans Moi.</li>
+<li>La synchro et la sauvegarde, seulement si tu les actives : ton compte Supabase, ou un dossier caché de ton Google Drive.</li>
+</ul>
+<h2>Statistiques d’usage (seulement si tu dis oui)</h2>
+<p>Nous demandons ton accord avant d’envoyer quoi que ce soit. Sont alors mesurés : les écrans ouverts et le temps passé, les fonctions utilisées, les étapes d’accueil, les envies choisies parmi celles proposées, les étapes d’achat, la langue, le type de téléphone, la version, la réponse à « comment tu as connu Nutkin » et ton éventuel code. Jamais le contenu de tes trouvailles (liens, titres, noms, lieux). Un numéro tiré au hasard remplace ton identité. Outil : PostHog, serveurs dans l’Union européenne. Conservation : 25 mois au plus. Base légale : ton consentement, que tu peux retirer à tout moment dans Moi.</p>
+<h2>Code d’affiliation</h2>
+<p>Si tu saisis un code (ou installes Nutkin depuis le lien Play Store d’un partenaire), il sert à compter les installations et les abonnements apportés par cette personne, pour la rémunérer. Le partenaire ne reçoit que des totaux, jamais ton identité.</p>
+<h2>Abonnement</h2>
+<p>Le paiement est géré par Google Play ou l’App Store : nous ne voyons jamais ta carte. Sur Android, RevenueCat traite un identifiant anonyme, l’abonnement acheté et le code éventuel.</p>
+<h2>Comptes connectés</h2>
+<p>Si tu connectes TikTok, Pinterest ou YouTube, Nutkin lit uniquement ce que tu y as enregistré (vidéos favorites TikTok, épingles, playlists et « J’aime » YouTube) pour l’ajouter à ta bibliothèque. L’export officiel de TikTok peut contenir d’autres informations (historique, messages…) : Nutkin ne lit que la liste des favoris et supprime le fichier juste après. Les jetons restent sur ton téléphone et sont effacés après l’import. Rien n’est publié à ta place, rien n’est vendu ni partagé. Notre serveur échange seulement le code de connexion contre un jeton et ne garde rien.</p>
+<h2>Notifications</h2>
+<p>Elles sont préparées sur ton téléphone ; rien n’est envoyé à un serveur. Tu les actives et les coupes quand tu veux.</p>
+<h2>Liste d’attente du site</h2>
+<p>Nous enregistrons ton e-mail, ton numéro si tu le donnes (texto au lancement), ton type de téléphone et la source de ton inscription, chez Supabase. Supprimés sur demande, et au plus tard après l’ouverture de l’app si tu ne l’as pas téléchargée. Pas de publicité, pas de revente.</p>
+<h2>Tes droits</h2>
+<p>Accès, correction, effacement, opposition, portabilité : écris à <a href="mailto:contact@nutkin.app">contact@nutkin.app</a>. Pour les statistiques, joins ton « numéro anonyme » (Moi → Confidentialité). Tu peux aussi saisir la CNIL (cnil.fr). Si tu as moins de 15 ans, demande l’accord d’un parent avant d’accepter les statistiques. Nous ne vendons pas tes données.</p>
 <p><a href="terms.html?lang=fr">Conditions</a> · <a href="index.html?lang=fr">← Retour</a></p>
 </div>
 </main></body></html>

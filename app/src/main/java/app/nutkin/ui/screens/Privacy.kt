@@ -1,0 +1,107 @@
+package app.nutkin.ui.screens
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.nutkin.core.Legal
+import app.nutkin.core.Telemetry
+import app.nutkin.core.tr
+import app.nutkin.data.Analytics
+import app.nutkin.ui.components.*
+import app.nutkin.ui.theme.NK
+import app.nutkin.ui.theme.NkShapes
+import app.nutkin.ui.theme.NkText
+
+private val sources get() = listOf(
+    "tiktok" to "TikTok", "instagram" to "Instagram", "youtube" to "YouTube",
+    "friend" to tr("Un proche", "A friend"), "store" to "Play Store", "other" to tr("Autre", "Other"),
+)
+
+@Composable
+internal fun LegalLinks(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    fun open(url: String) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        listOf(tr("Conditions", "Terms") to Legal.terms, tr("Confidentialité", "Privacy") to Legal.privacy).forEach { (label, url) ->
+            Text(
+                label,
+                Modifier.clip(NkShapes.pill).clickable(role = Role.Button) { open(url) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                style = NkText.label, color = NK.ink2,
+            )
+        }
+    }
+}
+
+/** Les deux réponses ont la même taille et le même poids : refuser est aussi facile qu'accepter. */
+@Composable
+private fun ConsentAnswers(onAnswer: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        NkButton(tr("Non merci", "No thanks"), { onAnswer(false) }, Modifier.weight(1f), variant = ButtonVariant.Black)
+        NkButton(tr("D'accord", "OK"), { onAnswer(true) }, Modifier.weight(1f))
+    }
+}
+
+private val consentText get() = tr(
+    "Écrans ouverts, temps passé, boutons utilisés, langue et provenance, sous un numéro au hasard. Jamais tes liens, titres ou lieux. Modifiable dans Moi.",
+    "Screens opened, time spent, buttons used, language and how you found us, under a random number. Never your links, titles or places. You can change this in Me.",
+)
+
+/** D'où tu viens, ton code, puis la question des statistiques (qui fait passer à la suite). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AboutPage(onNext: () -> Unit) {
+    var source by remember { mutableStateOf(Analytics.source) }
+    var code by remember { mutableStateOf(Analytics.ref) }
+    fun answer(yes: Boolean) {
+        Analytics.source = source
+        Telemetry.refCode(code)?.let { Analytics.ref = it }
+        Analytics.setConsent(yes)
+        onNext()
+    }
+    Column(Modifier.fillMaxSize().imePadding()) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(tr("Comment tu as connu Nutkin ?", "How did you hear about Nutkin?"), style = NkText.title1, color = NK.ink)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                sources.forEach { (key, label) -> NkChip(label, source == key, { source = if (source == key) "" else key }) }
+            }
+            NkField(code, { code = it.take(20) }, tr("Code (facultatif)", "Code (optional)"), label = tr("Tu as un code ?", "Got a code?"))
+            Column(Modifier.fillMaxWidth().clip(NkShapes.card).background(NK.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(tr("Tu nous aides à améliorer Nutkin ?", "Help us improve Nutkin?"), style = NkText.bodyStrong, color = NK.ink)
+                Text(consentText, style = NkText.small, color = NK.muted)
+                LegalLinks()
+            }
+        }
+        Box(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp, bottom = bottomInset())) { ConsentAnswers(::answer) }
+    }
+}
+
+/** Pour ceux qui avaient Nutkin avant que la question existe. */
+@Composable
+internal fun ConsentSheet() {
+    val consent by Analytics.consent.collectAsStateWithLifecycle()
+    var dismissed by remember { mutableStateOf(false) }
+    if (consent != null || dismissed) return
+    app.nutkin.ui.NkSheet(onDismiss = { dismissed = true }) {
+        Text(tr("Tu nous aides à améliorer Nutkin ?", "Help us improve Nutkin?"), style = NkText.title2, color = NK.ink)
+        Text(consentText, style = NkText.body, color = NK.muted)
+        LegalLinks()
+        ConsentAnswers { Analytics.setConsent(it) }
+    }
+}
