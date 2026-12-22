@@ -5,9 +5,14 @@ les photos d'exemple, les mots du tri et les villes sont partagés avec Android.
 
 ## État
 
-- `NutkinCore` : compilé et testé (`cd NutkinCore && swift test`).
-- L'application et l'extension de partage : **jamais compilées** (il faut Xcode sur un Mac).
-  Attendre quelques erreurs à corriger à la première compilation.
+- `NutkinCore` : testé sous Linux (`cd NutkinCore && swift test`).
+- Application : compilée et lancée dans le simulateur iPhone par GitHub Actions (`.github/workflows/ios.yml`,
+  branche `ios`), qui produit des captures et un `.ipa` **non signé**. Pas encore essayée sur un vrai iPhone.
+- Partage vers Nutkin : non essayé. Il a besoin du groupe d'apps, donc d'une signature qui le conserve.
+
+## Essayer sans compte payant
+
+Installer le `.ipa` avec Sideloadly (Windows) et un identifiant Apple gratuit : l'app expire au bout de 7 jours.
 
 ## Compiler (sur un Mac avec Xcode 26 ou plus)
 
