@@ -14,6 +14,7 @@ final class ShareModel {
     private(set) var title = ""
     private(set) var author = ""
     private(set) var thumbnail: String? = nil
+    private var place: Place? = nil
     private(set) var loading = true
     private(set) var thinking = false
     private(set) var playlists: [Playlist] = []
@@ -59,6 +60,7 @@ final class ShareModel {
             if let t = m.title, !t.isEmpty { title = t }
             author = m.author ?? ""
             thumbnail = m.image
+            place = m.place
             sort()
         }
         loading = false
@@ -121,7 +123,7 @@ final class ShareModel {
     func save() {
         guard let url, phase == .ready else { return }
         var share = PendingShare(url: url, text: text, category: selected, title: title.isEmpty ? nil : title,
-                                 author: author.isEmpty ? nil : author, thumbnail: thumbnail, newPlaylist: created)
+                                 author: author.isEmpty ? nil : author, thumbnail: thumbnail, newPlaylist: created, place: place)
         // rien n'a été choisi et l'IA n'a pas fini (ou rien n'a parlé) : l'app triera elle-même
         if !picked && (thinking || selected == DefaultCollections.inboxID) { share.category = nil }
         do { try deliver(share); phase = .saved } catch { phase = .failed }

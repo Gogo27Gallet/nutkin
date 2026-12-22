@@ -20,6 +20,7 @@ final class Store {
     var incoming: IncomingShare?
     /// Message bref en haut de l'écran (« Rangé dans … »).
     var notice: String?
+    @ObservationIgnored private var repaired: Set<UUID> = []
     /// Écrans qui ont leurs propres boutons en bas : « Garder un lien » s'efface.
     var bottomTaken: Set<UUID> = []
     /// « Voir sur le globe » depuis la démo.
@@ -137,6 +138,7 @@ final class Store {
     private func enrich(_ id: UUID, sort: Bool) async {
         guard let save = library.saves.first(where: { $0.id == id }) else { return }
         if let meta = await Fetcher.metadata(for: save.url) {
+            if let image = meta.image { await RemoteImage.keep(image) }
             var lib = library
             guard var s = lib.saves.first(where: { $0.id == id }) else { return }
             if let t = meta.title, !t.isEmpty {
@@ -145,12 +147,22 @@ final class Store {
             }
             s.author = meta.author ?? s.author
             s.thumbnail = meta.image ?? s.thumbnail
+            s.place = meta.place ?? s.place
             if sort { s = lib.file(s, sorter: Shared.sorter, places: Shared.places) }
             else if s.place == nil { s.place = Shared.places.find(s.caption) }
             lib.update(id) { $0 = s }
             library = lib
         }
         if sort { await assist(id) }
+    }
+
+    /// Les vidéos gardées sans titre ni image (lecture ratée) sont relues, une fois par lancement.
+    func repairPreviews() async {
+        let broken = library.saves.filter {
+            !$0.isExample && $0.platform == .tiktok && ($0.thumbnail == nil || $0.title.isEmpty) && !repaired.contains($0.id)
+        }.prefix(15)
+        repaired.formUnion(broken.map(\.id))
+        for save in broken { await enrich(save.id, sort: save.category == DefaultCollections.inboxID) }
     }
 
     // MARK: - l'IA
@@ -221,9 +233,11 @@ final class Store {
         var save = Save(url: url, platform: Links.platform(url), title: String((share.title ?? caption).prefix(140)),
                         caption: share.title ?? caption, author: share.author ?? "", thumbnail: share.thumbnail,
                         createdAt: share.date)
+        save.place = share.place
+        if let t = share.thumbnail { Task { await RemoteImage.keep(t) } }
         if let c = share.category {
             save.category = lib.materialize(c)
-            save.place = Shared.places.find(save.caption)
+            save.place = save.place ?? Shared.places.find(save.caption)
         } else {
             save = lib.file(save, sorter: Shared.sorter, places: Shared.places)
         }

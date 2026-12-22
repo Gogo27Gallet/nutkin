@@ -20,7 +20,7 @@ struct NutkinApp: App {
         .onChange(of: phase) { _, now in
             if now == .active {
                 Analytics.shared.foreground()
-                Task { await store.drainInbox(pro: pro.isPro); await WeekendIdeas.schedule(store.library) }
+                Task { await store.drainInbox(pro: pro.isPro); await WeekendIdeas.schedule(store.library); await store.repairPreviews() }
             }
             else if now == .background { store.flush(); Analytics.shared.background() }
         }
@@ -42,6 +42,7 @@ struct RootView: View {
         .task {
             Analytics.shared.foreground()
             await store.drainInbox(pro: UserDefaults.standard.bool(forKey: "pro"))
+            if Shot.name == nil { await store.repairPreviews() }
         }
         .onChange(of: pro.isPro) { _, on in store.setPro(on) }
         // le partage quand la feuille n'a pas de dossier commun avec l'app : elle nous ouvre avec le lien

@@ -289,3 +289,27 @@ final class VeilTests: XCTestCase {
         XCTAssertEqual(Veil.reveal("AQ5eERcFEQ2nhA==\n"), "sk-test é")
     }
 }
+
+final class TikTokPageTests: XCTestCase {
+    private func page(_ scope: String, _ item: String) -> String {
+        "<html><script id=\"__UNIVERSAL_DATA_FOR_REHYDRATION__\" type=\"application/json\">{\"__DEFAULT_SCOPE__\":{\"\(scope)\":{\"itemInfo\":{\"itemStruct\":\(item)}}}}</script></html>"
+    }
+
+    func testReadsPhoneAndDesktopPages() throws {
+        let item = #"{"desc":"Pâtes au citron #recette","author":{"nickname":"Léa","uniqueId":"lea"},"video":{"cover":"https://p16.example/c.jpg"},"poi":{"name":"Chez Nino","latitude":"41.9","longitude":"12.5"}}"#
+        for scope in ["webapp.reflow.video.detail", "webapp.video-detail"] {
+            let m = try XCTUnwrap(MetadataParser.parseTikTokPage(page(scope, item)))
+            XCTAssertEqual(m.title, "Pâtes au citron #recette")
+            XCTAssertEqual(m.author, "Léa")
+            XCTAssertEqual(m.image, "https://p16.example/c.jpg")
+            XCTAssertEqual(m.place?.name, "Chez Nino")
+            XCTAssertEqual(m.place?.lon, 12.5)
+        }
+    }
+
+    func testNothingToRead() {
+        XCTAssertNil(MetadataParser.parseTikTokPage("<title>TikTok - Make Your Day</title>"))
+        XCTAssertNil(MetadataParser.parseTikTokPage(page("webapp.video-detail", "{}")))
+        XCTAssertNil(MetadataParser.parseHTML("<title>Watch the full video now! TikTok</title>").title)
+    }
+}

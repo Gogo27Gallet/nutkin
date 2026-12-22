@@ -1,4 +1,5 @@
 import NutkinCore
+import CryptoKit
 import SwiftUI
 import UIKit
 
@@ -95,6 +96,33 @@ struct RemoteImage: View {
     @State private var loaded: UIImage?
     private static let cache = NSCache<NSURL, UIImage>()
 
+    /// Les images de TikTok ont une adresse qui expire au bout de deux jours : elles sont gardées sur le téléphone.
+    private static func file(_ url: URL) -> URL {
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("thumbs", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appendingPathComponent(SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined() + ".jpg")
+    }
+
+    @MainActor private static func load(_ url: URL) async -> UIImage? {
+        if let c = cache.object(forKey: url as NSURL) { return c }
+        let saved = file(url)
+        if let data = try? Data(contentsOf: saved), let img = UIImage(data: data) {
+            cache.setObject(img, forKey: url as NSURL)
+            return img
+        }
+        guard let (data, _) = try? await URLSession.shared.data(from: url), let full = UIImage(data: data) else { return nil }
+        let k = min(1, 480 / max(full.size.width, 1))
+        let img = await full.byPreparingThumbnail(ofSize: CGSize(width: full.size.width * k, height: full.size.height * k)) ?? full
+        cache.setObject(img, forKey: url as NSURL)
+        try? img.jpegData(compressionQuality: 0.8)?.write(to: saved, options: .atomic)
+        return img
+    }
+
+    /// Télécharge et garde l'image sans attendre qu'elle soit affichée.
+    @MainActor static func keep(_ address: String) async {
+        if address.hasPrefix("http"), let url = URL(string: address) { _ = await load(url) }
+    }
+
     var body: some View {
         ZStack {
             if let img = loaded ?? Self.cache.object(forKey: url as NSURL) {
@@ -103,13 +131,6 @@ struct RemoteImage: View {
                 Color.clear
             }
         }
-        .task(id: url) {
-            if let c = Self.cache.object(forKey: url as NSURL) { loaded = c; return }
-            guard let (data, _) = try? await URLSession.shared.data(from: url), let full = UIImage(data: data) else { return }
-            let k = min(1, 480 / max(full.size.width, 1))
-            let img = await full.byPreparingThumbnail(ofSize: CGSize(width: full.size.width * k, height: full.size.height * k)) ?? full
-            Self.cache.setObject(img, forKey: url as NSURL)
-            loaded = img
-        }
+        .task(id: url) { if let img = await Self.load(url) { loaded = img } }
     }
 }

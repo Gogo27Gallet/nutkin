@@ -11,12 +11,13 @@ public struct PendingShare: Codable, Sendable, Equatable {
     public var thumbnail: String?
     /// Playlist créée depuis la feuille.
     public var newPlaylist: Playlist?
+    public var place: Place?
     public var date: Date
 
     public init(url: String, text: String = "", category: String? = nil, title: String? = nil, author: String? = nil,
-                thumbnail: String? = nil, newPlaylist: Playlist? = nil, date: Date = Date()) {
+                thumbnail: String? = nil, newPlaylist: Playlist? = nil, place: Place? = nil, date: Date = Date()) {
         self.url = url; self.text = text; self.category = category; self.title = title; self.author = author
-        self.thumbnail = thumbnail; self.newPlaylist = newPlaylist; self.date = date
+        self.thumbnail = thumbnail; self.newPlaylist = newPlaylist; self.place = place; self.date = date
     }
 }
 

@@ -89,9 +89,13 @@ enum Shared {
 enum Fetcher {
     private static let agent = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
 
-    private static func get(_ u: URL) async -> (Data, URL)? {
+    private static let desktop = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
+    private static let preview = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
+
+    private static func get(_ u: URL, agent: String = Fetcher.agent) async -> (Data, URL)? {
         var r = URLRequest(url: u, timeoutInterval: 8)
         r.setValue(agent, forHTTPHeaderField: "User-Agent")
+        r.setValue(L10n.french ? "fr-FR,fr;q=0.9,en;q=0.6" : "en-US,en;q=0.9", forHTTPHeaderField: "Accept-Language")
         guard let (data, resp) = try? await URLSession.shared.data(for: r), (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return (data, resp.url ?? u)
     }
@@ -101,12 +105,30 @@ enum Fetcher {
         return MetadataParser.parseOEmbed(d)
     }
 
+    private static func html(_ data: Data) -> String { String(decoding: data.prefix(1_500_000), as: UTF8.self) }
+
+    /// La page de la vidéo d'abord (comme Android), puis l'aperçu officiel, puis les balises données aux robots d'aperçu.
+    private static func tiktok(_ url: String) async -> Metadata? {
+        guard let u = URL(string: url) else { return nil }
+        var full = url
+        for browser in [agent, desktop] {
+            guard let (d, final) = await get(u, agent: browser) else { continue }
+            if let m = MetadataParser.parseTikTokPage(html(d)) { return m }
+            // lien court (vm.tiktok.com/…) : l'adresse complète est celle obtenue après redirection
+            full = Links.normalize(final.absoluteString)
+        }
+        if let m = await oembed(full) { return m }
+        guard let (d, _) = await get(u, agent: preview) else { return nil }
+        let m = MetadataParser.parseHTML(html(d))
+        return m.title == nil && m.image == nil ? nil : m
+    }
+
     /// L'aperçu officiel (oEmbed) sinon les balises de la page. Jamais d'erreur : au pire, rien.
     static func metadata(for url: String) async -> Metadata? {
         if url.hasPrefix(Demo.prefix) { return nil }
+        if Links.platform(url) == .tiktok { return await tiktok(url) }
         if let m = await oembed(url) { return m }
         guard let u = URL(string: url), let (d, final) = await get(u) else { return nil }
-        // lien court (vm.tiktok.com/…) : l'aperçu officiel veut l'adresse complète, obtenue après redirection
         if final.absoluteString != url, let m = await oembed(Links.normalize(final.absoluteString)) { return m }
         let m = MetadataParser.parseHTML(String(decoding: d.prefix(600_000), as: UTF8.self))
         return m.title == nil && m.image == nil ? nil : m
