@@ -22,6 +22,8 @@ struct MeView: View {
     @State private var wiping = false
     @State private var message = ""
     @State private var exported: URL?
+    @State private var draftKey = ""
+    @State private var working = false
 
     var body: some View {
         NavigationStack {
@@ -29,6 +31,8 @@ struct MeView: View {
             List {
                 summary
                 looks
+                sharing
+                intelligence
                 starting
                 demoSection
                 streak
@@ -112,6 +116,69 @@ struct MeView: View {
         }
     }
 
+    @ViewBuilder private var sharing: some View {
+        Section {
+            row("📲", tr("Mettre Nutkin devant", "Put Nutkin first"), tr("Dans la feuille de partage d'iPhone", "In the iPhone share sheet")) { howTo = true }
+        } header: {
+            Text(tr("Partage", "Sharing"))
+        } footer: {
+            Text(store.lastShare.map { tr("Dernier partage reçu : \($0.formatted(date: .abbreviated, time: .shortened))", "Last share received: \($0.formatted(date: .abbreviated, time: .shortened))") }
+                 ?? tr("Aucun partage reçu pour l'instant.", "No share received yet."))
+        }
+    }
+
+    @ViewBuilder private var intelligence: some View {
+        Section {
+            if store.aiKey.isEmpty {
+                SecureField(tr("Colle ta clé OpenRouter", "Paste your OpenRouter key"), text: $draftKey)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .onSubmit(saveKey)
+                HStack {
+                    PasteButton(payloadType: String.self) { strings in
+                        draftKey = strings.first ?? ""
+                        saveKey()
+                    }
+                    Spacer()
+                    Button(tr("Activer", "Turn on"), action: saveKey).disabled(draftKey.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .buttonStyle(.borderedProminent)
+                }
+            } else {
+                row("✨", tr("Tester l'IA", "Test the AI"), tr("Une requête d'essai", "A test request")) { test() }
+                row("📥", tr("Ranger « En vrac » avec l'IA", "Sort “Unsorted” with AI"), tr("Elle relit ce qui n'a pas trouvé sa place", "It rereads what hasn't found its place")) { sortInbox() }
+                row("🔑", tr("Retirer la clé", "Remove the key"), tr("Retour au tri par mots, sur le téléphone", "Back to on-phone keyword sorting")) { store.aiKey = "" }
+            }
+            if working { ProgressView() }
+        } header: {
+            Text(tr("Tri par l'IA", "AI sorting"))
+        } footer: {
+            Text(!store.aiProblem.isEmpty ? store.aiProblem
+                 : store.aiKey.isEmpty ? tr("Sans clé, Nutkin trie avec ses mots-clés, sur le téléphone. La clé reste sur ton iPhone.", "Without a key, Nutkin sorts with keywords, on the phone. The key stays on your iPhone.")
+                 : tr("IA activée. Le texte de chaque vidéo est envoyé à OpenRouter pour choisir la playlist.", "AI on. Each video's text is sent to OpenRouter to pick the playlist."))
+        }
+    }
+
+    private func saveKey() {
+        let key = draftKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        store.aiKey = key
+        draftKey = ""
+        test()
+    }
+
+    private func test() {
+        working = true
+        Task { message = await store.testAI(); working = false }
+    }
+
+    private func sortInbox() {
+        working = true
+        Task {
+            let n = await store.sortInboxWithAI()
+            message = store.aiProblem.isEmpty ? tr("\(n) trouvaille(s) rangée(s).", "\(n) find(s) sorted.") : store.aiProblem
+            working = false
+        }
+    }
+
     @ViewBuilder private var starting: some View {
         Section(tr("Bien démarrer", "Getting started")) {
             row("📦", tr("Importer mes enregistrés", "Import my saved posts"), tr("TikTok, Instagram, YouTube, Pinterest : tout rangé d'un coup", "TikTok, Instagram, YouTube, Pinterest: all sorted in one go")) { importing = true }
@@ -187,7 +254,7 @@ struct MeView: View {
 
     @ViewBuilder private var footer: some View {
         Section {
-            Text(tr("Sans compte, sans pub. Tout reste sur ton téléphone. Seul l'aperçu du lien partagé passe par Internet.", "No account, no ads. Everything stays on your phone. Only the shared link preview goes through the internet."))
+            Text(tr("Sans compte, sans pub. Tout reste sur ton téléphone. Seul l'aperçu du lien partagé passe par Internet (et le texte pour l'IA, si tu as mis une clé).", "No account, no ads. Everything stays on your phone. Only the shared link preview goes through the internet (plus the text for AI, if you added a key)."))
             Text("Nutkin \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · \(tr("Lieux", "Places")) © OpenStreetMap")
                 .onTapGesture {
                     taps += 1

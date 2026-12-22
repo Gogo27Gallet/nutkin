@@ -13,6 +13,17 @@ public struct PlaylistRules: Codable, Hashable, Sendable {
 
     public var isDefault: Bool { self == PlaylistRules() }
 
+    /// Ce que l'IA lit à propos de la playlist.
+    public func aiHint(_ base: String) -> String {
+        let d = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        var parts: [String] = []
+        let main = d.isEmpty ? base.trimmingCharacters(in: .whitespacesAndNewlines) : d
+        if !main.isEmpty { parts.append(main) }
+        if !include.isEmpty { parts.append("Y vont : " + include.joined(separator: " ; ")) }
+        if !exclude.isEmpty { parts.append("N'y vont jamais : " + exclude.joined(separator: " ; ")) }
+        return parts.joined(separator: ". ")
+    }
+
     private static func folded(_ text: String) -> String { " " + TextFold.fold(text.replacingOccurrences(of: "#", with: " ")) + " " }
 
     public func excludes(_ text: String) -> Bool {

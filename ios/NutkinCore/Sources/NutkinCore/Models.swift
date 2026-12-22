@@ -70,12 +70,14 @@ public struct Library: Codable, Sendable {
     /// Playlists à la demande supprimées : on ne les recrée pas.
     public private(set) var deletedKeys: [String]
     public var game: Game
+    /// Les playlists des envies choisies au départ : mises en avant partout.
+    public private(set) var focus: [String] = []
 
     public init(saves: [Save] = [], playlists: [Playlist] = [], deletedKeys: [String] = [], game: Game = Game()) {
         self.saves = saves; self.playlists = playlists; self.deletedKeys = deletedKeys; self.game = game
     }
 
-    private enum CodingKeys: String, CodingKey { case saves, playlists, deletedKeys, game, categories }
+    private enum CodingKeys: String, CodingKey { case saves, playlists, deletedKeys, game, focus, categories }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -83,6 +85,7 @@ public struct Library: Codable, Sendable {
         playlists = try c.decodeIfPresent([Playlist].self, forKey: .playlists) ?? []
         deletedKeys = try c.decodeIfPresent([String].self, forKey: .deletedKeys) ?? []
         game = try c.decodeIfPresent(Game.self, forKey: .game) ?? Game()
+        focus = try c.decodeIfPresent([String].self, forKey: .focus) ?? []
         // bibliothèque de la première version iPhone : des « niches » (mêmes clés) au lieu de playlists
         if playlists.isEmpty {
             let old = try c.decodeIfPresent([String].self, forKey: .categories) ?? []
@@ -99,6 +102,14 @@ public struct Library: Codable, Sendable {
         try c.encode(playlists, forKey: .playlists)
         try c.encode(deletedKeys, forKey: .deletedKeys)
         try c.encode(game, forKey: .game)
+        try c.encode(focus, forKey: .focus)
+    }
+
+    /// Met les playlists choisies en tête, dans l'ordre du choix.
+    public mutating func prioritize(_ ids: [String]) {
+        let found = ids.compactMap { id in playlists.first { $0.id == id } }.filter { !$0.isInbox }
+        focus = found.map(\.id)
+        playlists = found + playlists.filter { !focus.contains($0.id) }
     }
 
     public var active: [Save] { saves.filter { !$0.archived } }

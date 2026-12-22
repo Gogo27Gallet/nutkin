@@ -35,6 +35,10 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        CFBundleURLTypes:
+          - CFBundleURLName: app.nutkin.ios
+            CFBundleURLSchemes: [nutkin]
+        NSUserActivityTypes: [INSendMessageIntent]
     entitlements:
       path: Nutkin/Nutkin.entitlements
       properties:
@@ -52,8 +56,6 @@ targets:
     sources:
       - path: ShareExtension
       - path: Shared
-      - path: ../app/src/main/res/drawable-nodpi
-        type: folder
       - path: ../app/src/main/java/app/nutkin/core/Keywords.kt
         buildPhase: resources
       - path: ../app/src/main/assets/places.tsv
@@ -70,6 +72,7 @@ targets:
             NSExtensionActivationRule:
               NSExtensionActivationSupportsText: true
               NSExtensionActivationSupportsWebURLWithMaxCount: 1
+            IntentsSupported: [INSendMessageIntent]
     entitlements:
       path: ShareExtension/ShareExtension.entitlements
       properties:
@@ -77,5 +80,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.nutkin.ios.share
+        # la feuille doit pouvoir ouvrir Nutkin quand l'installation n'accorde pas de dossier commun
+        APPLICATION_EXTENSION_API_ONLY: "NO"
     dependencies:
       - package: NutkinCore

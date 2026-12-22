@@ -1,17 +1,27 @@
+import Intents
 import NutkinCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Partager → Nutkin : la feuille remplit tout l'écran de partage, propose la playlist, un tap et on retourne
-/// à sa vidéo. Le lien est déposé dans le groupe d'apps ; l'app le range à sa prochaine ouverture.
+/// Partager → Nutkin. Deux chemins :
+/// - la feuille et l'app partagent leur dossier : on choisit la playlist ici et on retourne à sa vidéo ;
+/// - sinon (installation gratuite sans groupe d'apps) : on ouvre Nutkin avec le lien, qui affiche la même feuille.
 final class ShareViewController: UIViewController {
+    private var finished = false
+
     override func viewDidLoad() {
         super.viewDidLoad()
         Shared.applyLanguage()
         view.backgroundColor = UIColor(Theme.canvas)
         Task { @MainActor in
             let (url, text) = await read()
-            show(url: url, text: text)
+            // la playlist touchée dans les suggestions en haut de la feuille d'iOS
+            let preferred = (extensionContext?.intent as? INSendMessageIntent)?.conversationIdentifier
+            if let url, !Shared.linked {
+                await handOff(PendingShare(url: url, text: text, category: preferred))
+            } else {
+                show(url: url, text: text, preferred: preferred)
+            }
         }
     }
 
@@ -31,15 +41,59 @@ final class ShareViewController: UIViewController {
         return (link ?? Links.first(in: text), text.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    private func show(url: String?, text: String) {
-        let sheet = ShareSheet(model: ShareModel(url: url, text: text)) { [weak self] _ in
-            self?.extensionContext?.completeRequest(returningItems: nil)
+    private func show(url: String?, text: String, preferred: String?) {
+        let model = ShareModel(url: url, text: text, preferred: preferred, snapshot: Shared.snapshot()) { share in
+            try Inbox.write(share, to: Shared.inbox)
         }
-        let host = UIHostingController(rootView: sheet)
-        addChild(host)
-        host.view.frame = view.bounds
-        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(host.view)
-        host.didMove(toParent: self)
+        host(ShareSheet(model: model) { [weak self] _ in self?.finish() })
+    }
+
+    private func host<V: View>(_ root: V) {
+        let controller = UIHostingController(rootView: root)
+        addChild(controller)
+        controller.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(controller.view)
+        NSLayoutConstraint.activate([
+            controller.view.topAnchor.constraint(equalTo: view.topAnchor),
+            controller.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            controller.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            controller.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        ])
+        controller.didMove(toParent: self)
+    }
+
+    private func handOff(_ share: PendingShare) async {
+        host(Text(tr("Ouverture de Nutkin…", "Opening Nutkin…")).font(.headline).frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.canvas))
+        // la chaîne des réponses n'existe qu'une fois la feuille à l'écran
+        for _ in 0..<40 where view.window == nil { try? await Task.sleep(for: .milliseconds(50)) }
+        var responder: UIResponder? = self
+        while let r = responder {
+            if let application = r as? UIApplication, let link = share.appURL {
+                application.open(link, options: [:]) { [weak self] ok in
+                    if ok { self?.finish() } else { self?.giveUp(share) }
+                }
+                return
+            }
+            responder = r.next
+        }
+        giveUp(share)
+    }
+
+    private func giveUp(_ share: PendingShare) {
+        UIPasteboard.general.string = share.url
+        for child in children { child.view.removeFromSuperview(); child.removeFromParent() }
+        host(VStack(spacing: 16) {
+            Text("📋").font(.system(size: 64))
+            Text(tr("Lien copié", "Link copied")).serifTitle()
+            Text(tr("Ouvre Nutkin et touche « Garder un lien ».", "Open Nutkin and tap “Save a link”.")).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            PrimaryButton("OK") { [weak self] in self?.finish() }
+        }
+        .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.canvas))
+    }
+
+    private func finish() {
+        guard !finished else { return }
+        finished = true
+        extensionContext?.completeRequest(returningItems: nil)
     }
 }

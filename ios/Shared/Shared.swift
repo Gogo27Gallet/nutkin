@@ -8,10 +8,13 @@ enum Shared {
         return profile.flatMap { ProvisioningProfile.appGroup($0) } ?? "group.app.nutkin"
     }()
 
-    static var folder: URL {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
-            ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-    }
+    static let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+    static var documents: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
+    static var folder: URL { container ?? documents }
+
+    /// Vu de la feuille de partage : écrit-elle là où l'app lit ? L'app y pose son instantané à chaque lancement.
+    /// Une installation gratuite peut ne pas accorder de groupe d'apps : chacune a alors son dossier à elle.
+    static var linked: Bool { container != nil && FileManager.default.fileExists(atPath: snapshotFile.path) }
 
     static var inbox: URL { folder.appendingPathComponent("inbox", isDirectory: true) }
     private static var snapshotFile: URL { folder.appendingPathComponent("share.json") }
@@ -36,6 +39,12 @@ enum Shared {
     }
 
     static var limitOff: Bool { defaults.bool(forKey: "limitOff") }
+
+    /// La clé OpenRouter collée dans « Moi » : elle reste sur le téléphone, elle n'est pas dans l'application livrée.
+    static var aiKey: String {
+        get { defaults.string(forKey: "aiKey") ?? "" }
+        set { defaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "aiKey") }
+    }
 
     static func text(_ name: String, _ ext: String) -> String {
         guard let u = Bundle.main.url(forResource: name, withExtension: ext) else { return "" }

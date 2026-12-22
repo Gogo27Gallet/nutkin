@@ -2,48 +2,56 @@ import NutkinCore
 import SwiftUI
 
 /// La feuille « Ranger dans Nutkin » d'Android : aperçu de la vidéo, playlist déjà choisie (tri automatique),
-/// puces pour changer, nouvelle playlist, puis « Ranger ».
+/// puces pour changer (un toucher range), nouvelle playlist, puis « Ranger ».
+/// Elle sert dans la feuille de partage, et dans l'app quand le partage arrive par elle.
 @MainActor
 @Observable
 final class ShareModel {
-    enum Phase: Equatable { case ready, duplicate, limit, noLink, saved }
+    enum Phase: Equatable { case ready, limit, noLink, saved, failed }
 
     private(set) var phase: Phase = .ready
+    private(set) var duplicate = false
     private(set) var title = ""
     private(set) var author = ""
     private(set) var thumbnail: String? = nil
     private(set) var loading = true
+    private(set) var thinking = false
     private(set) var playlists: [Playlist] = []
     private(set) var selected = DefaultCollections.inboxID
     private(set) var reason = ""
+    private(set) var problem = ""
     var url: String?
+    private var raw: String
     private var text: String
     private var library: Library
     private var picked = false
     private var created: Playlist? = nil
+    private let deliver: (PendingShare) throws -> Void
 
-    init(url: String?, text: String) {
-        let snapshot = Shared.snapshot()
+    /// `preferred` : la playlist touchée dans les suggestions d'iOS.
+    init(url: String?, text: String, preferred: String? = nil, snapshot: ShareSnapshot, deliver: @escaping (PendingShare) throws -> Void) {
         var lib = snapshot.library
         if lib.playlists.isEmpty { lib.ensurePlaylists(chosen: []) }
         library = lib
+        raw = url ?? ""
         self.url = url.map(Links.normalize)
         self.text = text
+        self.deliver = deliver
         playlists = lib.playlists
+        if let preferred, lib.playlists.contains(where: { $0.id == preferred }) {
+            selected = preferred
+            picked = true
+        }
         guard let link = self.url else { phase = .noLink; loading = false; return }
-        if snapshot.urls.contains(link) { phase = .duplicate }
+        if snapshot.urls.contains(link) { duplicate = true }
         else if !snapshot.pro && !Shared.limitOff && snapshot.realCount >= Library.freeLimit { phase = .limit }
-        title = caption(for: url ?? "")
-        sort()
-    }
-
-    private func caption(for raw: String) -> String {
-        text.replacingOccurrences(of: raw, with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        title = text.replacingOccurrences(of: raw, with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// L'aperçu de la vidéo (titre et hashtags) : c'est lui qui permet de choisir la playlist.
     func load() async {
         guard let url, phase == .ready else { loading = false; return }
+        sort()
         if let m = await Fetcher.metadata(for: url) {
             if let t = m.title, !t.isEmpty { title = t }
             author = m.author ?? ""
@@ -51,21 +59,49 @@ final class ShareModel {
             sort()
         }
         loading = false
+        await think()
     }
 
-    /// La liste affichée : « En vrac » à la fin, et la playlist à la demande proposée si elle n'existe pas encore.
+    private var everything: String {
+        [title, text.replacingOccurrences(of: raw, with: " ")].joined(separator: " ")
+    }
+
+    /// Le tri par mots, immédiat.
     private func sort() {
         guard !picked else { return }
-        let full = [title, text].joined(separator: " ")
-        let place = Shared.places.find(full)?.name
-        playlists = library.playlists
-        guard let m = library.suggest(full, place: place, sorter: Shared.sorter) else { return }
-        if m.virtual, let def = DefaultCollections.def(m.key) {
-            var p = Playlist(def); p.id = m.id
-            playlists.insert(p, at: max(0, playlists.count - 1))
-        }
-        selected = m.id
+        let place = Shared.places.find(everything)?.name
+        guard let m = library.suggest(everything, place: place, sorter: Shared.sorter) else { return }
+        select(m.id)
         reason = m.reason
+    }
+
+    /// Puis l'IA, si une clé est là : elle comprend le sens, pas seulement les mots.
+    private func think() async {
+        guard !picked, phase == .ready, Assistant.on else { return }
+        thinking = true
+        defer { thinking = false }
+        do {
+            let local = selected == DefaultCollections.inboxID ? nil : selected
+            if let m = try await Assistant.pick(text: everything, url: url, library: library, local: local), !picked, phase == .ready {
+                select(m.id)
+                reason = Assistant.reason(m.p)
+            }
+        } catch {
+            problem = (error as? Assistant.Failure)?.message ?? ""
+        }
+    }
+
+    /// Choisit, en ajoutant à la liste la playlist « à la demande » si elle n'existe pas encore.
+    private func select(_ id: String) {
+        if id.hasPrefix("v:"), let def = DefaultCollections.def(String(id.dropFirst(2))) {
+            var p = Playlist(def); p.id = id
+            var all = library.playlists
+            all.insert(p, at: max(0, all.count - 1))
+            playlists = all
+        } else {
+            playlists = library.playlists
+        }
+        selected = id
     }
 
     func choose(_ id: String) { picked = true; selected = id; reason = "" }
@@ -80,13 +116,12 @@ final class ShareModel {
     var selectedPlaylist: Playlist { playlists.first { $0.id == selected } ?? .inbox }
 
     func save() {
-        guard let url else { return }
+        guard let url, phase == .ready else { return }
         var share = PendingShare(url: url, text: text, category: selected, title: title.isEmpty ? nil : title,
                                  author: author.isEmpty ? nil : author, thumbnail: thumbnail, newPlaylist: created)
-        // rien n'a parlé et rien n'a été choisi : l'app retentera avec ses propres aperçus
-        if selected == DefaultCollections.inboxID && !picked { share.category = nil }
-        try? Inbox.write(share, to: Shared.inbox)
-        phase = .saved
+        // rien n'a été choisi et l'IA n'a pas fini (ou rien n'a parlé) : l'app triera elle-même
+        if !picked && (thinking || selected == DefaultCollections.inboxID) { share.category = nil }
+        do { try deliver(share); phase = .saved } catch { phase = .failed }
     }
 }
 
@@ -107,10 +142,16 @@ struct ShareSheet: View {
             case .ready: ready
             case .saved:
                 confirm(model.selectedPlaylist.emoji, tr("Rangé", "Saved"), tr("dans \(model.selectedPlaylist.name)", "in \(model.selectedPlaylist.name)"))
-                    .task { try? await Task.sleep(for: .seconds(1.1)); close(true) }
-            case .duplicate: confirm("👌", tr("Déjà rangé", "Already saved"), tr("Tu l'avais déjà gardé.", "You'd already kept it."))
+                    .task {
+                        await Suggestions.donate(model.selectedPlaylist)
+                        try? await Task.sleep(for: .seconds(1.1))
+                        close(true)
+                    }
             case .limit: confirm("🌰", tr("Tes 30 places gratuites sont prises", "Your 30 free spots are taken"), tr("Ouvre Nutkin pour passer à Pro.", "Open Nutkin to go Pro."))
             case .noLink: confirm("🔗", tr("Aucun lien trouvé", "No link found"), tr("Partage l'adresse d'une vidéo ou d'une page.", "Share the address of a video or a page."))
+            case .failed:
+                confirm("⚠️", tr("Pas enregistré", "Not saved"), tr("Le lien est copié : ouvre Nutkin et touche « Garder un lien ».", "The link is copied: open Nutkin and tap “Save a link”."))
+                    .onAppear { UIPasteboard.general.string = model.url }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -139,37 +180,42 @@ struct ShareSheet: View {
     }
 
     private var ready: some View {
-        ScrollViewReader { _ in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    preview
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(tr("Dans quelle playlist ?", "Which playlist?")).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                        Flow(spacing: 8) {
-                            ForEach(model.playlists) { p in
-                                Chip(label: p.name, emoji: p.emoji, selected: p.id == model.selected) { model.choose(p.id) }
-                            }
-                            Chip(label: tr("Nouvelle", "New"), symbol: "plus", selected: creating) {
-                                withAnimation(.smooth) { creating.toggle() }
-                                naming = creating
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                preview
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(model.duplicate ? tr("Déjà gardée. La déplacer ?", "Already saved. Move it?") : tr("Touche une playlist pour ranger", "Tap a playlist to save"))
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    Flow(spacing: 8) {
+                        ForEach(model.playlists) { p in
+                            Chip(label: p.name, emoji: p.emoji, selected: p.id == model.selected) {
+                                withAnimation(.smooth) { model.choose(p.id); model.save() }
                             }
                         }
-                        if !model.reason.isEmpty {
-                            Label(tr("Choisie d'après \(model.reason)", "Picked from \(model.reason)"), systemImage: "sparkles")
-                                .font(.footnote.weight(.medium)).foregroundStyle(Theme.accent)
+                        Chip(label: tr("Nouvelle", "New"), symbol: "plus", selected: creating) {
+                            withAnimation(.smooth) { creating.toggle() }
+                            naming = creating
                         }
                     }
-                    if creating { creator }
+                    if model.thinking {
+                        Label(tr("L'IA regarde la vidéo…", "AI is looking at the video…"), systemImage: "sparkles")
+                            .font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                    } else if !model.reason.isEmpty {
+                        Label(tr("Choisie d'après \(model.reason)", "Picked from \(model.reason)"), systemImage: "sparkles")
+                            .font(.footnote.weight(.medium)).foregroundStyle(Theme.accent)
+                    } else if !model.problem.isEmpty {
+                        Label(model.problem, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
-                .padding(.horizontal, 20).padding(.vertical, 12)
+                if creating { creator }
             }
+            .padding(.horizontal, 20).padding(.vertical, 12)
         }
         .safeAreaInset(edge: .bottom) {
-            Button { withAnimation(.smooth) { model.save() } } label: {
-                Text(tr("Ranger", "Save")).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 8)
+            let p = model.selectedPlaylist
+            PrimaryButton(model.duplicate ? tr("Déplacer dans \(p.emoji) \(p.name)", "Move to \(p.emoji) \(p.name)") : tr("Ranger dans \(p.emoji) \(p.name)", "Save to \(p.emoji) \(p.name)")) {
+                withAnimation(.smooth) { model.save() }
             }
-            .buttonStyle(.glassProminent)
-            .padding(.horizontal, 20).padding(.bottom, 8)
         }
     }
 
@@ -180,10 +226,12 @@ struct ShareSheet: View {
                     .focused($naming)
                     .padding(14).background(Theme.card, in: .rect(cornerRadius: 16))
                     .onChange(of: name) { _, v in if !emojiPicked, let g = EmojiGuess.forName(v) { emoji = g } }
-                Button(tr("Créer", "Create")) {
-                    model.create(name: name, emoji: emoji)
-                    name = ""; emoji = "✨"; emojiPicked = false
-                    withAnimation(.smooth) { creating = false }
+                Button(tr("Créer et ranger", "Create and save")) {
+                    withAnimation(.smooth) {
+                        model.create(name: name, emoji: emoji)
+                        model.save()
+                        creating = false
+                    }
                 }
                 .buttonStyle(.glassProminent)
                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -198,7 +246,7 @@ struct ShareSheet: View {
                 Rectangle().fill(Theme.soft)
                 Image(systemName: "play.fill").foregroundStyle(.tertiary)
                 if let t = model.thumbnail, let u = URL(string: t) {
-                    AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { ProgressView() }
+                    RemoteImage(url: u)
                 } else if model.loading {
                     ProgressView()
                 }
@@ -225,8 +273,7 @@ struct ShareSheet: View {
             Text(subtitle).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Spacer()
             if model.phase != .saved {
-                Button { close(false) } label: { Text("OK").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 8) }
-                    .buttonStyle(.glassProminent)
+                PrimaryButton("OK") { close(false) }
             }
         }
         .padding(24)

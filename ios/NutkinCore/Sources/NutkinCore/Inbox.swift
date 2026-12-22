@@ -39,6 +39,29 @@ public struct ShareSnapshot: Codable, Sendable {
     public var library: Library { Library(playlists: playlists, deletedKeys: deletedKeys) }
 }
 
+extension PendingShare {
+    /// Quand la feuille de partage ne peut pas écrire chez l'app (installation gratuite sans groupe d'apps),
+    /// elle ouvre l'app avec le partage dans l'adresse.
+    public var appURL: URL? {
+        guard let data = try? JSONEncoder().encode(self) else { return nil }
+        var c = URLComponents()
+        c.scheme = "nutkin"
+        c.host = "share"
+        let packed = data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+        c.queryItems = [URLQueryItem(name: "d", value: packed)]
+        return c.url
+    }
+
+    public init?(appURL url: URL) {
+        guard url.scheme == "nutkin", url.host == "share",
+              let packed = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "d" })?.value,
+              let data = Data(base64Encoded: packed.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")),
+              let share = try? JSONDecoder().decode(PendingShare.self, from: data)
+        else { return nil }
+        self = share
+    }
+}
+
 public enum Inbox {
     public static func write(_ share: PendingShare, to folder: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

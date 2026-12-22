@@ -178,12 +178,18 @@ struct HowToView: View {
                 Section(tr("Ranger une vidéo", "Save a video")) {
                     step("1", tr("Dans TikTok, Insta ou YouTube, touche Partager.", "In TikTok, Insta or YouTube, tap Share."))
                     step("2", tr("Choisis Nutkin. Dans TikTok : « Plus » au bout de la rangée.", "Pick Nutkin. In TikTok: “More” at the end of the row."))
-                    step("3", tr("La playlist est déjà choisie : touche « Ranger ».", "The playlist is already picked: tap “Save”."))
+                    step("3", tr("La playlist est proposée : touche-la et c'est rangé.", "The playlist is suggested: tap it and it's saved."))
+                    step("4", tr("Si Nutkin s'ouvre, range puis touche « ◀ TikTok » en haut à gauche pour y revenir.", "If Nutkin opens, save, then tap “◀ TikTok” at the top left to go back."))
                 }
                 Section(tr("Mettre Nutkin en premier", "Put Nutkin first")) {
                     step("1", tr("Sur la feuille de partage d'iPhone, fais défiler la rangée des apps et touche « Plus ».", "On the iPhone share sheet, scroll the app row and tap “More”."))
                     step("2", tr("Touche « Modifier », puis le + vert à côté de Nutkin.", "Tap “Edit”, then the green + next to Nutkin."))
                     step("3", tr("Fais glisser Nutkin tout en haut des favoris.", "Drag Nutkin to the top of favorites."))
+                }
+                Section {
+                    Text(tr("Après un ou deux partages, iOS peut aussi proposer « Nutkin · ta playlist » tout en haut de la feuille de partage. C'est lui qui décide.",
+                            "After a share or two, iOS may also suggest “Nutkin · your playlist” at the very top of the share sheet. iOS decides."))
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .navigationTitle(tr("Comment ranger", "How to save"))

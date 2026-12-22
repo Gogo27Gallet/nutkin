@@ -16,13 +16,28 @@ final class Store {
     /// Mode démo : plus de limite des 30 (les achats ne fonctionnent pas sur une installation gratuite).
     var limitOff: Bool { didSet { Shared.defaults.set(limitOff, forKey: "limitOff") } }
     var limitHit = false
+    /// Un partage arrivé en ouvrant l'app (installation sans dossier commun) : la feuille « Ranger » s'affiche.
+    var incoming: IncomingShare?
+    /// « Voir sur le globe » depuis la démo.
+    var wantsGlobe = false
+    /// La clé de l'IA (collée dans « Moi ») et ce qui ne va pas, le cas échéant.
+    var aiKey: String { didSet { Shared.aiKey = aiKey; aiProblem = "" } }
+    private(set) var aiProblem = ""
+    private(set) var lastShare: Date? { didSet { UserDefaults.standard.set(lastShare, forKey: "lastShare") } }
 
     @ObservationIgnored private let file: URL
     @ObservationIgnored private var pro = UserDefaults.standard.bool(forKey: "pro")
+    /// Écritures sur le disque dans l'ordre, hors du fil principal : une grosse bibliothèque ne fait plus saccader.
+    @ObservationIgnored private let disk = DispatchQueue(label: "app.nutkin.disk", qos: .utility)
 
     init() {
         Shared.applyLanguage()
         file = Shared.folder.appendingPathComponent("library.json")
+        // le dossier commun vient d'apparaître (nouvelle signature) : on y emporte la bibliothèque
+        let old = Shared.documents.appendingPathComponent("library.json")
+        if Shared.container != nil, !FileManager.default.fileExists(atPath: file.path) { try? FileManager.default.copyItem(at: old, to: file) }
+        aiKey = Shared.aiKey
+        lastShare = UserDefaults.standard.object(forKey: "lastShare") as? Date
         library = (try? JSONDecoder().decode(Library.self, from: Data(contentsOf: file))) ?? Library()
         onboarded = UserDefaults.standard.bool(forKey: "onboarded")
         firstName = UserDefaults.standard.string(forKey: "firstName") ?? ""
@@ -34,14 +49,25 @@ final class Store {
             firstName = "Léa"
         }
         if library.playlists.isEmpty && onboarded { library.ensurePlaylists(chosen: []) }
+        // l'instantané doit exister tout de suite : c'est lui que la feuille de partage cherche
         Shared.write(ShareSnapshot(library, pro: pro))
+        DemoImages.prewarm(library.saves.prefix(60).compactMap(\.thumbnail))
+        Task.detached(priority: .utility) { _ = Shared.sorter; _ = Shared.places }
     }
 
     private func persist() {
-        do { try JSONEncoder().encode(library).write(to: file, options: .atomic) }
-        catch { print("Nutkin : bibliothèque non écrite, \(error)") }
-        Shared.write(ShareSnapshot(library, pro: pro))
+        let snapshot = self.library, isPro = self.pro, target = self.file
+        disk.async {
+            do { try JSONEncoder().encode(snapshot).write(to: target, options: .atomic) }
+            catch { print("Nutkin : bibliothèque non écrite, \(error)") }
+            Shared.write(ShareSnapshot(snapshot, pro: isPro))
+        }
     }
+
+    /// Avant de passer en arrière-plan : tout est écrit.
+    func flush() { disk.sync {} }
+
+    var snapshot: ShareSnapshot { ShareSnapshot(library, pro: pro || limitOff) }
 
     func setPro(_ on: Bool) {
         pro = on
@@ -54,10 +80,16 @@ final class Store {
     func playlist(_ id: String) -> Playlist { library.playlist(id) }
 
     func start(goals: [String], custom: [(emoji: String, name: String)]) {
-        library.ensurePlaylists(chosen: goals)
-        for c in custom where !library.playlists.contains(where: { $0.name.caseInsensitiveCompare(c.name) == .orderedSame }) {
-            library.createPlaylist(name: c.name, emoji: c.emoji)
+        var lib = library
+        lib.ensurePlaylists(chosen: goals)
+        var chosen = goals
+        for c in custom {
+            if let p = lib.playlists.first(where: { $0.name.caseInsensitiveCompare(c.name) == .orderedSame }) { chosen.append(p.id) }
+            else { chosen.append(lib.createPlaylist(name: c.name, emoji: c.emoji)) }
         }
+        // ce que la personne a choisi passe devant, partout
+        lib.prioritize(chosen)
+        library = lib
     }
 
     @discardableResult
@@ -96,45 +128,107 @@ final class Store {
     }
 
     private func enrich(_ id: UUID, sort: Bool) async {
-        guard let save = library.saves.first(where: { $0.id == id }), let meta = await Fetcher.metadata(for: save.url) else { return }
-        var lib = library
-        guard var s = lib.saves.first(where: { $0.id == id }) else { return }
-        if let t = meta.title, !t.isEmpty {
-            s.title = String(t.prefix(140))
-            s.caption = t
+        guard let save = library.saves.first(where: { $0.id == id }) else { return }
+        if let meta = await Fetcher.metadata(for: save.url) {
+            var lib = library
+            guard var s = lib.saves.first(where: { $0.id == id }) else { return }
+            if let t = meta.title, !t.isEmpty {
+                s.title = String(t.prefix(140))
+                s.caption = t
+            }
+            s.author = meta.author ?? s.author
+            s.thumbnail = meta.image ?? s.thumbnail
+            if sort { s = lib.file(s, sorter: Shared.sorter, places: Shared.places) }
+            else if s.place == nil { s.place = Shared.places.find(s.caption) }
+            lib.update(id) { $0 = s }
+            library = lib
         }
-        s.author = meta.author ?? s.author
-        s.thumbnail = meta.image ?? s.thumbnail
-        if sort { s = lib.file(s, sorter: Shared.sorter, places: Shared.places) }
-        else if s.place == nil { s.place = Shared.places.find(s.caption) }
-        lib.update(id) { $0 = s }
-        library = lib
+        if sort { await assist(id) }
     }
+
+    // MARK: - l'IA
+
+    /// L'IA relit la trouvaille et la change de playlist si elle est sûre d'elle.
+    @discardableResult
+    private func assist(_ id: UUID) async -> Bool {
+        guard Assistant.on, let save = library.saves.first(where: { $0.id == id }) else { return false }
+        let text = [save.title, save.caption == save.title ? "" : save.caption].joined(separator: " ")
+        do {
+            let local = save.category == DefaultCollections.inboxID ? nil : save.category
+            let match = try await Assistant.pick(text: text, url: save.url, library: library, local: local)
+            aiProblem = ""
+            // la personne a pu la déplacer entre-temps : son choix gagne
+            guard let match, library.saves.first(where: { $0.id == id })?.category == save.category else { return false }
+            var lib = library
+            let category = lib.materialize(match.id)
+            lib.update(id) { $0.category = category }
+            library = lib
+            return category != save.category
+        } catch {
+            aiProblem = (error as? Assistant.Failure)?.message ?? ""
+            return false
+        }
+    }
+
+    /// « Ranger En vrac avec l'IA » : rend le nombre de trouvailles rangées.
+    func sortInboxWithAI() async -> Int {
+        var moved = 0
+        for save in library.saves(in: DefaultCollections.inboxID) {
+            if await assist(save.id) { moved += 1 }
+            if !aiProblem.isEmpty { break }
+        }
+        return moved
+    }
+
+    /// Le bouton « Tester » : une recette évidente doit aller dans « À cuisiner ».
+    func testAI() async -> String {
+        var sample = Library()
+        sample.ensurePlaylists(chosen: ["cuisine"])
+        let text = "Pâtes crémeuses au citron en 15 minutes #recette"
+        do {
+            _ = try await Assistant.scores(text: text, url: nil, candidates: sample.aiCandidates(for: text))
+            aiProblem = ""
+            return tr("L'IA répond ✓", "The AI is answering ✓")
+        } catch {
+            aiProblem = (error as? Assistant.Failure)?.message ?? tr("L'IA ne répond pas", "The AI isn't answering")
+            return aiProblem
+        }
+    }
+
+    // MARK: - ce qui vient du partage
 
     /// Ce que la feuille de partage a déposé.
     func drainInbox(pro: Bool) async {
-        for share in Inbox.drain(Shared.inbox) {
-            var lib = library
-            if lib.playlists.isEmpty { lib.ensurePlaylists(chosen: []) }
-            if let p = share.newPlaylist { lib.insertPlaylist(p) }
-            let url = Links.normalize(share.url)
-            let caption = share.text.replacingOccurrences(of: share.url, with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
-            var save = Save(url: url, platform: Links.platform(url), title: String((share.title ?? caption).prefix(140)),
-                            caption: share.title ?? caption, author: share.author ?? "", thumbnail: share.thumbnail,
-                            createdAt: share.date)
-            if let c = share.category {
-                save.category = lib.materialize(c)
-                save.place = Shared.places.find(save.caption)
-            } else {
-                save = lib.file(save, sorter: Shared.sorter, places: Shared.places)
+        for share in Inbox.drain(Shared.inbox) { receive(share, pro: pro) }
+    }
+
+    /// Range un partage : la playlist choisie est respectée, sinon les mots puis l'IA décident.
+    func receive(_ share: PendingShare, pro: Bool) {
+        var lib = library
+        if lib.playlists.isEmpty { lib.ensurePlaylists(chosen: []) }
+        if let p = share.newPlaylist { lib.insertPlaylist(p) }
+        let url = Links.normalize(share.url)
+        let caption = share.text.replacingOccurrences(of: share.url, with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        var save = Save(url: url, platform: Links.platform(url), title: String((share.title ?? caption).prefix(140)),
+                        caption: share.title ?? caption, author: share.author ?? "", thumbnail: share.thumbnail,
+                        createdAt: share.date)
+        if let c = share.category {
+            save.category = lib.materialize(c)
+            save.place = Shared.places.find(save.caption)
+        } else {
+            save = lib.file(save, sorter: Shared.sorter, places: Shared.places)
+        }
+        lastShare = Date()
+        switch lib.add(save, pro: pro || limitOff) {
+        case .added(let id):
+            library = lib
+            if share.title == nil || share.thumbnail == nil || share.category == nil {
+                Task { await enrich(id, sort: share.category == nil) }
             }
-            switch lib.add(save, pro: pro || limitOff) {
-            case .added(let id):
-                library = lib
-                if share.title == nil || share.thumbnail == nil { await enrich(id, sort: share.category == nil) }
-            case .limit: limitHit = true
-            case .duplicate: break
-            }
+        case .duplicate(let id):
+            // déjà gardée : la playlist touchée devient la sienne
+            if share.category != nil { lib.update(id) { $0.category = save.category }; library = lib }
+        case .limit: limitHit = true
         }
     }
 
@@ -154,7 +248,12 @@ final class Store {
                             createdAt: item.savedAt ?? Date())
             save = lib.file(save, sorter: Shared.sorter, places: Shared.places)
             // l'import a sa propre limite (100), la limite des 30 ne s'applique pas
-            if case .added = lib.add(save, pro: true) { added += 1; library = lib }
+            if case .added(let id) = lib.add(save, pro: true) {
+                added += 1
+                library = lib
+                // ce que les mots n'ont pas su ranger : l'IA le relit
+                if save.category == DefaultCollections.inboxID { await assist(id) }
+            }
             progress(added)
         }
         return added
@@ -197,10 +296,11 @@ final class Store {
     }
 
     /// Mode démo : les 412 trouvailles rangées dans les playlists, avec photos et lieux.
-    func addDemoLibrary() {
+    func addDemoLibrary(_ saves: [Save]? = nil) {
         var lib = library
-        lib.addExamples(DemoData.saves())
+        lib.addExamples(saves ?? DemoData.saves())
         library = lib
+        DemoImages.prewarm(lib.saves.prefix(60).compactMap(\.thumbnail))
     }
 
     func removeExamples() { library.removeExamples() }
@@ -216,6 +316,9 @@ final class Store {
     }
 
     func wipe() {
+        aiKey = ""
+        lastShare = nil
+        Suggestions.forgetAll()
         library = Library()
         firstName = ""
         onboarded = false
@@ -234,4 +337,9 @@ final class Store {
         try? await center.add(UNNotificationRequest(identifier: "daily", content: content, trigger: trigger))
         return true
     }
+}
+
+struct IncomingShare: Identifiable {
+    let id = UUID()
+    let share: PendingShare
 }

@@ -194,3 +194,42 @@ final class InboxTests: XCTestCase {
         XCTAssertEqual(MetadataParser.parseHTML("<title>Pâtes au citron</title>").title, "Pâtes au citron")
     }
 }
+
+final class ShareAndAITests: XCTestCase {
+    func testShareSurvivesTheAppURL() throws {
+        let share = PendingShare(url: "https://vm.tiktok.com/abc/?a=1&b=2", text: "Pâtes 🍝 & citron + ail #recette",
+                                 category: "cuisine", title: "Une recette", newPlaylist: Playlist(customName: "Vins", customEmoji: "🍷"))
+        let url = try XCTUnwrap(share.appURL)
+        XCTAssertEqual(url.scheme, "nutkin")
+        XCTAssertEqual(PendingShare(appURL: url), share)
+        XCTAssertNil(PendingShare(appURL: URL(string: "nutkin://share?d=nimporte")!))
+        XCTAssertNil(PendingShare(appURL: URL(string: "https://nutkin.app")!))
+    }
+
+    func testJevRequestAndAnswer() throws {
+        var lib = Library()
+        lib.ensurePlaylists(chosen: ["escapades"])
+        let candidates = lib.aiCandidates(for: "un concert")
+        XCTAssertTrue(candidates.contains { $0.id == "v:musique" })
+        XCTAssertFalse(candidates.contains { $0.id == Playlist.inbox.id })
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: Jev.body(text: "un concert", url: nil, candidates: candidates)) as? [String: Any])
+        XCTAssertEqual(body["model"] as? String, Jev.model)
+        let answer = Data(#"{"answers":{"playlist":{"probabilities":{"p0":0.1,"p1":0.8,"none":0.1}}}}"#.utf8)
+        let scores = Jev.scores(answer, candidates: candidates)
+        XCTAssertEqual(Jev.choose(scores, local: nil)?.id, candidates[1].id)
+        XCTAssertNil(Jev.choose(["a": 0.4], local: nil))
+        XCTAssertNil(Jev.choose(["a": 0.6, "b": 0.1], local: "b"))
+        XCTAssertNil(Jev.choose(["a": 0.56, "b": 0.5], local: nil))
+    }
+
+    func testChosenGoalsComeFirst() throws {
+        var lib = Library()
+        lib.ensurePlaylists(chosen: [])
+        let own = lib.createPlaylist(name: "Vins", emoji: "🍷")
+        lib.prioritize(["mouvement", own])
+        XCTAssertEqual(Array(lib.playlists.prefix(2).map(\.id)), ["mouvement", own])
+        XCTAssertEqual(lib.playlists.last?.isInbox, true)
+        let back = try JSONDecoder().decode(Library.self, from: JSONEncoder().encode(lib))
+        XCTAssertEqual(back.focus, ["mouvement", own])
+    }
+}

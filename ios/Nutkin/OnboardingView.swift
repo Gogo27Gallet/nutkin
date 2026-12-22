@@ -2,18 +2,6 @@ import MapKit
 import NutkinCore
 import SwiftUI
 
-/// Photo de couverture d'une envie, comme sur Android.
-private func goalPhoto(_ key: String) -> String {
-    switch key {
-    case "cuisine": return "photo:pasta"
-    case "escapades": return "photo:lisbon"
-    case "tables": return "photo:table"
-    case "mouvement": return "photo:run"
-    case "inspirations": return "photo:coffee"
-    default: return "photo:style"
-    }
-}
-
 struct OwnGoal: Hashable { let emoji: String; let name: String }
 
 /// Les étapes d'Android : bienvenue, prénom, envies, geste, globe, préparation, offre.
@@ -88,16 +76,16 @@ struct OnboardingView: View {
     private var welcome: some View {
         VStack(spacing: 14) {
             Spacer()
-            PolaroidStack()
+            EmojiHero()
             Spacer()
             Text(tr("Partage. Nutkin range.", "Share it. Nutkin sorts it."))
-                .font(.system(size: 36, weight: .bold, design: .serif)).multilineTextAlignment(.center).appear(2, scrolls: false)
+                .font(.system(size: 36, weight: .bold, design: .serif)).multilineTextAlignment(.center)
             Text(tr("Garde ce que tu vois sur TikTok, Instagram et YouTube. Retrouve-le en un instant, et même sur une carte.",
                     "Keep what you find on TikTok, Instagram and YouTube. Find it again in a second, even on a map."))
-                .multilineTextAlignment(.center).foregroundStyle(.secondary).appear(4, scrolls: false)
-            PrimaryButton(tr("Commencer", "Get started")) { go(1) }.appear(6, scrolls: false)
+                .multilineTextAlignment(.center).foregroundStyle(.secondary)
+            PrimaryButton(tr("Commencer", "Get started")) { go(1) }.padding(.horizontal, -20).padding(.top, 8)
             Text(tr("Sans compte · 100 % sur ton téléphone · sans pub", "No account · 100% on your phone · no ads"))
-                .font(.footnote).foregroundStyle(.secondary).appear(8, scrolls: false)
+                .font(.footnote).foregroundStyle(.secondary)
         }
         .padding(.horizontal, 20).padding(.bottom, 8)
     }
@@ -124,13 +112,13 @@ struct OnboardingView: View {
             heading(store.firstName.isEmpty ? tr("Qu'est-ce que tu aimes garder ?", "What do you like to save?") : tr("Qu'est-ce que tu aimes garder, \(store.firstName) ?", "What do you like to save, \(store.firstName)?"),
                     tr("Choisis tout ce qui te parle. Je crée tes playlists avec ça.", "Pick everything that speaks to you. I'll build your playlists from it."))
             ForEach(Array(DefaultCollections.goals.enumerated()), id: \.element.key) { i, d in
-                OptionCard(emoji: d.emoji, title: d.goal, subtitle: d.hint, photo: goalPhoto(d.key), selected: goals.contains(d.key)) {
+                OptionCard(emoji: d.emoji, title: d.goal, subtitle: d.hint, selected: goals.contains(d.key)) {
                     withAnimation(.bouncy) { if let at = goals.firstIndex(of: d.key) { goals.remove(at: at) } else { goals.append(d.key) } }
                 }
                 .appear(i + 1, scrolls: false)
             }
             ForEach(own, id: \.self) { g in
-                OptionCard(emoji: g.emoji, title: g.name, subtitle: tr("Ta playlist à toi", "Your own playlist"), photo: nil, selected: true) {
+                OptionCard(emoji: g.emoji, title: g.name, subtitle: tr("Ta playlist à toi", "Your own playlist"), selected: true) {
                     withAnimation(.bouncy) { own.removeAll { $0 == g } }
                 }
             }
@@ -148,8 +136,8 @@ struct OnboardingView: View {
     private var gesturePage: some View {
         scaffold(tr("Continuer", "Continue"), { go(4) }) {
             heading(tr("Partage, c'est rangé", "Share, and it's sorted"),
-                    tr("Dans n'importe quelle app : Partager, Nutkin. La playlist est choisie toute seule, tu n'as qu'à toucher « Ranger ».", "In any app: Share, Nutkin. The playlist is picked by itself, you just tap “Save”."))
-            ShareDemo(emoji: firstPlaylist.emoji, playlist: firstPlaylist.name, photo: goalPhoto(firstPlaylist.key))
+                    tr("Dans n'importe quelle app : Partager, Nutkin. La playlist est proposée toute seule, tu la touches et c'est rangé.", "In any app: Share, Nutkin. The playlist is suggested for you, tap it and it's saved."))
+            ShareDemoView(emoji: firstPlaylist.emoji, playlist: firstPlaylist.name, key: firstPlaylist.key)
                 .frame(maxWidth: .infinity).appear(3, scrolls: false)
         }
     }
@@ -159,30 +147,10 @@ struct OnboardingView: View {
     }
 }
 
-struct PrimaryButton: View {
-    let title: String
-    var enabled = true
-    let action: () -> Void
-
-    init(_ title: String, enabled: Bool = true, action: @escaping () -> Void) {
-        self.title = title
-        self.enabled = enabled
-        self.action = action
-    }
-
-    var body: some View {
-        Button(action: action) { Text(title).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 8) }
-            .buttonStyle(.glassProminent)
-            .disabled(!enabled)
-            .padding(.horizontal, 20).padding(.bottom, 8)
-    }
-}
-
 private struct OptionCard: View {
     let emoji: String
     let title: String
     let subtitle: String
-    let photo: String?
     let selected: Bool
     let action: () -> Void
 
@@ -195,10 +163,6 @@ private struct OptionCard: View {
                     Text(subtitle).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                if let photo, let img = DemoImages.image(named: photo) {
-                    Image(uiImage: img).resizable().scaledToFill().frame(width: 44, height: 56).clipShape(.rect(cornerRadius: 10))
-                        .rotationEffect(.degrees(selected ? 5 : 0))
-                }
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(selected ? Theme.accent : .secondary)
                     .contentTransition(.symbolEffect(.replace))
             }
@@ -255,90 +219,39 @@ private struct AddOwnGoal: View {
     }
 }
 
-/// Les polaroïds de l'accueil, qui tombent en place puis respirent.
-private struct PolaroidStack: View {
+/// L'accueil : la pile au centre, les playlists qui viennent se ranger autour. Que des emojis, aucune photo.
+struct EmojiHero: View {
+    var size: CGFloat = 300
     @State private var shown = false
-    private let cards: [(String, Double, CGFloat, CGFloat, String)] = [
-        ("photo:lisbon", -13, -92, 8, "🧳"), ("photo:pasta", 11, 92, -6, "🍝"), ("photo:table", -4, -28, 26, "🍷"), ("photo:run", 5, 34, -30, "🏃"),
+    private let tiles: [(String, CGFloat, CGFloat, Double)] = [
+        ("🍝", -0.36, -0.28, -10), ("🧳", 0.34, -0.32, 9), ("🍷", -0.39, 0.12, 7),
+        ("🏃", 0.38, 0.08, -8), ("🎵", -0.17, 0.38, -5), ("💡", 0.22, 0.36, 11),
     ]
 
     var body: some View {
         ZStack {
-            ForEach(Array(cards.enumerated()), id: \.offset) { i, c in
-                if let img = DemoImages.image(named: c.0) {
-                    VStack(spacing: 8) {
-                        Image(uiImage: img).resizable().scaledToFill().frame(width: 140, height: 170).clipShape(.rect(cornerRadius: 10))
-                        Capsule().fill(Color(white: 0.85)).frame(width: 70, height: 7)
-                    }
-                    .padding(9).background(.white, in: .rect(cornerRadius: 16))
-                    .shadow(color: .black.opacity(0.18), radius: 12, y: 8)
-                    .overlay(alignment: .topTrailing) {
-                        Text(c.4).font(.title2).padding(8).background(.white, in: .circle).shadow(radius: 4).offset(x: 12, y: -12)
-                    }
-                    .rotationEffect(.degrees(shown ? c.1 : 0))
-                    .offset(x: shown ? c.2 : 0, y: shown ? c.3 : 500)
-                    .animation(.spring(duration: 0.8, bounce: 0.35).delay(Double(i) * 0.12), value: shown)
-                }
+            Circle().fill(Theme.accent.opacity(0.10)).frame(width: size * 0.74, height: size * 0.74)
+            if let path = Bundle.main.path(forResource: "Logo", ofType: "png"), let img = UIImage(contentsOfFile: path) {
+                Image(uiImage: img).resizable().frame(width: size * 0.4, height: size * 0.4)
+                    .clipShape(.rect(cornerRadius: size * 0.09))
+                    .shadow(color: .black.opacity(0.18), radius: 18, y: 10)
+                    .scaleEffect(shown ? 1 : 0.6)
+                    .animation(.spring(duration: 0.6, bounce: 0.45), value: shown)
+            }
+            ForEach(Array(tiles.enumerated()), id: \.offset) { i, t in
+                Text(t.0).font(.system(size: size * 0.11))
+                    .frame(width: size * 0.2, height: size * 0.2)
+                    .card(radius: size * 0.06)
+                    .rotationEffect(.degrees(shown ? t.3 : 0))
+                    .offset(x: shown ? t.1 * size : 0, y: shown ? t.2 * size : 0)
+                    .opacity(shown ? 1 : 0)
+                    .animation(.spring(duration: 0.7, bounce: 0.35).delay(0.15 + Double(i) * 0.07), value: shown)
+                    .phaseAnimator([0.0, i % 2 == 0 ? -7.0 : 7.0]) { v, y in v.offset(y: y) } animation: { _ in .easeInOut(duration: 1.8 + Double(i) * 0.15) }
             }
         }
-        .frame(height: 290)
-        .phaseAnimator([0.0, -7.0]) { v, y in v.offset(y: y) } animation: { _ in .easeInOut(duration: 2.2) }
+        .frame(width: size, height: size)
         .onAppear { shown = true }
         .accessibilityHidden(true)
-    }
-}
-
-/// Le geste en boucle : la vidéo, « Partager », la feuille Nutkin avec la playlist déjà choisie, « Rangé ».
-private struct ShareDemo: View {
-    let emoji: String
-    let playlist: String
-    let photo: String
-
-    var body: some View {
-        PhaseAnimator([0, 1, 2, 3]) { step in
-            ZStack(alignment: .bottom) {
-                Color.clear.overlay {
-                    if let img = DemoImages.image(named: photo) { Image(uiImage: img).resizable().scaledToFill() }
-                }
-                .clipped()
-                VStack(spacing: 14) {
-                    Image(systemName: "heart.fill")
-                    Image(systemName: "bubble.right.fill")
-                    Image(systemName: "arrowshape.turn.up.right.fill")
-                        .scaleEffect(step == 1 ? 1.5 : 1)
-                        .foregroundStyle(step == 1 ? Theme.accent : .white)
-                }
-                .font(.title2).foregroundStyle(.white).shadow(radius: 4)
-                .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 14).padding(.bottom, 70)
-                if step >= 2 {
-                    VStack(spacing: 10) {
-                        if step == 2 {
-                            Text(tr("Ranger dans Nutkin", "Save to Nutkin")).font(.subheadline.weight(.bold))
-                            Text("\(emoji) \(playlist)").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                                .padding(.horizontal, 14).padding(.vertical, 8).background(Theme.accent, in: .capsule)
-                            Text(tr("Ranger", "Save")).font(.subheadline.weight(.bold)).foregroundStyle(.white)
-                                .frame(maxWidth: .infinity).padding(.vertical, 10).background(Color.black, in: .capsule)
-                        } else {
-                            Text(emoji).font(.system(size: 44))
-                            Text(tr("Rangé", "Saved")).font(.headline)
-                            Text(tr("dans \(playlist)", "in \(playlist)")).font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(16).frame(maxWidth: .infinity)
-                    .background(Theme.canvas, in: .rect(cornerRadius: 26))
-                    .padding(8)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-            }
-        } animation: { step in
-            .spring(duration: 0.5, bounce: 0.25).delay(step == 0 ? 1.4 : step == 1 ? 1.2 : step == 2 ? 0.5 : 1.7)
-        }
-        .frame(width: 210, height: 390)
-        .clipShape(.rect(cornerRadius: 34))
-        .padding(6)
-        .background(.black, in: .rect(cornerRadius: 40))
-        .accessibilityElement()
-        .accessibilityLabel(tr("Démonstration : Partager, Nutkin, ta playlist, Rangé.", "Demo: Share, Nutkin, your playlist, Saved."))
     }
 }
 
@@ -347,7 +260,6 @@ private struct TourStop: Identifiable {
     let lat: Double
     let lon: Double
     let emoji: String
-    let photo: String
     let title: String
     let place: String
 }
@@ -361,12 +273,12 @@ private struct GlobeTour: View {
 
     private var stops: [TourStop] {
         [
-            TourStop(id: 0, lat: 38.71, lon: -9.14, emoji: "🧳", photo: "photo:lisbon", title: tr("Lisbonne en 3 jours", "Lisbon in 3 days"), place: tr("Lisbonne, Portugal", "Lisbon, Portugal")),
-            TourStop(id: 1, lat: 48.86, lon: 2.38, emoji: "🍷", photo: "photo:table", title: tr("Le bistrot qu'on garde pour nous", "The bistro we keep to ourselves"), place: tr("Paris 11e", "Paris 11th")),
-            TourStop(id: 2, lat: 41.9, lon: 12.5, emoji: "🍝", photo: "photo:pasta", title: tr("Les vraies pâtes au citron", "Real lemon pasta"), place: tr("Rome, Italie", "Rome, Italy")),
-            TourStop(id: 3, lat: 35.66, lon: 139.7, emoji: "☕", photo: "photo:coffee", title: tr("Le café caché de Shibuya", "The hidden café in Shibuya"), place: tr("Tokyo, Japon", "Tokyo, Japan")),
-            TourStop(id: 4, lat: 36.27, lon: -121.8, emoji: "🚐", photo: "photo:roadtrip", title: tr("Road trip sur la côte", "Coastal road trip"), place: tr("Big Sur, Californie", "Big Sur, California")),
-            TourStop(id: 5, lat: 44.84, lon: -0.57, emoji: "🏃", photo: "photo:run", title: tr("Boucle de 5 km sur les quais", "5K loop along the river"), place: "Bordeaux"),
+            TourStop(id: 0, lat: 38.71, lon: -9.14, emoji: "🧳", title: tr("Lisbonne en 3 jours", "Lisbon in 3 days"), place: tr("Lisbonne, Portugal", "Lisbon, Portugal")),
+            TourStop(id: 1, lat: 48.86, lon: 2.38, emoji: "🍷", title: tr("Le bistrot qu'on garde pour nous", "The bistro we keep to ourselves"), place: tr("Paris 11e", "Paris 11th")),
+            TourStop(id: 2, lat: 41.9, lon: 12.5, emoji: "🍝", title: tr("Les vraies pâtes au citron", "Real lemon pasta"), place: tr("Rome, Italie", "Rome, Italy")),
+            TourStop(id: 3, lat: 35.66, lon: 139.7, emoji: "☕", title: tr("Le café caché de Shibuya", "The hidden café in Shibuya"), place: tr("Tokyo, Japon", "Tokyo, Japan")),
+            TourStop(id: 4, lat: 36.27, lon: -121.8, emoji: "🚐", title: tr("Road trip sur la côte", "Coastal road trip"), place: tr("Big Sur, Californie", "Big Sur, California")),
+            TourStop(id: 5, lat: 44.84, lon: -0.57, emoji: "🏃", title: tr("Boucle de 5 km sur les quais", "5K loop along the river"), place: "Bordeaux"),
         ]
     }
 
@@ -398,9 +310,9 @@ private struct GlobeTour: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
-                if let i = current, let img = DemoImages.image(named: stops[i].photo) {
+                if let i = current {
                     HStack(spacing: 12) {
-                        Image(uiImage: img).resizable().scaledToFill().frame(width: 54, height: 70).clipShape(.rect(cornerRadius: 12))
+                        EmojiTile(emoji: stops[i].emoji, size: 54)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(stops[i].title).font(.subheadline.weight(.semibold)).lineLimit(2)
                             Text("📍 \(stops[i].place)").font(.footnote).foregroundStyle(Theme.accent)
@@ -434,89 +346,29 @@ private struct GlobeTour: View {
     }
 }
 
-/// Les playlists se créent, puis des vidéos d'exemple volent s'y ranger : c'est ce que fera l'app.
+/// Les playlists se créent, puis des vidéos d'exemple volent s'y ranger : c'est ce que fera l'app (Setup d'Android).
 private struct SetupPage: View {
     @Environment(Store.self) private var store
     let goals: [String]
     let own: [OwnGoal]
     let next: () -> Void
-    @State private var landed = 0
-    @State private var flying = false
+    @State private var done = false
 
-    private var tiles: [(emoji: String, name: String)] {
-        let chosen = DefaultCollections.goals.filter { goals.contains($0.key) }
-        var list: [(emoji: String, name: String)] = (chosen.isEmpty && own.isEmpty ? DefaultCollections.goals.filter { DefaultCollections.fallbackKeys.contains($0.key) } : chosen).map { ($0.emoji, $0.name) }
-        list += own.map { ($0.emoji, $0.name) }
-        list.append((Playlist.inbox.emoji, Playlist.inbox.name))
-        return Array(list.prefix(9))
+    private var spec: SortSpec {
+        let chosen = goals.compactMap { DefaultCollections.def($0) }
+        let defs = chosen.isEmpty && own.isEmpty ? DefaultCollections.goals.filter { DefaultCollections.fallbackKeys.contains($0.key) } : chosen
+        var lists = defs.map { SortList(emoji: $0.emoji, name: $0.name, photos: SortSpec.photos($0.key)) }
+        lists += own.map { SortList(emoji: $0.emoji, name: $0.name, photos: SortSpec.photos("style")) }
+        lists = Array(lists.prefix(8))
+        lists.append(SortList(emoji: Playlist.inbox.emoji, name: Playlist.inbox.name, photos: SortSpec.photos("inspirations")))
+        return SortSpec(lists: lists, counts: lists.indices.map { $0 == lists.count - 1 ? 3 : 9 }, duration: 4.5)
     }
 
-    private let photos = [102, 49, 42, 103, 20, 21, 75, 43, 56, 17, 24, 26, 23, 57, 63, 70, 36, 64]
-    private var total: Int { min(photos.count, tiles.count * 2 + 4) }
-    private var done: Bool { landed >= total }
-
     var body: some View {
-        GeometryReader { geo in
-            let columns = 3
-            let cell = CGSize(width: (geo.size.width - 60) / 3, height: 100)
-            let top = geo.size.height * 0.44
-            VStack(spacing: 0) {
-                VStack(spacing: 14) {
-                    Gauge(value: Double(landed), in: 0...Double(total)) { EmptyView() } currentValueLabel: {
-                        Image(systemName: done ? "checkmark" : "sparkles").font(.title2.bold()).contentTransition(.symbolEffect(.replace))
-                    }
-                    .gaugeStyle(.accessoryCircularCapacity).tint(Theme.accent).scaleEffect(1.4).padding(.top, 24)
-                    Text(done ? tr("C'est prêt", "It's ready") : tr("Je range tes premières vidéos", "Sorting your first videos"))
-                        .font(.system(.title, design: .serif).bold()).multilineTextAlignment(.center)
-                }
-                .frame(height: top, alignment: .top)
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(cell.width), spacing: 10), count: columns), spacing: 10) {
-                    ForEach(tiles.indices, id: \.self) { i in
-                        let count = (landed + tiles.count - 1 - i) / tiles.count
-                        VStack(spacing: 4) {
-                            Text(tiles[i].emoji).font(.title)
-                            Text(tiles[i].name).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                            Text("\(count)").font(.caption).foregroundStyle(.secondary).monospacedDigit().contentTransition(.numericText())
-                        }
-                        .frame(width: cell.width, height: cell.height)
-                        .card(radius: 20)
-                        .scaleEffect(flying && !done && (landed - 1) % tiles.count == i ? 1.07 : 1)
-                        .appear(i, scrolls: false)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity)
-            .overlay {
-                if !done {
-                    let i = landed % tiles.count
-                    let target = CGPoint(x: 20 + cell.width / 2 + CGFloat(i % columns) * (cell.width + 10),
-                                         y: top + cell.height / 2 + CGFloat(i / columns) * (cell.height + 10))
-                    if let img = DemoImages.image(photos[landed % photos.count]) {
-                        Image(uiImage: img).resizable().scaledToFill()
-                            .frame(width: 72, height: 96).clipShape(.rect(cornerRadius: 12))
-                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white, lineWidth: 3))
-                            .shadow(radius: 8, y: 4)
-                            .scaleEffect(flying ? 0.3 : 1)
-                            .rotationEffect(.degrees(flying ? 0 : Double((landed * 37) % 30 - 15)))
-                            .position(flying ? target : CGPoint(x: geo.size.width / 2, y: top - 70))
-                            .id(landed)
-                    }
-                }
-            }
+        SortStage(spec: spec, title: { d in d ? tr("C'est prêt", "It's ready") : tr("Je range tes premières vidéos", "Sorting your first videos") },
+                  onDone: { done = true }) {
+            PrimaryButton(tr("Continuer", "Continue"), action: next).padding(.horizontal, -20)
         }
-        .safeAreaInset(edge: .bottom) { PrimaryButton(tr("Continuer", "Continue"), enabled: done, action: next) }
-        .task {
-            store.start(goals: goals, custom: own.map { ($0.emoji, $0.name) })
-            try? await Task.sleep(for: .seconds(0.7))
-            while landed < total && !Task.isCancelled {
-                withAnimation(.easeIn(duration: 0.26)) { flying = true }
-                try? await Task.sleep(for: .seconds(0.27))
-                flying = false
-                withAnimation(.bouncy) { landed += 1 }
-                try? await Task.sleep(for: .seconds(0.05))
-            }
-        }
-        .sensoryFeedback(.success, trigger: done)
+        .task { store.start(goals: goals, custom: own.map { ($0.emoji, $0.name) }) }
     }
 }

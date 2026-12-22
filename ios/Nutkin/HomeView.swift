@@ -312,16 +312,22 @@ struct HomeView: View {
         .scrollClipDisabled()
     }
 
+    /// Les envies choisies au départ restent devant, sauf dans les ordres demandés exprès (remplissage, A à Z).
     private func ordered(_ saves: [Save]) -> [Playlist] {
         let all = store.playlists
         switch order {
         case .library: return all
-        case .fullest: return all.sorted { store.library.saves(in: $0.id).count > store.library.saves(in: $1.id).count }
+        case .fullest:
+            let counts = Dictionary(grouping: saves, by: \.category).mapValues(\.count)
+            return all.sorted { (counts[$0.id] ?? 0) > (counts[$1.id] ?? 0) }
         case .az: return all.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         case .recent:
             var last: [String: Date] = [:]
             for s in saves { last[s.category] = max(last[s.category] ?? .distantPast, s.createdAt) }
+            let focus = Set(store.library.focus)
             return all.enumerated().sorted {
+                let f = focus.contains($0.element.id), g = focus.contains($1.element.id)
+                if f != g { return f }
                 let a = last[$0.element.id] ?? .distantPast, b = last[$1.element.id] ?? .distantPast
                 return a != b ? a > b : $0.offset < $1.offset
             }.map(\.element)
@@ -343,7 +349,8 @@ struct HomeView: View {
                 let list = byList[p.id] ?? []
                 HStack(spacing: 0) {
                     NavigationLink(value: HomeRoute.playlist(p.id)) {
-                        PlaylistRow(emoji: p.emoji, name: p.name, detail: countsLine(list.count, list.filter { $0.place != nil }.count), tint: Theme.color(p.hex))
+                        PlaylistRow(emoji: p.emoji, name: p.name, detail: countsLine(list.count, list.filter { $0.place != nil }.count), tint: Theme.color(p.hex),
+                                    starred: store.library.focus.contains(p.id))
                     }
                     .buttonStyle(PressStyle())
                     if !p.isInbox {
@@ -422,12 +429,20 @@ struct PlaylistRow: View {
     let name: String
     let detail: String
     var tint: Color?
+    /// Une des envies choisies au départ.
+    var starred = false
 
     var body: some View {
         HStack(spacing: 16) {
             EmojiTile(emoji: emoji, tint: tint)
             VStack(alignment: .leading, spacing: 3) {
-                Text(name).font(.headline).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(name).font(.headline).lineLimit(1)
+                    if starred {
+                        Text(tr("Pour toi", "For you")).font(.caption2.weight(.bold)).foregroundStyle(Theme.accent)
+                            .padding(.horizontal, 7).padding(.vertical, 2).background(Theme.accent.opacity(0.13), in: .capsule)
+                    }
+                }
                 Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)

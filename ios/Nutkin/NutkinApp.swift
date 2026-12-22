@@ -18,6 +18,7 @@ struct NutkinApp: App {
         // au retour dans l'app : ce que la feuille de partage a déposé se range
         .onChange(of: phase) { _, now in
             if now == .active { Task { await store.drainInbox(pro: pro.isPro) } }
+            else if now == .background { store.flush() }
         }
     }
 }
@@ -36,6 +37,15 @@ struct RootView: View {
         .preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
         .task { await store.drainInbox(pro: UserDefaults.standard.bool(forKey: "pro")) }
         .onChange(of: pro.isPro) { _, on in store.setPro(on) }
+        // le partage quand la feuille n'a pas de dossier commun avec l'app : elle nous ouvre avec le lien
+        .onOpenURL { url in
+            if let share = PendingShare(appURL: url) { store.incoming = IncomingShare(share: share) }
+        }
+        .sheet(item: Binding(get: { store.incoming }, set: { store.incoming = $0 })) { incoming in
+            ShareSheet(model: ShareModel(url: incoming.share.url, text: incoming.share.text, preferred: incoming.share.category,
+                                         snapshot: store.snapshot) { share in store.receive(share, pro: pro.isPro) }) { _ in store.incoming = nil }
+                .id(incoming.id)
+        }
         .animation(.smooth, value: store.onboarded)
     }
 }
@@ -87,7 +97,10 @@ struct MainTabs: View {
         .sheet(isPresented: $paywall) { PaywallView() }
         // capture : la feuille de partage telle qu'elle s'ouvre depuis une autre app
         .sheet(isPresented: .constant(Shot.name == "share")) {
-            ShareSheet(model: ShareModel(url: Demo.prefix + "partage", text: tr("La nouvelle chanson en live 🎶 #musique #concert", "The new song live 🎶 #music #concert"))) { _ in }
+            ShareSheet(model: ShareModel(url: Demo.prefix + "partage", text: tr("La nouvelle chanson en live 🎶 #musique #concert", "The new song live 🎶 #music #concert"), snapshot: store.snapshot) { _ in }) { _ in }
+        }
+        .onChange(of: store.wantsGlobe) { _, wants in
+            if wants { tab = .globe; store.wantsGlobe = false }
         }
         .onChange(of: store.limitHit) { _, hit in
             if hit { paywall = true; store.limitHit = false }

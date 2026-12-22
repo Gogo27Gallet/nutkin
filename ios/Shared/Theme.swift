@@ -26,8 +26,11 @@ extension View {
     func nutkinBackground() -> some View { background(Theme.canvas.ignoresSafeArea()) }
 
     func card(radius: CGFloat = 22) -> some View {
-        background(Theme.card, in: .rect(cornerRadius: radius))
-            .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
+        // l'ombre sur le fond seul : sur la vue entière, iOS la recalcule pour chaque texte à chaque image
+        background {
+            RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.card)
+                .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
+        }
     }
 
     /// Titres en serif (New York), la signature de Nutkin.
@@ -47,7 +50,7 @@ struct Thumb: View {
             Text(emoji).font(.largeTitle)
             if let t = save.thumbnail {
                 if t.hasPrefix("http"), let url = URL(string: t) {
-                    AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.clear }
+                    RemoteImage(url: url)
                 } else if let img = DemoImages.image(named: t) {
                     Image(uiImage: img).resizable().scaledToFill()
                 }
@@ -77,4 +80,36 @@ enum DemoImages {
     }
 
     static func image(_ n: Int) -> UIImage? { image(named: "demo:\(n)") }
+
+    /// Décode d'avance, hors du fil principal : plus d'à-coup à la première apparition pendant un défilement.
+    static func prewarm(_ names: [String]) {
+        Task.detached(priority: .utility) {
+            for n in names { _ = image(named: n) }
+        }
+    }
+}
+
+/// Image distante réduite une fois et gardée en mémoire (AsyncImage la redécode en grand à chaque apparition).
+struct RemoteImage: View {
+    let url: URL
+    @State private var loaded: UIImage?
+    private static let cache = NSCache<NSURL, UIImage>()
+
+    var body: some View {
+        ZStack {
+            if let img = loaded ?? Self.cache.object(forKey: url as NSURL) {
+                Image(uiImage: img).resizable().scaledToFill()
+            } else {
+                Color.clear
+            }
+        }
+        .task(id: url) {
+            if let c = Self.cache.object(forKey: url as NSURL) { loaded = c; return }
+            guard let (data, _) = try? await URLSession.shared.data(from: url), let full = UIImage(data: data) else { return }
+            let k = min(1, 480 / max(full.size.width, 1))
+            let img = await full.byPreparingThumbnail(ofSize: CGSize(width: full.size.width * k, height: full.size.height * k)) ?? full
+            Self.cache.setObject(img, forKey: url as NSURL)
+            loaded = img
+        }
+    }
 }

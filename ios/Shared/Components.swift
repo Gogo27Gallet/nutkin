@@ -44,6 +44,35 @@ struct Chip: View {
     }
 }
 
+/// Le bouton principal : plein, orange, lisible comme un bouton dès la première image.
+struct PrimaryButton: View {
+    let title: String
+    var enabled = true
+    let action: () -> Void
+
+    init(_ title: String, enabled: Bool = true, action: @escaping () -> Void) {
+        self.title = title
+        self.enabled = enabled
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(.headline)
+                .foregroundStyle(enabled ? Color.white : Color.secondary)
+                .frame(maxWidth: .infinity).frame(height: 56)
+                .background {
+                    Capsule().fill(enabled ? Theme.accent : Theme.line)
+                        .shadow(color: Theme.accent.opacity(enabled ? 0.35 : 0), radius: 12, y: 6)
+                }
+                .contentShape(.capsule)
+        }
+        .buttonStyle(PressStyle())
+        .disabled(!enabled)
+        .padding(.horizontal, 20).padding(.bottom, 8)
+    }
+}
+
 /// Petit enfoncement au toucher.
 struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
