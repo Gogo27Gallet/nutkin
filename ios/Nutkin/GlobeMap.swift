@@ -30,6 +30,11 @@ struct GlobeMap: UIViewRepresentable {
         map.delegate = context.coordinator
         map.camera = camera(flight)
         context.coordinator.flown = flight.id
+        if Shot.name?.hasPrefix("globe") == true {
+            let wanted = UserDefaults.standard.double(forKey: "dist")
+            if wanted > 0 { map.camera = MKMapCamera(lookingAtCenter: map.centerCoordinate, fromDistance: wanted, pitch: 0, heading: 0) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 9) { Shot.dump(map) }
+        }
         return map
     }
 

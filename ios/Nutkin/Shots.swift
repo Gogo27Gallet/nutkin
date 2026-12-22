@@ -1,4 +1,5 @@
 import Foundation
+import MapKit
 import NutkinCore
 
 /// Captures automatiques (intégration continue) : « -shot globe » au lancement ouvre directement un écran,
@@ -9,6 +10,17 @@ enum Shot {
     #else
     static let name: String? = nil
     #endif
+
+    /// Ce qu'il y a réellement sur la carte (lu par l'intégration continue).
+    static func dump(_ map: MKMapView) {
+        print("distance", Int(map.camera.centerCoordinateDistance), "annotations", map.annotations.count)
+        for a in map.annotations {
+            let v = map.view(for: a)
+            print(Int(a.coordinate.latitude), Int(a.coordinate.longitude),
+                  v.map { "frame \($0.frame.integral) hidden \($0.isHidden) alpha \($0.alpha) image \($0.image?.size ?? .zero)" } ?? "sans vue")
+        }
+        fflush(stdout)
+    }
 
     static var library: Library {
         var lib = Library(categories: ["cuisine", "escapades", "tables", "mouvement", "style", "inspirations"])
