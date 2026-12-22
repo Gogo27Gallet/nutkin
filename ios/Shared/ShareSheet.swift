@@ -11,7 +11,7 @@ final class ShareModel {
     private(set) var phase: Phase = .ready
     private(set) var title = ""
     private(set) var author = ""
-    private(set) var thumbnail: String?
+    private(set) var thumbnail: String? = nil
     private(set) var loading = true
     private(set) var playlists: [Playlist] = []
     private(set) var selected = DefaultCollections.inboxID
@@ -20,15 +20,16 @@ final class ShareModel {
     private var text: String
     private var library: Library
     private var picked = false
-    private var created: Playlist?
+    private var created: Playlist? = nil
 
     init(url: String?, text: String) {
         let snapshot = Shared.snapshot()
-        library = snapshot.library
-        if library.playlists.isEmpty { library.ensurePlaylists(chosen: []) }
+        var lib = snapshot.library
+        if lib.playlists.isEmpty { lib.ensurePlaylists(chosen: []) }
+        library = lib
         self.url = url.map(Links.normalize)
         self.text = text
-        playlists = library.playlists
+        playlists = lib.playlists
         guard let link = self.url else { phase = .noLink; loading = false; return }
         if snapshot.urls.contains(link) { phase = .duplicate }
         else if !snapshot.pro && !Shared.limitOff && snapshot.realCount >= Library.freeLimit { phase = .limit }
