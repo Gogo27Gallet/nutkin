@@ -25,6 +25,7 @@ struct MeView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             List {
                 summary
                 looks
@@ -33,6 +34,12 @@ struct MeView: View {
                 streak
                 accountAndData
                 footer
+            }
+            .task {
+                guard Shot.name == "examples" else { return }
+                try? await Task.sleep(for: .seconds(1))
+                proxy.scrollTo("examples", anchor: .top)
+            }
             }
             .scrollContentBackground(.hidden)
             .nutkinBackground()
@@ -127,6 +134,7 @@ struct MeView: View {
                 row("➕", tr("Ajouter des exemples", "Add examples"), tr("412 trouvailles rangées dans tes playlists, avec photos et lieux", "412 finds sorted into your playlists, with photos and places")) {
                     store.addDemoLibrary(); message = tr("412 exemples ajoutés.", "412 examples added.")
                 }
+                .id("examples")
                 row("➖", tr("Retirer les exemples", "Remove examples"), tr("Tes vraies trouvailles ne bougent pas", "Your real finds stay untouched")) {
                     store.removeExamples(); message = tr("Exemples retirés.", "Examples removed.")
                 }

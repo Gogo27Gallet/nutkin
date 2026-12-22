@@ -55,26 +55,33 @@ struct PressStyle: ButtonStyle {
 /// Entrée en scène (une fois) puis léger effet au défilement, en haut et en bas de l'écran.
 struct Appear: ViewModifier {
     let index: Int
+    /// Faux sur les écrans fixes : l'effet de défilement y laisserait le bas de l'écran pâle.
+    var scrolls = true
     @State private var shown = false
     @Environment(\.accessibilityReduceMotion) private var reduce
 
+    @ViewBuilder
     func body(content: Content) -> some View {
         let still = reduce
-        return content
-            .opacity(shown || reduce ? 1 : 0)
-            .offset(y: shown || reduce ? 0 : 18)
+        let entering = content
+            .opacity(shown || still ? 1 : 0)
+            .offset(y: shown || still ? 0 : 18)
             .onAppear {
                 withAnimation(.spring(duration: 0.5, bounce: 0.3).delay(Double(min(index, 8)) * 0.045)) { shown = true }
             }
-            .scrollTransition(.interactive, axis: .vertical) { view, phase in
+        if scrolls {
+            entering.scrollTransition(.interactive, axis: .vertical) { view, phase in
                 view.opacity(phase.isIdentity || still ? 1 : 0.35)
                     .scaleEffect(phase.isIdentity || still ? 1 : 0.92)
             }
+        } else {
+            entering
+        }
     }
 }
 
 extension View {
-    func appear(_ index: Int = 0) -> some View { modifier(Appear(index: index)) }
+    func appear(_ index: Int = 0, scrolls: Bool = true) -> some View { modifier(Appear(index: index, scrolls: scrolls)) }
 }
 
 /// Choix d'un emoji : ceux d'Android, ou le tien au clavier.

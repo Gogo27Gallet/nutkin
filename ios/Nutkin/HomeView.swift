@@ -75,6 +75,7 @@ struct HomeView: View {
         let real = saves.filter { !$0.isExample }
         let todo = saves.filter { $0.doneAt == nil }.count
         NavigationStack(path: $path) {
+            ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
                     if lib.hasExamples { examplesBanner }
@@ -88,11 +89,18 @@ struct HomeView: View {
                     if saves.isEmpty { emptyRecent } else { polaroids(Array(saves.prefix(10))) }
 
                     sectionTitle(tr("Bibliothèque", "Library"), action: nil) {}
+                        .id("library")
                     libraryChips(saves)
                     libraryContent(saves)
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
+            }
+            .task {
+                guard Shot.name == "library" else { return }
+                try? await Task.sleep(for: .seconds(1))
+                proxy.scrollTo("library", anchor: .top)
+            }
             }
             .nutkinBackground()
             .navigationTitle(store.firstName.isEmpty ? tr("Tes trouvailles", "Your finds") : tr("Salut \(store.firstName)", "Hi \(store.firstName)"))

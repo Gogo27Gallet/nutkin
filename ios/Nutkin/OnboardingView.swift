@@ -80,7 +80,7 @@ struct OnboardingView: View {
             Text(title).font(.system(.largeTitle, design: .serif).bold())
             Text(subtitle).foregroundStyle(.secondary)
         }
-        .appear(0)
+        .appear(0, scrolls: false)
     }
 
     // MARK: - pages
@@ -91,13 +91,13 @@ struct OnboardingView: View {
             PolaroidStack()
             Spacer()
             Text(tr("Partage. Nutkin range.", "Share it. Nutkin sorts it."))
-                .font(.system(size: 36, weight: .bold, design: .serif)).multilineTextAlignment(.center).appear(2)
+                .font(.system(size: 36, weight: .bold, design: .serif)).multilineTextAlignment(.center).appear(2, scrolls: false)
             Text(tr("Garde ce que tu vois sur TikTok, Instagram et YouTube. Retrouve-le en un instant, et même sur une carte.",
                     "Keep what you find on TikTok, Instagram and YouTube. Find it again in a second, even on a map."))
-                .multilineTextAlignment(.center).foregroundStyle(.secondary).appear(4)
-            PrimaryButton(tr("Commencer", "Get started")) { go(1) }.appear(6)
+                .multilineTextAlignment(.center).foregroundStyle(.secondary).appear(4, scrolls: false)
+            PrimaryButton(tr("Commencer", "Get started")) { go(1) }.appear(6, scrolls: false)
             Text(tr("Sans compte · 100 % sur ton téléphone · sans pub", "No account · 100% on your phone · no ads"))
-                .font(.footnote).foregroundStyle(.secondary).appear(8)
+                .font(.footnote).foregroundStyle(.secondary).appear(8, scrolls: false)
         }
         .padding(.horizontal, 20).padding(.bottom, 8)
     }
@@ -127,7 +127,7 @@ struct OnboardingView: View {
                 OptionCard(emoji: d.emoji, title: d.goal, subtitle: d.hint, photo: goalPhoto(d.key), selected: goals.contains(d.key)) {
                     withAnimation(.bouncy) { if let at = goals.firstIndex(of: d.key) { goals.remove(at: at) } else { goals.append(d.key) } }
                 }
-                .appear(i + 1)
+                .appear(i + 1, scrolls: false)
             }
             ForEach(own, id: \.self) { g in
                 OptionCard(emoji: g.emoji, title: g.name, subtitle: tr("Ta playlist à toi", "Your own playlist"), photo: nil, selected: true) {
@@ -150,7 +150,7 @@ struct OnboardingView: View {
             heading(tr("Partage, c'est rangé", "Share, and it's sorted"),
                     tr("Dans n'importe quelle app : Partager, Nutkin. La playlist est choisie toute seule, tu n'as qu'à toucher « Ranger ».", "In any app: Share, Nutkin. The playlist is picked by itself, you just tap “Save”."))
             ShareDemo(emoji: firstPlaylist.emoji, playlist: firstPlaylist.name, photo: goalPhoto(firstPlaylist.key))
-                .frame(maxWidth: .infinity).appear(3)
+                .frame(maxWidth: .infinity).appear(3, scrolls: false)
         }
     }
 
@@ -481,7 +481,7 @@ private struct SetupPage: View {
                         .frame(width: cell.width, height: cell.height)
                         .card(radius: 20)
                         .scaleEffect(flying && !done && (landed - 1) % tiles.count == i ? 1.07 : 1)
-                        .appear(i)
+                        .appear(i, scrolls: false)
                     }
                 }
                 Spacer(minLength: 0)
