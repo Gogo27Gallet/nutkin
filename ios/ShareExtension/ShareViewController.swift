@@ -68,15 +68,27 @@ final class ShareViewController: UIViewController {
         for _ in 0..<40 where view.window == nil { try? await Task.sleep(for: .milliseconds(50)) }
         var responder: UIResponder? = self
         while let r = responder {
-            if let application = r as? UIApplication, let link = share.appURL {
-                application.open(link, options: [:]) { [weak self] ok in
-                    if ok { self?.finish() } else { self?.giveUp(share) }
-                }
-                return
-            }
+            if let application = r as? UIApplication, let link = share.appURL, open(link, in: application, or: share) { return }
             responder = r.next
         }
         giveUp(share)
+    }
+
+    /// Une extension n'a pas droit à `UIApplication.open` à la compilation (Xcode refuse), et l'ancien
+    /// `openURL:` ne fait plus rien depuis iOS 18 : on appelle donc la méthode actuelle par son nom.
+    /// Apple ne le garantit pas ; si ça échoue, le lien est copié.
+    private func open(_ link: URL, in application: UIApplication, or share: PendingShare) -> Bool {
+        let selector = NSSelectorFromString("openURL:options:completionHandler:")
+        guard application.responds(to: selector) else { return false }
+        typealias Open = @convention(c) (NSObject, Selector, NSURL, NSDictionary, (@convention(block) (Bool) -> Void)?) -> Void
+        let call = unsafeBitCast(application.method(for: selector), to: Open.self)
+        let done: @convention(block) (Bool) -> Void = { [weak self] ok in
+            Task { @MainActor in
+                if ok { self?.finish() } else { self?.giveUp(share) }
+            }
+        }
+        call(application, selector, link as NSURL, NSDictionary(), done)
+        return true
     }
 
     private func giveUp(_ share: PendingShare) {

@@ -80,7 +80,5 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.nutkin.ios.share
-        # la feuille doit pouvoir ouvrir Nutkin quand l'installation n'accorde pas de dossier commun
-        APPLICATION_EXTENSION_API_ONLY: "NO"
     dependencies:
       - package: NutkinCore
