@@ -447,7 +447,7 @@ private struct SetupPage: View {
         let chosen = DefaultCollections.goals.filter { goals.contains($0.key) }
         var list: [(emoji: String, name: String)] = (chosen.isEmpty && own.isEmpty ? DefaultCollections.goals.filter { DefaultCollections.fallbackKeys.contains($0.key) } : chosen).map { ($0.emoji, $0.name) }
         list += own.map { ($0.emoji, $0.name) }
-        list.append((DefaultCollections.inbox.emoji, DefaultCollections.inbox.name))
+        list.append((Playlist.inbox.emoji, Playlist.inbox.name))
         return Array(list.prefix(9))
     }
 
