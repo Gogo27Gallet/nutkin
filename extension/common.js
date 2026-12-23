@@ -87,12 +87,17 @@
   async function read() {
     const name = await deviceName();
     const list = JSON.parse(await call("GET", "/drive/v3/files?spaces=appDataFolder&pageSize=100&fields=files(id,name)"));
-    const doc = { collections: new Map(), saves: new Map(), name, mine: null };
+    const doc = { collections: new Map(), saves: new Map(), name, mine: null, devices: [] };
     for (const file of list.files.filter((f) => f.name.startsWith("nutkin-sync-"))) {
       const text = await call("GET", `/drive/v3/files/${file.id}?alt=media`);
       let json = null;
       try { json = JSON.parse(text); } catch { /* fichier abîmé : ignoré */ }
-      if (json?.app === "nutkin") { absorb(doc.collections, json.collections); absorb(doc.saves, json.saves); }
+      if (json?.app === "nutkin") {
+        absorb(doc.collections, json.collections);
+        absorb(doc.saves, json.saves);
+        // « nutkin-sync-<android|ios|web>-… » : qui a écrit dans ce Drive, et combien
+        doc.devices.push({ kind: file.name.split("-")[2], count: (json.saves || []).filter((r) => !r.deleted_at).length, mine: file.name === name });
+      }
       if (file.name === name) doc.mine = file.id;
     }
     return doc;
@@ -114,6 +119,7 @@
   async function library() {
     const doc = await read();
     return {
+      devices: doc.devices,
       playlists: alive(doc.collections).sort((a, b) => a.position - b.position),
       saves: alive(doc.saves).sort((a, b) => b.created_at - a.created_at),
     };

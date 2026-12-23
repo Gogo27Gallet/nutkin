@@ -4,6 +4,20 @@ const say = (t) => ($("msg").textContent = t);
 const make = (tag, props, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
 let saves = [], playlists = [], chosen = "";
 
+/** Qui a écrit dans ce Drive : d'un coup d'œil, on voit si le téléphone est bien arrivé. */
+function devices(list, email) {
+  const names = { android: "🤖 Android", ios: "📱 iPhone", web: N.tr("💻 Ordinateur", "💻 Computer") };
+  const phone = list.some((d) => d.kind !== "web");
+  const found = list.map((d) => make("span", { textContent: `${names[d.kind] || d.kind}${d.mine ? N.tr(" (ici)", " (this one)") : ""} : ${d.count}` }));
+  const help = phone ? [] : [make("p", { textContent: N.tr(
+    `Aucun téléphone n'a encore écrit dans ce Drive${email ? " (" + email + ")" : ""}. Sur ton téléphone : Moi → Sauvegarde → Google Drive avec ce compte, puis « Synchroniser maintenant ».`,
+    `No phone has written to this Drive yet${email ? " (" + email + ")" : ""}. On your phone: Me → Backup → Google Drive with this account, then “Sync now”.`) })];
+  $("devices").replaceChildren(make("b", { textContent: N.tr("Dans ton Drive", "In your Drive") }),
+    ...(found.length ? found : [make("span", { textContent: N.tr("rien pour l'instant", "nothing yet") })]), ...help);
+  $("devices").classList.toggle("missing", !phone);
+  $("devices").classList.remove("hidden");
+}
+
 $("search").placeholder = N.tr("Rechercher une vidéo, un lieu, une note…", "Search a video, a place, a note…");
 $("out").textContent = N.tr("Déconnecter", "Disconnect");
 $("title").textContent = N.tr("Retrouve tout, partout", "Find everything, everywhere");
@@ -61,10 +75,12 @@ async function show() {
   $("out").classList.toggle("hidden", !session);
   $("login").classList.toggle("hidden", !!session);
   $("who").textContent = session?.email || "";
-  if (!session) return;
+  if (!session) return $("devices").classList.add("hidden");
   say(N.tr("Chargement…", "Loading…"));
   try {
-    ({ playlists, saves } = await N.library());
+    let seen;
+    ({ playlists, saves, devices: seen } = await N.library());
+    devices(seen, session.email);
     chips();
     draw();
   } catch (e) { say(e.message); if (e.status === 401) $("login").classList.remove("hidden"); }
@@ -78,3 +94,5 @@ $("connect").onclick = async () => {
 };
 $("out").onclick = async () => { await N.disconnect(); saves = []; chosen = ""; $("grid").replaceChildren(); show(); };
 show();
+// de retour sur l'onglet après avoir synchronisé le téléphone : on relit
+document.addEventListener("visibilitychange", () => { if (!document.hidden) show(); });
