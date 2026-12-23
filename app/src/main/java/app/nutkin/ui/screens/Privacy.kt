@@ -1,5 +1,9 @@
 package app.nutkin.ui.screens
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
@@ -36,15 +40,15 @@ private val sources get() = listOf(
 )
 
 @Composable
-internal fun LegalLinks(modifier: Modifier = Modifier) {
+internal fun LegalLinks(modifier: Modifier = Modifier, start: Boolean = false) {
     val context = LocalContext.current
     fun open(url: String) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = if (start) Arrangement.spacedBy(20.dp) else Arrangement.Center) {
         listOf(tr("Conditions", "Terms") to Legal.terms, tr("Confidentialité", "Privacy") to Legal.privacy).forEach { (label, url) ->
             Text(
                 label,
-                Modifier.clip(NkShapes.pill).clickable(role = Role.Button) { open(url) }.padding(horizontal = 12.dp, vertical = 10.dp),
-                style = NkText.label, color = NK.ink2,
+                Modifier.clip(NkShapes.pill).clickable(role = Role.Button) { open(url) }.padding(horizontal = if (start) 0.dp else 12.dp, vertical = 10.dp),
+                style = NkText.label, color = NK.accent,
             )
         }
     }
@@ -72,7 +76,6 @@ private val consentText get() = tr(
 )
 
 /** D'où tu viens, ton code, puis la question des statistiques (qui fait passer à la suite). */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AboutPage(onNext: () -> Unit) {
     var source by remember { mutableStateOf(Analytics.source) }
@@ -89,14 +92,28 @@ internal fun AboutPage(onNext: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(tr("Comment tu as connu Nutkin ?", "How did you hear about Nutkin?"), style = NkText.title1, color = NK.ink)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                sources.forEach { (key, label) -> NkChip(label, source == key, { source = if (source == key) "" else key }) }
+            val card = if (NK.light) NK.white else NK.surface
+            val haptics = rememberHaptics()
+            // trois par ligne, des pastilles blanches : la même grille que sur iPhone
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                sources.chunked(3).forEach { line ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        line.forEach { (key, label) ->
+                            val on = source == key
+                            Box(
+                                Modifier.weight(1f).height(44.dp).clip(NkShapes.pill).background(if (on) NK.accent else card)
+                                    .clickable(role = Role.RadioButton) { haptics.tick(); source = if (on) "" else key }.semantics { selected = on },
+                                contentAlignment = Alignment.Center,
+                            ) { Text(label, style = NkText.label, color = if (on) NK.white else NK.ink, maxLines = 1) }
+                        }
+                    }
+                }
             }
-            NkField(code, { code = it.take(20) }, tr("Code (facultatif)", "Code (optional)"), label = tr("Tu as un code ?", "Got a code?"))
-            Column(Modifier.fillMaxWidth().clip(NkShapes.card).background(NK.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            NkField(code, { code = it.take(20) }, tr("Tu as un code ? (facultatif)", "Got a code? (optional)"), label = tr("Code", "Code"), tone = card)
+            Column(Modifier.fillMaxWidth().clip(NkShapes.card).background(card).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(tr("Tu nous aides à améliorer Nutkin ?", "Help us improve Nutkin?"), style = NkText.bodyStrong, color = NK.ink)
                 Text(consentText, style = NkText.small, color = NK.muted)
-                LegalLinks()
+                LegalLinks(start = true)
             }
         }
         Box(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp, bottom = bottomInset())) { ConsentAnswers(::answer) }

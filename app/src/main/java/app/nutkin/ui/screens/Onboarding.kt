@@ -1,6 +1,5 @@
 package app.nutkin.ui.screens
 
-import app.nutkin.ui.components.ButtonSize
 import androidx.compose.foundation.layout.height
 import app.nutkin.ui.components.rememberHaptics
 import app.nutkin.ui.components.softShadow
@@ -479,7 +478,7 @@ private fun NamePage(vm: OnboardingViewModel, onNext: () -> Unit) {
         NkField(
             vm.name, vm::updateName, tr("Ton prénom", "Your first name"), label = tr("Prénom", "First name"), modifier = Modifier.enter(350, 14.dp),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-            keyboardActions = KeyboardActions(onNext = { focus.clearFocus(); onNext() }),
+            keyboardActions = KeyboardActions(onNext = { focus.clearFocus(); onNext() }), tone = if (NK.light) NK.white else NK.surface,
         )
         if (vm.name.isNotBlank()) Text(tr("Enchanté, ${vm.name.trim()}.", "Nice to meet you, ${vm.name.trim()}."), Modifier.enter(0, 8.dp), style = NkText.bodyStrong, color = NK.ink)
     }
@@ -574,11 +573,20 @@ private fun AllowPage(onNext: () -> Unit) {
             Text("🔔 " + tr("Notifications", "Notifications"), style = NkText.bodyStrong, color = NK.ink)
             Text(tr("Vendredi des adresses à tester, samedi de quoi regarder.", "Places to try on Friday, something to watch on Saturday."), style = NkText.small, color = NK.muted)
             if (nudges) Text(tr("✓ Activées", "✓ On"), style = NkText.bodyStrong, color = NK.green)
-            else NkButton(tr("Autoriser", "Allow"), {
-                val missing = android.os.Build.VERSION.SDK_INT >= 33 &&
-                    androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                if (missing) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) else turnOnNudges()
-            }, variant = ButtonVariant.Secondary, size = ButtonSize.Md)
+            else {
+                val haptics = rememberHaptics()
+                Text(
+                    tr("Autoriser", "Allow"),
+                    Modifier.softShadow(NkShapes.pill, 6.dp).clip(NkShapes.pill).background(if (NK.light) NK.white else NK.paper)
+                        .clickable(role = Role.Button) {
+                            haptics.tick()
+                            val missing = android.os.Build.VERSION.SDK_INT >= 33 &&
+                                androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            if (missing) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) else turnOnNudges()
+                        }.padding(horizontal = 18.dp, vertical = 11.dp),
+                    style = NkText.button, color = NK.accent,
+                )
+            }
         }
     }
 }
