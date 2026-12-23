@@ -399,7 +399,11 @@ private fun Welcome(vm: OnboardingViewModel, onNext: () -> Unit, onConnected: ()
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             NkButton(tr("Commencer", "Get started"), onNext, full = true, modifier = Modifier.enter(1_100, 16.dp))
-            GoogleStartButton(Modifier.enter(1_180, 14.dp)) {
+            var explain by remember { mutableStateOf(false) }
+            GoogleWhiteButton(tr("Sauvegarder avec Google Drive", "Back up with Google Drive"), Modifier.enter(1_180, 14.dp)) { explain = true }
+            Text(tr("Facultatif, sans créer de compte", "Optional, no account to create"), style = NkText.caption, color = NK.muted)
+            if (explain) DriveExplainer({ explain = false }) {
+                explain = false
                 withToken { token ->
                     scope.launch {
                         val name = backup.accountFirstName(token)
@@ -416,20 +420,6 @@ private fun Welcome(vm: OnboardingViewModel, onNext: () -> Unit, onConnected: ()
             )
             LegalLinks(Modifier.enter(1_300, 0.dp))
         }
-    }
-}
-
-@Composable
-private fun GoogleStartButton(modifier: Modifier, onClick: () -> Unit) {
-    val haptics = rememberHaptics()
-    Row(
-        modifier.fillMaxWidth().height(54.dp).clip(NkShapes.pill).background(Color.White)
-            .border(1.dp, Color(0x1F000000), NkShapes.pill)
-            .clickable(role = Role.Button) { haptics.tick(); onClick() },
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("G", style = NkText.button, color = Color(0xFF4285F4))
-        Text(tr("Continuer avec Google", "Continue with Google"), style = NkText.button, color = Color(0xFF1F1F1F))
     }
 }
 
@@ -497,10 +487,10 @@ private fun SyncPage(onNext: () -> Unit) {
         CloudHero(Modifier.enter(150, 14.dp))
         Heading(tr("Retrouve tout, partout", "Find everything, everywhere"), tr("Facultatif : garde une copie dans ton Drive et retrouve tout sur un autre appareil.", "Optional: keep a copy in your Drive and get everything back on another device."))
         Spacer(Modifier.height(2.dp))
+        var explain by remember { mutableStateOf(false) }
+        if (explain) DriveExplainer({ explain = false }) { explain = false; withToken { token -> backup.connectDrive(token) } }
         if (state.mode == app.nutkin.data.Backup.Mode.OFF) {
-            ChoiceRow("☁️", "Google Drive", tr("Automatique, dans un dossier caché de ton Drive", "Automatic, in a hidden folder of your Drive"), Modifier.enter(300, 14.dp)) {
-                withToken { token -> backup.connectDrive(token) }
-            }
+            ChoiceRow("", "Google Drive", tr("Automatique, dans un dossier caché de ton Drive", "Automatic, in a hidden folder of your Drive"), Modifier.enter(300, 14.dp), leading = { GoogleG(24.dp) }) { explain = true }
             ChoiceRow("📁", tr("Dans un fichier", "In a file"), tr("Sur un autre Drive, s'il apparaît dans le choix", "On another Drive, if it shows up in the picker"), Modifier.enter(370, 14.dp)) {
                 create.launch("Nutkin.json")
             }
@@ -541,14 +531,14 @@ private fun HeroSquare(emoji: String, size: Dp, color: Color) {
 }
 
 @Composable
-private fun ChoiceRow(emoji: String, title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit) {
+private fun ChoiceRow(emoji: String, title: String, subtitle: String, modifier: Modifier, leading: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val haptics = rememberHaptics()
     Row(
         modifier.fillMaxWidth().then(if (NK.light) Modifier.softShadow(NkShapes.card, 6.dp) else Modifier).clip(NkShapes.card)
             .background(if (NK.light) NK.white else NK.surface).clickable(role = Role.Button) { haptics.tick(); onClick() }.padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(emoji, fontSize = 22.sp)
+        if (leading != null) leading() else Text(emoji, fontSize = 22.sp)
         Column(Modifier.weight(1f)) {
             Text(title, style = NkText.bodyStrong, color = NK.ink)
             Text(subtitle, style = NkText.small, color = NK.muted)

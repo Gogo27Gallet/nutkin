@@ -11,6 +11,7 @@ struct OnboardingView: View {
     @Environment(Backup.self) private var backup
     @Environment(\.webAuthenticationSession) private var web
     @State private var pickingFile = false
+    @State private var explainDrive = false
     /// Google connecté dès le premier écran : la page sauvegarde n'a plus rien à demander.
     @State private var connected = false
     @State private var page = ["onboardingname": 1, "onboardingabout": 2, "onboardingbackup": 3, "onboardinggoals": 4, "onboardinggesture": 5,
@@ -103,7 +104,7 @@ struct OnboardingView: View {
         GeometryReader { geo in
             VStack(spacing: 12) {
                 Spacer(minLength: 0)
-                EmojiHero(size: min(300, max(150, geo.size.height - 480)))
+                EmojiHero(size: min(300, max(150, geo.size.height - 505)))
                 Spacer(minLength: 0)
                 Text(tr("Partage. Nutkin range.", "Share it. Nutkin sorts it."))
                     .font(.system(size: 36, weight: .bold, design: .serif)).multilineTextAlignment(.center)
@@ -111,7 +112,10 @@ struct OnboardingView: View {
                         "Keep what you find on TikTok, Instagram and YouTube. Find it again in a second, even on a map."))
                     .multilineTextAlignment(.center).foregroundStyle(.secondary)
                 PrimaryButton(tr("Commencer", "Get started")) { go(1) }.padding(.horizontal, -20).padding(.top, 8).padding(.bottom, -8)
-                if Backup.google != nil { googleButton }
+                if Backup.google != nil {
+                    googleButton
+                    Text(tr("Facultatif, sans créer de compte", "Optional, no account to create")).font(.caption).foregroundStyle(.secondary)
+                }
                 if backup.syncing { ProgressView(tr("Je retrouve tes trouvailles…", "Getting your finds back…")).font(.footnote) }
                 if !backup.problem.isEmpty { Text(backup.problem).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center) }
                 Button(tr("J'ai déjà un fichier Nutkin", "I already have a Nutkin file")) { pickingFile = true }
@@ -127,18 +131,10 @@ struct OnboardingView: View {
     }
 
     private var googleButton: some View {
-        Button { Task { await startWithGoogle() } } label: {
-            HStack(spacing: 10) {
-                Text("G").font(.headline).foregroundStyle(Color(red: 0.26, green: 0.52, blue: 0.96))
-                Text(tr("Continuer avec Google", "Continue with Google")).font(.headline).foregroundStyle(Color.black)
-            }
-            .frame(maxWidth: .infinity).frame(height: 54)
-            .background(Color.white, in: .capsule)
-            .overlay(Capsule().stroke(Color.black.opacity(0.12)))
-            .contentShape(.capsule)
-        }
-        .buttonStyle(PressStyle())
-        .disabled(backup.syncing)
+        Button { explainDrive = true } label: { GoogleButtonLabel(tr("Sauvegarder avec Google Drive", "Back up with Google Drive")) }
+            .buttonStyle(PressStyle())
+            .disabled(backup.syncing)
+            .driveExplainer($explainDrive) { Task { await startWithGoogle() } }
     }
 
     // ce qui existe déjà revient et on ne refait rien ; sinon on continue, connecté

@@ -309,6 +309,7 @@ struct BackupSection: View {
     @Environment(\.webAuthenticationSession) private var web
     @State private var creating = false
     @State private var picking = false
+    @State private var explainDrive = false
     @State private var erasing = false
 
     var body: some View {
@@ -326,7 +327,8 @@ struct BackupSection: View {
 
     @ViewBuilder private var choices: some View {
         if Backup.google != nil {
-            Button { Task { await backup.connectDrive(web) } } label: { Label(tr("Connecter Google Drive", "Connect Google Drive"), systemImage: "externaldrive.badge.icloud") }
+            Button { explainDrive = true } label: { Label { Text(tr("Connecter Google Drive", "Connect Google Drive")) } icon: { GoogleG(size: 20) } }
+                .driveExplainer($explainDrive) { Task { await backup.connectDrive(web) } }
         }
         Button { creating = true } label: { Label(tr("Sauvegarder dans iCloud ou un autre Drive", "Back up to iCloud or another Drive"), systemImage: "icloud.and.arrow.up") }
             .fileExporter(isPresented: $creating, document: EmptyBackup(), contentType: .json, defaultFilename: "Nutkin") { result in
@@ -367,6 +369,7 @@ struct BackupOnboarding: View {
     @Environment(\.webAuthenticationSession) private var web
     @State private var creating = false
     @State private var picking = false
+    @State private var explainDrive = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -376,9 +379,10 @@ struct BackupOnboarding: View {
                     .font(.headline).foregroundStyle(.green)
             } else {
                 if Backup.google != nil {
-                    row("☁️", "Google Drive", tr("Automatique, dans un dossier caché de ton Drive", "Automatic, in a hidden folder of your Drive")) {
-                        Task { await backup.connectDrive(web) }
+                    row("", "Google Drive", tr("Automatique, dans un dossier caché de ton Drive", "Automatic, in a hidden folder of your Drive"), google: true) {
+                        explainDrive = true
                     }
+                    .driveExplainer($explainDrive) { Task { await backup.connectDrive(web) } }
                 }
                 row("📁", tr("iCloud ou un autre Drive", "iCloud or another Drive"), tr("Crée le fichier de sauvegarde où tu veux", "Create the backup file wherever you like")) {
                     creating = true
@@ -398,10 +402,10 @@ struct BackupOnboarding: View {
         }
     }
 
-    private func row(_ emoji: String, _ title: String, _ subtitle: String, action: @escaping () -> Void) -> some View {
+    private func row(_ emoji: String, _ title: String, _ subtitle: String, google: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Text(emoji).font(.title2)
+                if google { GoogleG(size: 24) } else { Text(emoji).font(.title2) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
                     Text(subtitle).font(.footnote).foregroundStyle(.secondary)
@@ -436,5 +440,92 @@ struct CloudHero: View {
             .frame(width: size, height: size)
             .background(color, in: .rect(cornerRadius: size * 0.3))
             .shadow(color: .black.opacity(0.1), radius: 10, y: 5)
+    }
+}
+
+// MARK: - Google
+
+/// Le « G » de Google, couleurs officielles : uniquement sur ce qui mène chez Google.
+struct GoogleG: View {
+    var size: CGFloat = 20
+    var body: some View {
+        if let path = Bundle.main.path(forResource: "Google", ofType: "png"), let img = UIImage(contentsOfFile: path) {
+            Image(uiImage: img).resizable().frame(width: size, height: size).accessibilityHidden(true)
+        }
+    }
+}
+
+/// Le bouton blanc avec le « G » de Google.
+struct GoogleButtonLabel: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        HStack(spacing: 10) {
+            GoogleG()
+            Text(text).font(.headline).foregroundStyle(Color.black)
+        }
+        .frame(maxWidth: .infinity).frame(height: 54)
+        .background(Color.white, in: .capsule)
+        .overlay(Capsule().stroke(Color.black.opacity(0.12)))
+        .contentShape(.capsule)
+    }
+}
+
+/// Avant l'écran de Google, dont le texte fait peur : ce que Nutkin peut voir, et ce qu'il ne peut pas.
+private struct DriveExplainerSheet: View {
+    let go: () -> Void
+    let cancel: () -> Void
+    @State private var height: CGFloat = 480
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(tr("Une copie dans ton Drive", "A copy in your Drive")).font(.system(.title2, design: .serif).bold())
+                line("🙅", tr("Aucun compte à créer", "No account to create"), tr("Google sert seulement à garder ta sauvegarde chez toi.", "Google is only used to keep your backup with you."))
+                line("🔒", tr("Nutkin ne voit que son dossier", "Nutkin only sees its own folder"), tr("Pas tes photos, tes documents ni tes mails.", "Not your photos, documents or emails."))
+                line("👋", tr("Ton nom et ton adresse", "Your name and address"), tr("Juste pour te saluer et montrer quel Drive est branché.", "Only to greet you and show which Drive is connected."))
+                Text(tr("Google va te demander d'autoriser Nutkin : c'est pour ce dossier. Tu peux arrêter quand tu veux dans Moi.",
+                        "Google will ask you to allow Nutkin: that's for this folder. You can stop any time in Me."))
+                    .font(.footnote).foregroundStyle(.secondary)
+                Button(action: go) { GoogleButtonLabel(tr("Continuer vers Google", "Continue to Google")) }.buttonStyle(.plain)
+                Button(tr("Pas maintenant", "Not now"), action: cancel)
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+            }
+            .padding(.horizontal, 20).padding(.top, 28).padding(.bottom, 12)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func line(_ emoji: String, _ title: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(emoji).font(.title3)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(text).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct DriveExplainerModifier: ViewModifier {
+    @Binding var isPresented: Bool
+    let connect: () -> Void
+    @State private var agreed = false
+
+    func body(content: Content) -> some View {
+        // Google ne peut s'ouvrir qu'une fois la feuille refermée
+        content.sheet(isPresented: $isPresented, onDismiss: { if agreed { agreed = false; connect() } }) {
+            DriveExplainerSheet(go: { agreed = true; isPresented = false }, cancel: { isPresented = false })
+        }
+    }
+}
+
+extension View {
+    func driveExplainer(_ isPresented: Binding<Bool>, connect: @escaping () -> Void) -> some View {
+        modifier(DriveExplainerModifier(isPresented: isPresented, connect: connect))
     }
 }

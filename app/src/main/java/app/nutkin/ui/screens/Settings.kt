@@ -512,23 +512,23 @@ private fun Group(title: String, modifier: Modifier = Modifier, content: @Compos
 }
 
 @Composable
-private fun SettingRow(title: String, subtitle: String, danger: Boolean = false, last: Boolean = false, emoji: String? = null, onClick: () -> Unit) {
+private fun SettingRow(title: String, subtitle: String, danger: Boolean = false, last: Boolean = false, emoji: String? = null, leading: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     Column {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (emoji != null) Box(
+            if (emoji != null || leading != null) Box(
                 Modifier.size(40.dp).clip(NkShapes.tile).background(if (danger) NK.redSoft else NK.paper),
                 contentAlignment = Alignment.Center,
-            ) { Text(emoji, fontSize = 19.sp) }
+            ) { if (leading != null) leading() else Text(emoji.orEmpty(), fontSize = 19.sp) }
             Column(Modifier.weight(1f)) {
                 Text(title, style = NkText.bodyStrong, color = if (danger) NK.red else NK.ink)
                 Text(subtitle, style = NkText.small, color = NK.muted)
             }
             NkIcon("chevron_right", size = 20.dp, tint = NK.faint)
         }
-        if (!last) Box(Modifier.padding(start = if (emoji != null) 66.dp else 16.dp).fillMaxWidth().height(1.dp).background(NK.line))
+        if (!last) Box(Modifier.padding(start = if (emoji != null || leading != null) 66.dp else 16.dp).fillMaxWidth().height(1.dp).background(NK.line))
     }
 }
 
@@ -589,9 +589,11 @@ private fun BackupGroup(modifier: Modifier) {
     val drive = state.mode == app.nutkin.data.Backup.Mode.DRIVE
     Group(tr("Sauvegarde", "Backup"), modifier) {
         if (state.mode == app.nutkin.data.Backup.Mode.OFF) {
+            var explain by remember { mutableStateOf(false) }
+            if (explain) DriveExplainer({ explain = false }) { explain = false; withToken { t -> backup.connectDrive(t) } }
             SettingRow(
                 "Google Drive", tr("Automatique, dans un dossier caché de ton Drive", "Automatic, in a hidden folder of your Drive"),
-                emoji = "☁️", onClick = { withToken { t -> backup.connectDrive(t) } },
+                leading = { GoogleG(22.dp) }, onClick = { explain = true },
             )
             SettingRow(
                 tr("Dans un fichier", "In a file"), tr("Sur un autre Drive, s'il apparaît dans le choix", "On another Drive, if it shows up in the picker"),
