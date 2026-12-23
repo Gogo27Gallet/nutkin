@@ -516,7 +516,7 @@ private fun DemoControls(t: Float, modifier: Modifier = Modifier, onReplay: () -
             val caption = when (step) {
                 0 -> tr("Touche Partager", "Tap Share")
                 1 -> tr("Choisis Nutkin", "Pick Nutkin")
-                2 -> tr("Choisis ta playlist, puis Ranger", "Pick your playlist, then Save")
+                2 -> tr("Touche ta playlist", "Tap your playlist")
                 else -> if (t < Tl.DISMISS) tr("C'est rangé", "It's saved") else tr("Et tu restes dans ton app", "And you stay in your app")
             }
             AnimatedContent(

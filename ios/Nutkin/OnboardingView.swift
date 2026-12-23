@@ -172,7 +172,7 @@ struct OnboardingView: View {
             store.firstName = String(name.trimmingCharacters(in: .whitespaces).prefix(24))
             go(2)
         }) {
-            heading(tr("Comment je t'appelle ?", "What should I call you?"), tr("Ton prénom reste sur ton téléphone. Il sert juste à te parler comme il faut.", "Your first name stays on your phone. It's just so I can talk to you properly."))
+            heading(tr("Comment je t'appelle ?", "What should I call you?"), tr("Juste pour te parler comme il faut.", "Just so I can talk to you properly."))
             TextField(tr("Ton prénom", "Your first name"), text: $name)
                 .textContentType(.givenName).textInputAutocapitalization(.words).submitLabel(.next)
                 .font(.title3)

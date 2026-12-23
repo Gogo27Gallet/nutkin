@@ -1,5 +1,7 @@
 package app.nutkin.ui.screens
 
+import app.nutkin.ui.components.ButtonSize
+import androidx.compose.foundation.layout.height
 import app.nutkin.ui.components.rememberHaptics
 import app.nutkin.ui.components.softShadow
 import androidx.compose.ui.unit.Dp
@@ -472,7 +474,7 @@ private fun EmojiHero(size: Dp) {
 private fun NamePage(vm: OnboardingViewModel, onNext: () -> Unit) {
     val focus = LocalFocusManager.current
     Page(if (vm.name.isBlank()) tr("Passer", "Skip") else tr("Continuer", "Continue"), { focus.clearFocus(); onNext() }) {
-        Heading(tr("Comment je t'appelle ?", "What should I call you?"), tr("Ton prénom reste sur ton téléphone. Il sert juste à te parler comme il faut.", "Your first name stays on your phone. It's just so I can talk to you properly."))
+        Heading(tr("Comment je t'appelle ?", "What should I call you?"), tr("Juste pour te parler comme il faut.", "Just so I can talk to you properly."))
         Spacer(Modifier.height(8.dp))
         NkField(
             vm.name, vm::updateName, tr("Ton prénom", "Your first name"), label = tr("Prénom", "First name"), modifier = Modifier.enter(350, 14.dp),
@@ -555,36 +557,29 @@ private fun ChoiceRow(emoji: String, title: String, subtitle: String, modifier: 
     }
 }
 
-/** Ce que l'app demanderait plus tard, demandé maintenant. Chaque autorisation reste facultative. */
+/** Comme sur iPhone : les notifications, demandées maintenant plutôt que plus tard. */
 @Composable
 private fun AllowPage(onNext: () -> Unit) {
     val context = LocalContext.current
-    fun has(permission: String) = androidx.core.content.ContextCompat.checkSelfPermission(context, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
-    val places = arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)
     var nudges by remember { mutableStateOf(app.nutkin.data.WeekendIdeas.enabled(context)) }
-    var located by remember { mutableStateOf(places.any(::has)) }
     fun turnOnNudges() { app.nutkin.data.WeekendIdeas.set(context, true); nudges = true }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) turnOnNudges() }
-    val askPlace = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result -> located = result.values.any { it } }
     Page(tr("Continuer", "Continue"), onNext) {
         Heading(tr("Une dernière chose", "One last thing"), tr("Facultatif. Tu peux changer d'avis à tout moment dans Moi.", "Optional. You can change your mind any time in Me."))
-        AllowCard("🔔", tr("Notifications", "Notifications"), tr("Des idées le week-end et l'avancée de tes imports.", "Weekend ideas and the progress of your imports."), nudges, Modifier.enter(300, 14.dp)) {
-            if (android.os.Build.VERSION.SDK_INT >= 33 && !has(android.Manifest.permission.POST_NOTIFICATIONS)) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-            else turnOnNudges()
+        Column(
+            Modifier.enter(300, 14.dp).fillMaxWidth().then(if (NK.light) Modifier.softShadow(NkShapes.card, 6.dp) else Modifier)
+                .clip(NkShapes.card).background(if (NK.light) NK.white else NK.surface).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("🔔 " + tr("Notifications", "Notifications"), style = NkText.bodyStrong, color = NK.ink)
+            Text(tr("Vendredi des adresses à tester, samedi de quoi regarder.", "Places to try on Friday, something to watch on Saturday."), style = NkText.small, color = NK.muted)
+            if (nudges) Text(tr("✓ Activées", "✓ On"), style = NkText.bodyStrong, color = NK.green)
+            else NkButton(tr("Autoriser", "Allow"), {
+                val missing = android.os.Build.VERSION.SDK_INT >= 33 &&
+                    androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (missing) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) else turnOnNudges()
+            }, variant = ButtonVariant.Secondary, size = ButtonSize.Md)
         }
-        AllowCard("📍", tr("Position", "Location"), tr("Pour te situer sur la carte, à côté de tes adresses.", "To show where you are on the map, next to your places."), located, Modifier.enter(380, 14.dp)) {
-            askPlace.launch(places)
-        }
-    }
-}
-
-@Composable
-private fun AllowCard(emoji: String, title: String, subtitle: String, done: Boolean, modifier: Modifier, onAllow: () -> Unit) {
-    Column(modifier.fillMaxWidth().clip(NkShapes.card).background(NK.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("$emoji  $title", style = NkText.bodyStrong, color = NK.ink)
-        Text(subtitle, style = NkText.small, color = NK.muted)
-        if (done) Text(tr("✓ Autorisé", "✓ Allowed"), style = NkText.bodyStrong, color = NK.green)
-        else NkButton(tr("Autoriser", "Allow"), onAllow, full = true, variant = ButtonVariant.Black)
     }
 }
 
@@ -592,7 +587,7 @@ private fun AllowCard(emoji: String, title: String, subtitle: String, done: Bool
 private fun Gesture(vm: OnboardingViewModel, onNext: () -> Unit) {
     val first = vm.goalDefs.first()
     Page(tr("Continuer", "Continue"), onNext) {
-        Heading(tr("Partage, c'est rangé", "Share, and it's sorted"), tr("Dans n'importe quelle app : Partager, Nutkin. L'IA choisit la playlist toute seule, tu n'as rien à faire.", "In any app: Share, Nutkin. The AI picks the playlist by itself, you do nothing."))
+        Heading(tr("Partage, c'est rangé", "Share, and it's sorted"), tr("Dans n'importe quelle app : Partager, Nutkin. La playlist est proposée toute seule, tu la touches et c'est rangé.", "In any app: Share, Nutkin. The playlist is suggested for you, tap it and it's saved."))
         Box(Modifier.fillMaxWidth().padding(top = 4.dp).enter(380, 28.dp), contentAlignment = Alignment.Center) {
             ShareDemo(height = 390.dp, emoji = first.emoji, collection = first.name, goalKey = first.key)
         }
@@ -650,43 +645,37 @@ internal fun GlobePage(active: Boolean = true, onNext: () -> Unit) {
                 globeExamples.firstOrNull { it.pin.id == selected }?.let { controller.flyTo(it.pin.lat, it.pin.lon, 4.2) }
             },
         )
-        // titre par-dessus le globe (fondu en haut pour rester lisible)
+        // comme sur iPhone : une carte de titre en haut, la fiche de l'épingle puis le bouton en bas
+        val glass = NK.paper.copy(alpha = 0.92f)
+        val panel = RoundedCornerShape(24.dp)
         Column(
-            Modifier.align(Alignment.TopStart).fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(NK.canvas, NK.canvas.copy(alpha = 0.85f), NK.canvas.copy(alpha = 0f))))
-                .padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.align(Alignment.TopStart).padding(horizontal = 12.dp).padding(top = 8.dp).fillMaxWidth()
+                .clip(panel).background(glass).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            RevealText(tr("Tes lieux, sur un globe", "Your places, on a globe"), NkText.title1, NK.ink, delayMs = 80)
-            Text(tr("Chaque vidéo avec un lieu devient une épingle. Tourne, incline, zoome : il est à toi.", "Every video with a place becomes a pin. Spin it, tilt it, zoom: it's yours."), style = NkText.body, color = NK.muted)
+            Text(tr("Tes lieux, sur un globe", "Your places, on a globe"), style = NkText.title1, color = NK.ink)
+            Text(tr("Chaque vidéo avec un lieu devient une épingle. Tourne, incline, zoome : il est à toi.", "Every video with a place becomes a pin. Spin it, tilt it, zoom: it's yours."), style = NkText.small, color = NK.muted)
         }
-        // en bas : la fiche de l'épingle visée, puis le bouton
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = bottomInset(), top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             val ex = globeExamples.firstOrNull { it.pin.id == selected }
             AnimatedContent(
-                ex, Modifier.fillMaxWidth().heightIn(min = 92.dp),
+                ex, Modifier.fillMaxWidth(),
                 transitionSpec = {
-                    (fadeIn(tween(220)) + androidx.compose.animation.slideInVertically(spring(0.75f, Spring.StiffnessLow)) { it / 3 } + scaleIn(spring(0.7f, Spring.StiffnessLow), initialScale = 0.96f)) togetherWith
-                        (fadeOut(tween(140)) + scaleOut(tween(160), targetScale = 0.98f))
+                    (fadeIn(tween(220)) + androidx.compose.animation.slideInVertically(spring(0.75f, Spring.StiffnessLow)) { it / 2 }) togetherWith fadeOut(tween(140))
                 },
                 label = "globe-card",
             ) { e ->
-                if (e == null) Box(Modifier.fillMaxWidth().heightIn(min = 92.dp), contentAlignment = Alignment.Center) {
-                    Text(tr("Glisse pour tourner, pince pour zoomer, deux doigts pour incliner.", "Drag to spin, pinch to zoom, two fingers to tilt."), Modifier.clip(NkShapes.pill).background(NK.paper.copy(alpha = 0.9f)).padding(horizontal = 14.dp, vertical = 8.dp), style = NkText.small, color = NK.muted, textAlign = TextAlign.Center)
-                } else Row(
-                    Modifier.fillMaxWidth().softShadow(NkShapes.card, 10.dp).clip(NkShapes.card).background(NK.paper).padding(10.dp),
+                if (e == null) Spacer(Modifier.fillMaxWidth().height(74.dp)) else Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(glass).padding(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    DemoPhoto(e.photo, Modifier.size(width = 54.dp, height = 70.dp).clip(NkShapes.tile), alive = true)
+                    Box(Modifier.size(54.dp).clip(NkShapes.tile).background(NK.surface), contentAlignment = Alignment.Center) { Text(e.pin.emoji, fontSize = 27.sp) }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(e.title, style = NkText.bodyStrong, color = NK.ink, maxLines = 2)
                         Text("📍 ${e.place}", style = NkText.small, color = NK.accent, maxLines = 1)
-                    }
-                    Box(Modifier.size(40.dp).clip(NkShapes.pill).background(NK.ink), contentAlignment = Alignment.Center) {
-                        NkIcon("near_me", size = 20.dp, tint = NK.onInk)
                     }
                 }
             }
