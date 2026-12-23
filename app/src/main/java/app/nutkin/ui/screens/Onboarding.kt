@@ -603,15 +603,15 @@ private fun Gesture(vm: OnboardingViewModel, onNext: () -> Unit) {
 }
 
 
-private class GlobeExample(val pin: GlobePin, val photo: Int, val title: String, val place: String)
+private class GlobeExample(val pin: GlobePin, val title: String, val place: String)
 
 private val globeExamples get() = listOf(
-    GlobeExample(GlobePin(1, 38.71, -9.14, "🧳"), R.drawable.nk_photo_lisbon, tr("Lisbonne en 3 jours", "Lisbon in 3 days"), tr("Lisbonne, Portugal", "Lisbon, Portugal")),
-    GlobeExample(GlobePin(2, 48.86, 2.38, "🍷"), R.drawable.nk_photo_table, tr("Le bistrot qu'on garde pour nous", "The bistro we keep to ourselves"), tr("Paris 11e", "Paris 11th")),
-    GlobeExample(GlobePin(3, 41.9, 12.5, "🍝"), R.drawable.nk_photo_pasta, tr("Les vraies pâtes au citron", "Real lemon pasta"), tr("Rome, Italie", "Rome, Italy")),
-    GlobeExample(GlobePin(4, 35.66, 139.7, "☕"), R.drawable.nk_photo_coffee, tr("Le café caché de Shibuya", "The hidden café in Shibuya"), tr("Tokyo, Japon", "Tokyo, Japan")),
-    GlobeExample(GlobePin(5, 36.27, -121.8, "🚐"), R.drawable.nk_photo_roadtrip, tr("Road trip sur la côte", "Coastal road trip"), tr("Big Sur, Californie", "Big Sur, California")),
-    GlobeExample(GlobePin(6, 44.84, -0.57, "🏃"), R.drawable.nk_photo_run, tr("Boucle de 5 km sur les quais", "5K loop along the river"), "Bordeaux"),
+    GlobeExample(GlobePin(1, 38.71, -9.14, "🧳"), tr("Lisbonne en 3 jours", "Lisbon in 3 days"), tr("Lisbonne, Portugal", "Lisbon, Portugal")),
+    GlobeExample(GlobePin(2, 48.86, 2.38, "🍷"), tr("Le bistrot qu'on garde pour nous", "The bistro we keep to ourselves"), tr("Paris 11e", "Paris 11th")),
+    GlobeExample(GlobePin(3, 41.9, 12.5, "🍝"), tr("Les vraies pâtes au citron", "Real lemon pasta"), tr("Rome, Italie", "Rome, Italy")),
+    GlobeExample(GlobePin(4, 35.66, 139.7, "☕"), tr("Le café caché de Shibuya", "The hidden café in Shibuya"), tr("Tokyo, Japon", "Tokyo, Japan")),
+    GlobeExample(GlobePin(5, 36.27, -121.8, "🚐"), tr("Road trip sur la côte", "Coastal road trip"), tr("Big Sur, Californie", "Big Sur, California")),
+    GlobeExample(GlobePin(6, 44.84, -0.57, "🏃"), tr("Boucle de 5 km sur les quais", "5K loop along the river"), "Bordeaux"),
 )
 
 /**
@@ -620,7 +620,7 @@ private val globeExamples get() = listOf(
  */
 @Composable
 internal fun GlobePage(active: Boolean = true, onNext: () -> Unit) {
-    val pins = remember { globeExamples.map { MapPin("ex${it.pin.id}", it.pin.lat, it.pin.lon, it.pin.emoji, it.title, it.place, photo = "res:${it.photo}") } }
+    val pins = remember { globeExamples.map { MapPin("ex${it.pin.id}", it.pin.lat, it.pin.lon, it.pin.emoji, it.title, it.place) } }
     val controller = remember { app.nutkin.ui.map.MapController() }
     var selected by remember { mutableStateOf<Long?>(null) }
     var touched by remember { mutableStateOf(false) }
@@ -630,7 +630,7 @@ internal fun GlobePage(active: Boolean = true, onNext: () -> Unit) {
     // Le tour ne tourne que sur la page posée, et s'arrête dès qu'on touche le globe.
     LaunchedEffect(touched, active) {
         if (touched || !active) return@LaunchedEffect
-        delay(1_800)
+        delay(1_000)
         var i = 0
         while (true) {
             val e = globeExamples[i % globeExamples.size]
