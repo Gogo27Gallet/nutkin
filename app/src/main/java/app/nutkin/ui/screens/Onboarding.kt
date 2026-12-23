@@ -1,5 +1,7 @@
 package app.nutkin.ui.screens
 
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import app.nutkin.core.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -133,7 +135,7 @@ private fun decodeGoal(raw: String): Pair<String, String>? =
  */
 private object P {
     const val WELCOME = 0; const val NAME = 1; const val ABOUT = 2; const val SYNC = 3; const val GOALS = 4; const val GESTURE = 5
-    const val GLOBE = 6; const val SETUP = 7; const val PAYWALL = 8
+    const val GLOBE = 6; const val ALLOW = 7; const val SETUP = 8; const val PAYWALL = 9
     /** Dernière page avant l'offre (barre de progression). */
     const val LAST = SETUP
 }
@@ -169,7 +171,7 @@ fun OnboardingScreen(onDone: () -> Unit, startPage: Int = 0) {
     }
     // où l'on s'arrête, et le temps passé sur chaque étape
     LaunchedEffect(page) {
-        val step = listOf("welcome", "name", "about", "sync", "goals", "gesture", "globe", "setup", "paywall").getOrElse(page) { "$page" }
+        val step = listOf("welcome", "name", "about", "backup", "goals", "gesture", "globe", "allow", "setup", "paywall").getOrElse(page) { "$page" }
         app.nutkin.data.Analytics.log("onboarding_step", "step" to step)
         app.nutkin.data.Analytics.screen("onboarding_$step")
     }
@@ -222,7 +224,8 @@ private fun OnboardingPages(vm: OnboardingViewModel, page: Int, forward: Boolean
                     ) { text, emoji -> vm.addCustomGoal(text, emoji) }
                 }
                 P.GESTURE -> Gesture(vm) { go(P.GLOBE) }
-                P.GLOBE -> GlobePage(active = settled) { go(P.SETUP) }
+                P.GLOBE -> GlobePage(active = settled) { go(P.ALLOW) }
+                P.ALLOW -> AllowPage { go(P.SETUP) }
                 else -> Setup(vm) { go(P.PAYWALL) }
             }
         }
@@ -380,31 +383,61 @@ private fun NamePage(vm: OnboardingViewModel, onNext: () -> Unit) {
 }
 
 
-/** Dès le début, et facultatif : se connecter avec Google (synchro) et sauvegarder sur Drive. « Continuer » passe. */
+/** Dès le début, et facultatif : où garder une copie, ou retrouver celle d'un autre appareil. « Continuer » passe. */
 @Composable
 private fun SyncPage(onNext: () -> Unit) {
-    val context = LocalContext.current
-    val sync = context.container.sync
-    val state by sync.state.collectAsStateWithLifecycle()
-    val signedIn = state is app.nutkin.data.sync.SyncState.Idle || state is app.nutkin.data.sync.SyncState.Syncing
-    val providers by sync.providers.collectAsStateWithLifecycle()
-    androidx.compose.runtime.LaunchedEffect(Unit) { sync.loadProviders() }
-    val googleOk = sync.enabled && "google" in providers && app.nutkin.BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
+    val backup = LocalContext.current.container.backup
+    val state by backup.state.collectAsStateWithLifecycle()
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) backup.useFile(uri) }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) backup.useFile(uri) }
     Page(tr("Continuer", "Continue"), onNext) {
-        Heading(tr("Retrouve tout, partout", "Find everything, everywhere"), tr("Facultatif, sans compte Nutkin : garde une copie dans ton Google Drive et retrouve tout sur un autre appareil.", "Optional, no Nutkin account: keep a copy in your Google Drive and get everything back on another device."))
+        Heading(tr("Retrouve tout, partout", "Find everything, everywhere"), tr("Facultatif, sans compte Nutkin : garde une copie dans ton Drive et retrouve tout sur un autre appareil.", "Optional, no Nutkin account: keep a copy in your Drive and get everything back on another device."))
         Spacer(Modifier.height(4.dp))
         Column(Modifier.fillMaxWidth().enter(300, 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (googleOk) {
-                if (signedIn) Text(tr("✓ Connecté avec Google", "✓ Signed in with Google"), style = NkText.bodyStrong, color = NK.green)
-                else GoogleButton()
-            }
-            if ("apple" in providers && !signedIn) AppleButton()
             DriveEnableButton()
+            if (state.mode == app.nutkin.data.Backup.Mode.OFF) {
+                NkButton(tr("Sauvegarder dans un fichier", "Back up to a file"), { create.launch("Nutkin.json") }, full = true, variant = ButtonVariant.Secondary)
+                NkButton(tr("J'ai déjà un fichier Nutkin", "I already have a Nutkin file"), { open.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, full = true, variant = ButtonVariant.Secondary)
+            }
+            if (state.working) Text(tr("Synchronisation…", "Syncing…"), style = NkText.small, color = NK.accent)
             Text(
-                tr("Tu peux aussi le faire plus tard, dans Moi. Rien n'est envoyé sans ton accord, et la sauvegarde reste dans un dossier caché de ton Drive.", "You can also do it later, in Me. Nothing is sent without your say-so, and the backup stays in a hidden folder of your Drive."),
+                tr("Tu avais déjà Nutkin ailleurs ? Connecte le même Drive et tout revient. Aucun serveur à nous ne reçoit ta copie.", "Already had Nutkin elsewhere? Connect the same Drive and everything comes back. No server of ours receives your copy."),
                 style = NkText.small, color = NK.muted,
             )
         }
+    }
+}
+
+/** Ce que l'app demanderait plus tard, demandé maintenant. Chaque autorisation reste facultative. */
+@Composable
+private fun AllowPage(onNext: () -> Unit) {
+    val context = LocalContext.current
+    fun has(permission: String) = androidx.core.content.ContextCompat.checkSelfPermission(context, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    val places = arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+    var nudges by remember { mutableStateOf(app.nutkin.data.WeekendIdeas.enabled(context)) }
+    var located by remember { mutableStateOf(places.any(::has)) }
+    fun turnOnNudges() { app.nutkin.data.WeekendIdeas.set(context, true); nudges = true }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) turnOnNudges() }
+    val askPlace = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result -> located = result.values.any { it } }
+    Page(tr("Continuer", "Continue"), onNext) {
+        Heading(tr("Deux autorisations", "Two permissions"), tr("Facultatives. Tu peux changer d'avis à tout moment.", "Both optional. You can change your mind any time."))
+        AllowCard("🔔", tr("Notifications", "Notifications"), tr("Des idées le week-end et l'avancée de tes imports.", "Weekend ideas and the progress of your imports."), nudges, Modifier.enter(300, 14.dp)) {
+            if (android.os.Build.VERSION.SDK_INT >= 33 && !has(android.Manifest.permission.POST_NOTIFICATIONS)) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            else turnOnNudges()
+        }
+        AllowCard("📍", tr("Position", "Location"), tr("Pour te situer sur la carte, à côté de tes adresses.", "To show where you are on the map, next to your places."), located, Modifier.enter(380, 14.dp)) {
+            askPlace.launch(places)
+        }
+    }
+}
+
+@Composable
+private fun AllowCard(emoji: String, title: String, subtitle: String, done: Boolean, modifier: Modifier, onAllow: () -> Unit) {
+    Column(modifier.fillMaxWidth().clip(NkShapes.card).background(NK.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("$emoji  $title", style = NkText.bodyStrong, color = NK.ink)
+        Text(subtitle, style = NkText.small, color = NK.muted)
+        if (done) Text(tr("✓ Autorisé", "✓ Allowed"), style = NkText.bodyStrong, color = NK.green)
+        else NkButton(tr("Autoriser", "Allow"), onAllow, full = true, variant = ButtonVariant.Black)
     }
 }
 

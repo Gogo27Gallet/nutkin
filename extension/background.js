@@ -2,8 +2,10 @@
 if (typeof importScripts === "function") importScripts("config.js", "common.js");
 const N = globalThis.Nutkin;
 
-N.api.runtime.onInstalled.addListener(() => {
+N.api.runtime.onInstalled.addListener(({ reason }) => {
   N.api.contextMenus.create({ id: "nutkin", title: N.tr("Ranger dans Nutkin", "Save to Nutkin"), contexts: ["page", "link", "video"] });
+  // dès l'installation : la bibliothèque s'ouvre et propose de connecter Google Drive
+  if (reason === "install") N.api.tabs.create({ url: N.api.runtime.getURL("library.html") });
 });
 
 async function badge(text, color, title) {

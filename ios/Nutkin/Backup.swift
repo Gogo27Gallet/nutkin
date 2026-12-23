@@ -334,3 +334,56 @@ struct BackupSection: View {
         }
     }
 }
+
+/// Les mêmes choix que dans « Moi », proposés dès l'accueil.
+struct BackupOnboarding: View {
+    @Environment(Backup.self) private var backup
+    @Environment(\.webAuthenticationSession) private var web
+    @State private var creating = false
+    @State private var picking = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let kind = backup.kind {
+                let place: String = kind == .drive ? "Google Drive" : backup.fileName
+                Label(tr("Sauvegarde activée : \(place)", "Backup on: \(place)"), systemImage: "checkmark.circle.fill")
+                    .font(.headline).foregroundStyle(.green)
+            } else {
+                if Backup.google != nil {
+                    row("☁️", "Google Drive", tr("Automatique, dans un dossier caché de ton Drive", "Automatic, in a hidden folder of your Drive")) {
+                        Task { await backup.connectDrive(web) }
+                    }
+                }
+                row("📁", tr("iCloud ou un autre Drive", "iCloud or another Drive"), tr("Crée le fichier de sauvegarde où tu veux", "Create the backup file wherever you like")) {
+                    creating = true
+                }
+                .fileExporter(isPresented: $creating, document: EmptyBackup(), contentType: .json, defaultFilename: "Nutkin") { result in
+                    if case .success(let url) = result { Task { await backup.useFile(url) } }
+                }
+                row("🔄", tr("J'ai déjà un fichier Nutkin", "I already have a Nutkin file"), tr("Tout revient sur ce téléphone", "Everything comes back to this phone")) {
+                    picking = true
+                }
+                .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { result in
+                    if case .success(let url) = result { Task { await backup.useFile(url) } }
+                }
+            }
+            if backup.syncing { ProgressView() }
+            if !backup.problem.isEmpty { Text(backup.problem).font(.footnote).foregroundStyle(.red) }
+        }
+    }
+
+    private func row(_ emoji: String, _ title: String, _ subtitle: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Text(emoji).font(.title2)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline)
+                    Text(subtitle).font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            .padding(16).card()
+        }
+        .buttonStyle(.plain)
+    }
+}

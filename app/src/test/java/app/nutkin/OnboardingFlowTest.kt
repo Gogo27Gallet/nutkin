@@ -72,7 +72,9 @@ class OnboardingFlowTest {
         }
         // le tour du globe vise plusieurs épingles
         step(500, 16)
-        click("Continuer")                  // globe → je range tes premières vidéos
+        click("Continuer")                  // globe → autorisations
+        step(800)
+        click("Continuer")                  // → je range tes premières vidéos
         // les vignettes se décodent sur un vrai fil d'arrière-plan : on laisse passer du vrai temps entre les pas
         repeat(24) { Thread.sleep(100); step(500) }   // les vidéos volent vers leurs playlists (4,5 s), puis « Continuer » apparaît
         click("Continuer")                  // → offre

@@ -6,14 +6,15 @@ struct OwnGoal: Hashable { let emoji: String; let name: String }
 /// Les étapes d'Android : bienvenue, prénom, provenance et statistiques, envies, geste, globe, préparation, offre.
 struct OnboardingView: View {
     @Environment(Store.self) private var store
-    @State private var page = Shot.name == "onboardinggoals" ? 3 : Shot.name == "onboardinggesture" ? 4 : Shot.name == "onboardingsetup" ? 6 : 0
+    @State private var page = Shot.name == "onboardinggoals" ? 4 : Shot.name == "onboardinggesture" ? 5 : Shot.name == "onboardingsetup" ? 8 : 0
     @State private var forward = true
     @State private var name = ""
     @State private var goals: [String] = []
     @State private var own: [OwnGoal] = []
     @State private var paywall = false
+    @State private var notifications = WeekendIdeas.on
 
-    private let last = 6
+    private let last = 8
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,9 +32,11 @@ struct OnboardingView: View {
                 case 0: welcome
                 case 1: namePage
                 case 2: AboutPage { go(3) }
-                case 3: goalsPage
-                case 4: gesturePage
-                case 5: globePage
+                case 3: backupPage
+                case 4: goalsPage
+                case 5: gesturePage
+                case 6: globePage
+                case 7: allowPage
                 default: SetupPage(goals: goals, own: own) { paywall = true }
                 }
             }
@@ -59,7 +62,7 @@ struct OnboardingView: View {
     }
 
     private func stepName(_ i: Int) -> String {
-        ["welcome", "name", "about", "goals", "gesture", "globe", "setup"][min(max(i, 0), 6)]
+        ["welcome", "name", "about", "backup", "goals", "gesture", "globe", "allow", "setup"][min(max(i, 0), 8)]
     }
 
     private func go(_ to: Int) {
@@ -124,7 +127,7 @@ struct OnboardingView: View {
     }
 
     private var goalsPage: some View {
-        scaffold(tr("Continuer", "Continue"), enabled: !goals.isEmpty || !own.isEmpty, { go(4) }) {
+        scaffold(tr("Continuer", "Continue"), enabled: !goals.isEmpty || !own.isEmpty, { go(5) }) {
             heading(store.firstName.isEmpty ? tr("Qu'est-ce que tu aimes garder ?", "What do you like to save?") : tr("Qu'est-ce que tu aimes garder, \(store.firstName) ?", "What do you like to save, \(store.firstName)?"),
                     tr("Choisis tout ce qui te parle. Je crée tes playlists avec ça.", "Pick everything that speaks to you. I'll build your playlists from it."))
             ForEach(Array(DefaultCollections.goals.enumerated()), id: \.element.key) { i, d in
@@ -151,7 +154,7 @@ struct OnboardingView: View {
     }
 
     private var gesturePage: some View {
-        scaffold(tr("Continuer", "Continue"), { go(5) }) {
+        scaffold(tr("Continuer", "Continue"), { go(6) }) {
             heading(tr("Partage, c'est rangé", "Share, and it's sorted"),
                     tr("Dans n'importe quelle app : Partager, Nutkin. La playlist est proposée toute seule, tu la touches et c'est rangé.", "In any app: Share, Nutkin. The playlist is suggested for you, tap it and it's saved."))
             ShareDemoView(emoji: firstPlaylist.emoji, playlist: firstPlaylist.name, key: firstPlaylist.key)
@@ -160,7 +163,42 @@ struct OnboardingView: View {
     }
 
     private var globePage: some View {
-        GlobeTour { go(6) }
+        GlobeTour { go(7) }
+    }
+
+    // facultatif : où garder une copie, ou retrouver celle d'un autre appareil
+    private var backupPage: some View {
+        scaffold(tr("Continuer", "Continue"), { go(4) }) {
+            heading(tr("Retrouve tout, partout", "Find everything, everywhere"),
+                    tr("Facultatif, sans compte Nutkin : garde une copie dans ton Drive et retrouve tout sur un autre appareil.", "Optional, no Nutkin account: keep a copy in your Drive and get everything back on another device."))
+            BackupOnboarding()
+        }
+    }
+
+    // ce que l'app demanderait plus tard, demandé maintenant
+    private var allowPage: some View {
+        scaffold(tr("Continuer", "Continue"), { go(8) }) {
+            heading(tr("Une dernière chose", "One last thing"),
+                    tr("Facultatif. Tu peux changer d'avis à tout moment dans Moi.", "Optional. You can change your mind any time in Me."))
+            VStack(alignment: .leading, spacing: 10) {
+                Text("🔔 Notifications").font(.headline)
+                Text(tr("Vendredi des adresses à tester, samedi de quoi regarder.", "Places to try on Friday, something to watch on Saturday."))
+                    .font(.footnote).foregroundStyle(.secondary)
+                if notifications {
+                    Label(tr("Activées", "On"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                } else {
+                    Button(tr("Autoriser", "Allow")) {
+                        Task {
+                            notifications = await WeekendIdeas.set(true, library: store.library)
+                            if notifications { Analytics.shared.feature("weekend_ideas") }
+                        }
+                    }
+                    .buttonStyle(.glass)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16).card()
+        }
     }
 }
 
