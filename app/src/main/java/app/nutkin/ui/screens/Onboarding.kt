@@ -1,5 +1,23 @@
 package app.nutkin.ui.screens
 
+import app.nutkin.ui.components.rememberHaptics
+import app.nutkin.ui.components.softShadow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.LinearEasing
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import app.nutkin.core.tr
@@ -146,8 +164,10 @@ fun OnboardingScreen(onDone: () -> Unit, startPage: Int = 0) {
     val paywallVm = appViewModel { PaywallViewModel(it.billing) }
     var page by rememberSaveable { mutableIntStateOf(startPage) }
     var forward by remember { mutableStateOf(true) }
-    val haptics = rememberHaptics()
-    fun go(to: Int) { if (to == page) return; forward = to > page; page = to; haptics.step(); EnterGate.screenOpened() }
+    fun go(to: Int) { if (to == page) return; forward = to > page; page = to; EnterGate.screenOpened() }
+    // Google connecté dès le premier écran : la page sauvegarde n'a plus rien à demander
+    var connectedAtStart by rememberSaveable { mutableStateOf(false) }
+    fun back() { go(if (page == P.GOALS && connectedAtStart) P.ABOUT else page - 1) }
     // le globe 3D du passage « Tes lieux » se prépare hors écran quelques pages avant : il s'affiche d'emblée, net
     val warmContext = LocalContext.current
     val warmDark = !NK.light
@@ -160,7 +180,7 @@ fun OnboardingScreen(onDone: () -> Unit, startPage: Int = 0) {
         }
     }
     // Retour système : page précédente, y compris depuis l'offre (sinon on quittait l'app au milieu de l'accueil).
-    BackHandler(enabled = page in 1..P.PAYWALL) { go(page - 1) }
+    BackHandler(enabled = page in 1..P.PAYWALL) { back() }
     var finished by remember { mutableStateOf(false) }
     // « Fermer » et « achat réussi » peuvent arriver coup sur coup : on ne sort qu'une fois.
     fun finish() {
@@ -179,14 +199,17 @@ fun OnboardingScreen(onDone: () -> Unit, startPage: Int = 0) {
     // L'offre glisse comme une page (fondu), au lieu de remplacer l'écran d'un coup.
     AnimatedContent(page == P.PAYWALL, Modifier.fillMaxSize(), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) }, label = "onboarding-paywall") { paywall ->
         if (paywall) PaywallScreen(paywallVm, onClose = ::finish, onUnlocked = ::finish, from = "onboarding")
-        else OnboardingPages(vm, page, forward, ::go)
+        else OnboardingPages(vm, page, forward, ::go, ::back, connectedAtStart, { connectedAtStart = true }, ::finish)
     }
 }
 
 @Composable
-private fun OnboardingPages(vm: OnboardingViewModel, page: Int, forward: Boolean, go: (Int) -> Unit) {
+private fun OnboardingPages(
+    vm: OnboardingViewModel, page: Int, forward: Boolean, go: (Int) -> Unit, back: () -> Unit,
+    connectedAtStart: Boolean, onConnected: () -> Unit, onRestored: () -> Unit,
+) {
     Column(Modifier.fillMaxSize().background(NK.canvas)) {
-        if (page != P.WELCOME) ProgressTop(page / P.LAST.toFloat(), { go(page - 1) }, Modifier.padding(top = topBarInset() - 8.dp).padding(horizontal = 8.dp))
+        if (page != P.WELCOME) ProgressTop(page / P.LAST.toFloat(), back, Modifier.padding(top = topBarInset() - 8.dp).padding(horizontal = 8.dp))
         AnimatedContent(
             page, Modifier.weight(1f),
             transitionSpec = {
@@ -203,9 +226,9 @@ private fun OnboardingPages(vm: OnboardingViewModel, page: Int, forward: Boolean
             // page posée (transition finie) et toujours la page courante : seules ses animations en boucle tournent
             val settled = transition.currentState == transition.targetState && transition.targetState == androidx.compose.animation.EnterExitState.Visible
             when (p) {
-                P.WELCOME -> Welcome { go(P.NAME) }
+                P.WELCOME -> Welcome(vm, { go(P.NAME) }, { onConnected(); go(P.NAME) }, onRestored)
                 P.NAME -> NamePage(vm) { go(P.ABOUT) }
-                P.ABOUT -> AboutPage { go(P.SYNC) }
+                P.ABOUT -> AboutPage { go(if (connectedAtStart) P.GOALS else P.SYNC) }
                 P.SYNC -> SyncPage { go(P.GOALS) }
                 P.GOALS -> Question(
                     vm.name.ifBlank { null }?.let { tr("Qu'est-ce que tu aimes garder, $it ?", "What do you like to save, $it?") } ?: tr("Qu'est-ce que tu aimes garder ?", "What do you like to save?"),
@@ -213,7 +236,7 @@ private fun OnboardingPages(vm: OnboardingViewModel, page: Int, forward: Boolean
                     canContinue = vm.goals.isNotEmpty() || vm.customGoals.isNotEmpty(), onNext = { go(P.GESTURE) },
                 ) {
                     DefaultCollections.goals.forEachIndexed { i, d ->
-                        OptionCard(d.goal, d.key in vm.goals, { vm.toggleGoal(d.key) }, Modifier.enter(250 + i * 70, 18.dp), emoji = d.emoji, subtitle = d.hint, image = Demo.photoFor(d.key))
+                        OptionCard(d.goal, d.key in vm.goals, { vm.toggleGoal(d.key) }, Modifier.enter(250 + i * 70, 18.dp), emoji = d.emoji, subtitle = d.hint)
                     }
                     vm.customGoals.forEach { (e, n) ->
                         OptionCard(n, true, { vm.removeCustomGoal(n) }, Modifier.enter(0, 12.dp), emoji = e, subtitle = tr("Ta playlist à toi", "Your own playlist"))
@@ -342,14 +365,27 @@ private fun AddOwn(
 
 // ---------- pages ----------
 
+/** Le premier écran, le même que sur iPhone : le logo, les playlists qui se rangent autour, et Google dès maintenant. */
 @Composable
-private fun Welcome(onNext: () -> Unit) {
+private fun Welcome(vm: OnboardingViewModel, onNext: () -> Unit, onConnected: () -> Unit, onRestored: () -> Unit) {
+    val container = LocalContext.current.container
+    val backup = container.backup
+    val state by backup.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val withToken = rememberDriveToken()
+    // des trouvailles sont revenues : rien à refaire. Sinon on continue, connecté.
+    suspend fun after(ok: Boolean) {
+        if (!ok) return
+        if (container.repository.count() == 0) return onConnected()
+        container.repository.ensureCollections() // une copie venue de l'ordinateur n'a pas forcément de playlists
+        onRestored()
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) scope.launch { after(backup.restoreFile(uri)) } }
     Column(Modifier.fillMaxSize().padding(top = topInset())) {
-        // les polaroïds au milieu de l'espace libre, pas collés en haut
-        Spacer(Modifier.weight(1f))
-        WelcomeStack(Modifier.padding(horizontal = 20.dp))
-        Spacer(Modifier.weight(1f))
-        Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            EmojiHero(minOf(maxWidth, maxHeight, 300.dp))
+        }
+        Column(Modifier.padding(horizontal = 24.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             RevealText(tr("Partage. Nutkin range.", "Share it. Nutkin sorts it."), NkText.hero, NK.ink, center = true, delayMs = 250, stepMs = 120)
             Text(
                 tr("Garde ce que tu vois sur TikTok, Instagram et YouTube. Retrouve-le en un instant, et même sur une carte.", "Keep what you find on TikTok, Instagram and YouTube. Find it again in a second, even on a map."),
@@ -357,12 +393,76 @@ private fun Welcome(onNext: () -> Unit) {
             )
         }
         Column(
-            Modifier.padding(horizontal = 20.dp).padding(top = 24.dp, bottom = bottomInset()),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.padding(horizontal = 20.dp).padding(top = 20.dp, bottom = bottomInset()).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             NkButton(tr("Commencer", "Get started"), onNext, full = true, modifier = Modifier.enter(1_100, 16.dp))
-            Text(tr("Sans compte · tes trouvailles restent sur ton téléphone · sans pub", "No account · your finds stay on your phone · no ads"), style = NkText.small, color = NK.muted, textAlign = TextAlign.Center, modifier = Modifier.enter(1_250, 8.dp))
+            GoogleStartButton(Modifier.enter(1_180, 14.dp)) {
+                withToken { token ->
+                    scope.launch {
+                        val name = backup.accountFirstName(token)
+                        if (vm.name.isBlank() && name.isNotEmpty()) vm.updateName(name)
+                        after(backup.restoreDrive(token))
+                    }
+                }
+            }
+            if (state.working) Text(tr("Je retrouve tes trouvailles…", "Getting your finds back…"), style = NkText.small, color = NK.accent)
+            state.problem?.let { Text(it, style = NkText.small, color = NK.red, textAlign = TextAlign.Center) }
+            Text(
+                tr("J'ai déjà un fichier Nutkin", "I already have a Nutkin file"), style = NkText.small, color = NK.muted,
+                modifier = Modifier.clip(NkShapes.pill).clickable(role = Role.Button) { open.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }.padding(horizontal = 14.dp, vertical = 6.dp),
+            )
             LegalLinks(Modifier.enter(1_300, 0.dp))
+        }
+    }
+}
+
+@Composable
+private fun GoogleStartButton(modifier: Modifier, onClick: () -> Unit) {
+    val haptics = rememberHaptics()
+    Row(
+        modifier.fillMaxWidth().height(54.dp).clip(NkShapes.pill).background(Color.White)
+            .border(1.dp, Color(0x1F000000), NkShapes.pill)
+            .clickable(role = Role.Button) { haptics.tick(); onClick() },
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("G", style = NkText.button, color = Color(0xFF4285F4))
+        Text(tr("Continuer avec Google", "Continue with Google"), style = NkText.button, color = Color(0xFF1F1F1F))
+    }
+}
+
+private class HeroTile(val emoji: String, val x: Float, val y: Float, val angle: Float)
+
+private val heroTiles = listOf(
+    HeroTile("🍝", -0.36f, -0.28f, -10f), HeroTile("🧳", 0.34f, -0.32f, 9f), HeroTile("🍷", -0.39f, 0.12f, 7f),
+    HeroTile("🏃", 0.38f, 0.08f, -8f), HeroTile("🎵", -0.17f, 0.38f, -5f), HeroTile("💡", 0.22f, 0.36f, 11f),
+)
+
+/** La pile au centre, les playlists qui viennent se ranger autour (le même dessin que sur iPhone). */
+@Composable
+private fun EmojiHero(size: Dp) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val calm = app.nutkin.ui.components.LocalReducedMotion.current
+    val wave = if (calm) 0f else rememberInfiniteTransition(label = "hero")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(3_600, easing = LinearEasing)), label = "wave").value
+    Box(Modifier.size(size).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(size * 0.74f).clip(NkShapes.pill).background(NK.accent.copy(alpha = 0.10f)))
+        val pop by animateFloatAsState(if (shown) 1f else 0.6f, spring(0.55f, Spring.StiffnessLow), label = "logo")
+        val corner = RoundedCornerShape(size * 0.09f)
+        Image(
+            painterResource(app.nutkin.R.drawable.nk_logo), null,
+            Modifier.size(size * 0.4f).graphicsLayer { scaleX = pop; scaleY = pop }.softShadow(corner, 18.dp).clip(corner),
+        )
+        heroTiles.forEachIndexed { i, t ->
+            val p by animateFloatAsState(if (shown) 1f else 0f, tween(560, delayMillis = 150 + i * 70), label = "tile")
+            val tile = RoundedCornerShape(size * 0.06f)
+            Box(
+                Modifier.offset(x = size * t.x * p, y = size * t.y * p + (kotlin.math.sin(wave * 6.2832f + i * 1.7f) * 4f).dp)
+                    .graphicsLayer { rotationZ = t.angle * p; alpha = p }
+                    .size(size * 0.2f).softShadow(tile, 8.dp).clip(tile).background(if (NK.light) NK.white else NK.surface),
+                contentAlignment = Alignment.Center,
+            ) { Text(t.emoji, fontSize = (size.value * 0.1f).sp) }
         }
     }
 }
@@ -388,22 +488,68 @@ private fun NamePage(vm: OnboardingViewModel, onNext: () -> Unit) {
 private fun SyncPage(onNext: () -> Unit) {
     val backup = LocalContext.current.container.backup
     val state by backup.state.collectAsStateWithLifecycle()
+    val withToken = rememberDriveToken()
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) backup.useFile(uri) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) backup.useFile(uri) }
     Page(tr("Continuer", "Continue"), onNext) {
-        Heading(tr("Retrouve tout, partout", "Find everything, everywhere"), tr("Facultatif, sans compte Nutkin : garde une copie dans ton Drive et retrouve tout sur un autre appareil.", "Optional, no Nutkin account: keep a copy in your Drive and get everything back on another device."))
-        Spacer(Modifier.height(4.dp))
-        Column(Modifier.fillMaxWidth().enter(300, 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            DriveEnableButton()
-            if (state.mode == app.nutkin.data.Backup.Mode.OFF) {
-                NkButton(tr("Sauvegarder dans un fichier", "Back up to a file"), { create.launch("Nutkin.json") }, full = true, variant = ButtonVariant.Secondary)
-                NkButton(tr("J'ai déjà un fichier Nutkin", "I already have a Nutkin file"), { open.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, full = true, variant = ButtonVariant.Secondary)
+        CloudHero(Modifier.enter(150, 14.dp))
+        Heading(tr("Retrouve tout, partout", "Find everything, everywhere"), tr("Facultatif : garde une copie dans ton Drive et retrouve tout sur un autre appareil.", "Optional: keep a copy in your Drive and get everything back on another device."))
+        Spacer(Modifier.height(2.dp))
+        if (state.mode == app.nutkin.data.Backup.Mode.OFF) {
+            ChoiceRow("☁️", "Google Drive", tr("Automatique, dans un dossier caché de ton Drive", "Automatic, in a hidden folder of your Drive"), Modifier.enter(300, 14.dp)) {
+                withToken { token -> backup.connectDrive(token) }
             }
-            if (state.working) Text(tr("Synchronisation…", "Syncing…"), style = NkText.small, color = NK.accent)
-            Text(
-                tr("Tu avais déjà Nutkin ailleurs ? Connecte le même Drive et tout revient. Aucun serveur à nous ne reçoit ta copie.", "Already had Nutkin elsewhere? Connect the same Drive and everything comes back. No server of ours receives your copy."),
-                style = NkText.small, color = NK.muted,
-            )
+            ChoiceRow("📁", tr("Dans un fichier", "In a file"), tr("Sur un autre Drive, s'il apparaît dans le choix", "On another Drive, if it shows up in the picker"), Modifier.enter(370, 14.dp)) {
+                create.launch("Nutkin.json")
+            }
+            ChoiceRow("🔄", tr("J'ai déjà un fichier Nutkin", "I already have a Nutkin file"), tr("Tout revient sur ce téléphone", "Everything comes back to this phone"), Modifier.enter(440, 14.dp)) {
+                open.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+            }
+        } else {
+            val place = if (state.mode == app.nutkin.data.Backup.Mode.DRIVE) "Google Drive" else state.fileName
+            Text(tr("✓ Sauvegarde activée : $place", "✓ Backup on: $place"), style = NkText.bodyStrong, color = NK.green)
+        }
+        if (state.working) Text(tr("Synchronisation…", "Syncing…"), style = NkText.small, color = NK.accent)
+        state.problem?.let { Text(it, style = NkText.small, color = NK.red) }
+    }
+}
+
+/** 📱 ↔ ☁️ ↔ 💻 : ce que la sauvegarde relie. */
+@Composable
+private fun CloudHero(modifier: Modifier) {
+    val card = if (NK.light) NK.white else NK.surface
+    Row(
+        modifier.fillMaxWidth().padding(vertical = 6.dp).clearAndSetSemantics { },
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HeroSquare("📱", 62.dp, card)
+        Text("⇄", style = NkText.bodyStrong, color = NK.accent)
+        HeroSquare("☁️", 84.dp, NK.accent)
+        Text("⇄", style = NkText.bodyStrong, color = NK.accent)
+        HeroSquare("💻", 62.dp, card)
+    }
+}
+
+@Composable
+private fun HeroSquare(emoji: String, size: Dp, color: Color) {
+    val shape = RoundedCornerShape(size * 0.3f)
+    Box(Modifier.size(size).softShadow(shape, 8.dp).clip(shape).background(color), contentAlignment = Alignment.Center) {
+        Text(emoji, fontSize = (size.value * 0.45f).sp)
+    }
+}
+
+@Composable
+private fun ChoiceRow(emoji: String, title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit) {
+    val haptics = rememberHaptics()
+    Row(
+        modifier.fillMaxWidth().then(if (NK.light) Modifier.softShadow(NkShapes.card, 6.dp) else Modifier).clip(NkShapes.card)
+            .background(if (NK.light) NK.white else NK.surface).clickable(role = Role.Button) { haptics.tick(); onClick() }.padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(46.dp).clip(NkShapes.tile).background(if (NK.light) NK.surface else NK.paper), contentAlignment = Alignment.Center) { Text(emoji, fontSize = 22.sp) }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = NkText.bodyStrong, color = NK.ink)
+            Text(subtitle, style = NkText.small, color = NK.muted)
         }
     }
 }
@@ -420,7 +566,7 @@ private fun AllowPage(onNext: () -> Unit) {
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) turnOnNudges() }
     val askPlace = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result -> located = result.values.any { it } }
     Page(tr("Continuer", "Continue"), onNext) {
-        Heading(tr("Deux autorisations", "Two permissions"), tr("Facultatives. Tu peux changer d'avis à tout moment.", "Both optional. You can change your mind any time."))
+        Heading(tr("Une dernière chose", "One last thing"), tr("Facultatif. Tu peux changer d'avis à tout moment dans Moi.", "Optional. You can change your mind any time in Me."))
         AllowCard("🔔", tr("Notifications", "Notifications"), tr("Des idées le week-end et l'avancée de tes imports.", "Weekend ideas and the progress of your imports."), nudges, Modifier.enter(300, 14.dp)) {
             if (android.os.Build.VERSION.SDK_INT >= 33 && !has(android.Manifest.permission.POST_NOTIFICATIONS)) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             else turnOnNudges()

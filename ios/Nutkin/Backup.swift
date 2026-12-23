@@ -21,6 +21,8 @@ final class Backup {
     private(set) var fileName: String = UserDefaults.standard.string(forKey: "backupFile") ?? ""
     private(set) var lastSync: Date? = UserDefaults.standard.object(forKey: "lastSync") as? Date
     private(set) var syncing = false
+    /// Le compte relié puis les autres appareils : qui a bien écrit dans ce Drive.
+    private(set) var seen: String = UserDefaults.standard.string(forKey: "backupSeen") ?? ""
     var problem = ""
 
     @ObservationIgnored private weak var store: Store?
@@ -86,7 +88,8 @@ final class Backup {
         fileName = ""
         lastSync = nil
         problem = ""
-        for key in ["backupKind", "backupFile", "backupBookmark", "lastSync"] { UserDefaults.standard.removeObject(forKey: key) }
+        seen = ""
+        for key in ["backupKind", "backupFile", "backupBookmark", "backupSeen", "lastSync"] { UserDefaults.standard.removeObject(forKey: key) }
         Keychain.delete("google")
         try? FileManager.default.removeItem(at: stateFile)
     }
@@ -144,12 +147,20 @@ final class Backup {
         let name = "nutkin-sync-ios-\(Self.deviceID).json"
         var documents: [SyncDocument] = []
         var mine: (file: DriveFile, document: SyncDocument)?
+        var others: [String] = []
+        let names = ["android": "Android", "ios": "iPhone", "web": tr("Ordinateur", "Computer")]
         for file in try await drive.files() {
             // dossier caché à nous : un fichier abîmé est simplement remplacé
             let data = try await drive.read(file)
             let document = (try? SyncDocument.read(data)) ?? SyncDocument()
             documents.append(document)
-            if file.name == name { mine = (file, document) }
+            if file.name == name {
+                mine = (file, document)
+            } else if let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let saves = json["saves"] as? [[String: Any]] {
+                let parts = file.name.split(separator: "-")
+                let kind = parts.count > 2 ? String(parts[2]) : "?"
+                others.append("\(names[kind] ?? kind) \(saves.filter { ($0["deleted_at"] as? NSNumber) == nil }.count)")
+            }
         }
         guard kind == .drive, let merged = merge(documents) else { return }
         let new = try merged.document.data()
@@ -159,6 +170,11 @@ final class Backup {
             try await drive.create(name, new)
         }
         try remember(merged.state)
+        let email = (try? await drive.user().email) ?? ""
+        let line = others.isEmpty ? tr("Aucun autre appareil pour l'instant", "No other device yet")
+            : tr("Autres appareils : ", "Other devices: ") + others.joined(separator: " · ")
+        seen = [email, line].filter { !$0.isEmpty }.joined(separator: "\n")
+        UserDefaults.standard.set(seen, forKey: "backupSeen")
     }
 
     private func syncFile() async throws {
@@ -189,6 +205,13 @@ final class Backup {
     /// La mémoire n'avance qu'une fois l'écriture réussie : sinon on recommence, sans rien perdre.
     private func remember(_ state: SyncState) throws {
         try JSONEncoder().encode(state).write(to: stateFile, options: .atomic)
+    }
+
+    /// Prénom du compte Google ; vide si on ne l'a pas.
+    func accountFirstName() async -> String {
+        guard kind == .drive, let token = try? await access(),
+              let full = try? await GoogleDrive(access: token).user().name else { return "" }
+        return String(full.split(separator: " ").first ?? "")
     }
 
     // MARK: - outils
@@ -322,6 +345,9 @@ struct BackupSection: View {
                  ?? tr("Pas encore sauvegardé", "Not backed up yet"))
                 .font(.footnote).foregroundStyle(.secondary)
         }
+        if kind == .drive, !backup.seen.isEmpty {
+            Text(backup.seen).font(.footnote).foregroundStyle(.secondary)
+        }
         Button(tr("Synchroniser maintenant", "Sync now")) { Task { await backup.sync() } }.disabled(backup.syncing)
         Button(tr("Arrêter la sauvegarde", "Stop backing up")) { backup.disconnect() }
         if kind == .drive {
@@ -385,5 +411,30 @@ struct BackupOnboarding: View {
             .padding(16).card()
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// 📱 ↔ ☁️ ↔ 💻 : ce que la sauvegarde relie.
+struct CloudHero: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            tile("📱", 62, Theme.card)
+            arrow
+            tile("☁️", 84, Theme.accent)
+            arrow
+            tile("💻", 62, Theme.card)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 6)
+        .accessibilityHidden(true)
+    }
+
+    private var arrow: some View { Text("⇄").font(.headline).foregroundStyle(Theme.accent) }
+
+    private func tile(_ emoji: String, _ size: CGFloat, _ color: Color) -> some View {
+        Text(emoji).font(.system(size: size * 0.45))
+            .frame(width: size, height: size)
+            .background(color, in: .rect(cornerRadius: size * 0.3))
+            .shadow(color: .black.opacity(0.1), radius: 10, y: 5)
     }
 }

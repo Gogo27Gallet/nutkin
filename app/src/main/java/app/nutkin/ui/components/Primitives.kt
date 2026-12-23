@@ -150,6 +150,7 @@ fun NkButton(
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val grey = !enabled && variant == ButtonVariant.Primary
+    val haptics = rememberHaptics()
     val color by animateColorAsState(if (grey) Color(0xFFA6A6AB) else bg(variant), tween(200), label = "btn")
     val alpha by animateFloatAsState(if (enabled || grey) 1f else 0.35f, tween(200), label = "btn-alpha")
     Row(
@@ -161,7 +162,7 @@ fun NkButton(
             .focusRing(focused && enabled, size.height / 2)
             .clip(NkShapes.pill)
             .background(color)
-            .clickable(source, null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(source, null, enabled = enabled, role = Role.Button) { haptics.tick(); onClick() }
             .padding(horizontal = if (size == ButtonSize.Lg) 20.dp else 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -185,6 +186,7 @@ fun NkIconButton(
     tint: Color? = null,
 ) {
     val source = remember { MutableInteractionSource() }
+    val haptics = rememberHaptics()
     val focused by source.collectIsFocusedAsState()
     val (bg, fg) = when (style) {
         IconButtonStyle.Gray -> NK.surface to NK.ink
@@ -197,7 +199,7 @@ fun NkIconButton(
         modifier
             .size(Space.touchMin)
             .pressScale(source, 0.9f)
-            .clickable(source, null, role = Role.Button, onClick = onClick)
+            .clickable(source, null, role = Role.Button) { haptics.tick(); onClick() }
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
@@ -334,6 +336,7 @@ fun OptionCard(
             if (subtitle != null) Text(subtitle, style = NkText.small, color = NK.muted)
         }
         Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+            if (!selected) Box(Modifier.size(22.dp).border(1.5.dp, NK.muted.copy(alpha = 0.6f), NkShapes.pill))
             Box(Modifier.size(26.dp).graphicsLayer { scaleX = check; scaleY = check; alpha = check }.clip(NkShapes.pill).background(NK.accent), contentAlignment = Alignment.Center) {
                 NkIcon("check", size = 16.dp, tint = NK.white)
             }
@@ -412,9 +415,9 @@ fun NkTopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier
 fun ProgressTop(progress: Float, onBack: () -> Unit, modifier: Modifier = Modifier, showBack: Boolean = true) {
     val p by animateFloatAsState(progress.coerceIn(0f, 1f), spring(0.82f, Spring.StiffnessVeryLow), label = "progress")
     Row(modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp)) { if (showBack) NkIconButton("arrow_back", tr("Retour", "Back"), onBack, style = IconButtonStyle.Plain) }
+        Box(Modifier.size(48.dp)) { if (showBack) NkIconButton("arrow_back", tr("Retour", "Back"), onBack, style = IconButtonStyle.White) }
         Box(Modifier.weight(1f).height(4.dp).clip(NkShapes.pill).background(NK.surfaceDeep)) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(p).clip(NkShapes.pill).background(NK.ink))
+            Box(Modifier.fillMaxHeight().fillMaxWidth(p).clip(NkShapes.pill).background(NK.accent))
         }
         Spacer(Modifier.width(48.dp))
     }

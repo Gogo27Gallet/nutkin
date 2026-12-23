@@ -38,6 +38,11 @@ final class Store {
     /// Écritures sur le disque dans l'ordre, hors du fil principal : une grosse bibliothèque ne fait plus saccader.
     @ObservationIgnored private let disk = DispatchQueue(label: "app.nutkin.disk", qos: .utility)
 
+    /// Après une restauration : une copie venue de l'ordinateur n'a pas forcément de playlists.
+    func ensurePlaylists() {
+        if library.playlists.isEmpty { library.ensurePlaylists(chosen: []) }
+    }
+
     init() {
         Shared.applyLanguage()
         file = Shared.folder.appendingPathComponent("library.json")

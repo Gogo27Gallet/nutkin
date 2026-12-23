@@ -617,6 +617,10 @@ private fun BackupGroup(modifier: Modifier) {
                 danger = true, last = true, onClick = { erasing = true },
             )
         }
+        if (drive && state.seen.isNotBlank()) Text(
+            state.seen, style = NkText.small, color = NK.muted,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
+        )
         val text = if (state.working) tr("Synchronisation…", "Syncing…") else state.problem
         if (text != null) Text(text, style = NkText.small, color = if (state.working) NK.accent else NK.red, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
     }
@@ -652,21 +656,4 @@ internal fun rememberDriveToken(): ((String) -> Unit) -> Unit {
                 backup.stopped(tr("Google Drive n'est pas encore activé pour Nutkin.", "Google Drive isn't enabled for Nutkin yet."))
             }
     }
-}
-
-/** « Sauvegarder sur Google Drive » : un tap (onboarding). */
-@Composable
-internal fun DriveEnableButton() {
-    val context = LocalContext.current
-    val backup = context.container.backup
-    val state by backup.state.collectAsStateWithLifecycle()
-    val withToken = rememberDriveToken()
-    if (state.mode != app.nutkin.data.Backup.Mode.OFF) {
-        Text(tr("✓ Sauvegarde activée", "✓ Backup on"), style = NkText.bodyStrong, color = NK.green)
-    } else {
-        NkButton(tr("Sauvegarder sur Google Drive", "Back up to Google Drive"), {
-            withToken { t -> backup.connectDrive(t) }
-        }, full = true, variant = ButtonVariant.Secondary, icon = "save_alt")
-    }
-    state.problem?.let { Text(it, style = NkText.small, color = NK.red) }
 }

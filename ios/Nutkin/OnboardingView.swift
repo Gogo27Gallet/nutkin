@@ -1,11 +1,18 @@
+import AuthenticationServices
 import NutkinCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct OwnGoal: Hashable { let emoji: String; let name: String }
 
 /// Les étapes d'Android : bienvenue, prénom, provenance et statistiques, envies, geste, globe, préparation, offre.
 struct OnboardingView: View {
     @Environment(Store.self) private var store
+    @Environment(Backup.self) private var backup
+    @Environment(\.webAuthenticationSession) private var web
+    @State private var pickingFile = false
+    /// Google connecté dès le premier écran : la page sauvegarde n'a plus rien à demander.
+    @State private var connected = false
     @State private var page = Shot.name == "onboardinggoals" ? 4 : Shot.name == "onboardinggesture" ? 5 : Shot.name == "onboardingsetup" ? 8 : 0
     @State private var forward = true
     @State private var name = ""
@@ -20,7 +27,7 @@ struct OnboardingView: View {
         VStack(spacing: 0) {
             if page > 0 {
                 HStack(spacing: 12) {
-                    Button { go(page - 1) } label: { Image(systemName: "chevron.left").font(.headline).frame(width: 44, height: 44) }
+                    Button { go(page == 4 && connected ? 2 : page - 1) } label: { Image(systemName: "chevron.left").font(.headline).frame(width: 44, height: 44) }
                         .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle)
                         .accessibilityLabel(tr("Retour", "Back"))
                     ProgressView(value: Double(page), total: Double(last)).tint(Theme.accent)
@@ -31,7 +38,7 @@ struct OnboardingView: View {
                 switch page {
                 case 0: welcome
                 case 1: namePage
-                case 2: AboutPage { go(3) }
+                case 2: AboutPage { go(connected ? 4 : 3) }
                 case 3: backupPage
                 case 4: goalsPage
                 case 5: gesturePage
@@ -92,21 +99,71 @@ struct OnboardingView: View {
     // MARK: - pages
 
     private var welcome: some View {
-        VStack(spacing: 14) {
-            Spacer()
-            EmojiHero()
-            Spacer()
-            Text(tr("Partage. Nutkin range.", "Share it. Nutkin sorts it."))
-                .font(.system(size: 36, weight: .bold, design: .serif)).multilineTextAlignment(.center)
-            Text(tr("Garde ce que tu vois sur TikTok, Instagram et YouTube. Retrouve-le en un instant, et même sur une carte.",
-                    "Keep what you find on TikTok, Instagram and YouTube. Find it again in a second, even on a map."))
-                .multilineTextAlignment(.center).foregroundStyle(.secondary)
-            PrimaryButton(tr("Commencer", "Get started")) { go(1) }.padding(.horizontal, -20).padding(.top, 8)
-            Text(tr("Sans compte · tes trouvailles restent sur ton téléphone · sans pub", "No account · your finds stay on your phone · no ads"))
-                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            LegalLinks()
+        GeometryReader { geo in
+            VStack(spacing: 12) {
+                Spacer(minLength: 0)
+                EmojiHero(size: min(300, max(150, geo.size.height - 480)))
+                Spacer(minLength: 0)
+                Text(tr("Partage. Nutkin range.", "Share it. Nutkin sorts it."))
+                    .font(.system(size: 36, weight: .bold, design: .serif)).multilineTextAlignment(.center)
+                Text(tr("Garde ce que tu vois sur TikTok, Instagram et YouTube. Retrouve-le en un instant, et même sur une carte.",
+                        "Keep what you find on TikTok, Instagram and YouTube. Find it again in a second, even on a map."))
+                    .multilineTextAlignment(.center).foregroundStyle(.secondary)
+                PrimaryButton(tr("Commencer", "Get started")) { go(1) }.padding(.horizontal, -20).padding(.top, 8).padding(.bottom, -8)
+                if Backup.google != nil { googleButton }
+                if backup.syncing { ProgressView(tr("Je retrouve tes trouvailles…", "Getting your finds back…")).font(.footnote) }
+                if !backup.problem.isEmpty { Text(backup.problem).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center) }
+                Button(tr("J'ai déjà un fichier Nutkin", "I already have a Nutkin file")) { pickingFile = true }
+                    .font(.footnote).foregroundStyle(.secondary).buttonStyle(.plain)
+                    .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.json]) { result in
+                        if case .success(let url) = result { Task { await startWithFile(url) } }
+                    }
+                LegalLinks()
+            }
+            .padding(.horizontal, 20).padding(.bottom, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.horizontal, 20).padding(.bottom, 8)
+    }
+
+    private var googleButton: some View {
+        Button { Task { await startWithGoogle() } } label: {
+            HStack(spacing: 10) {
+                Text("G").font(.headline).foregroundStyle(Color(red: 0.26, green: 0.52, blue: 0.96))
+                Text(tr("Continuer avec Google", "Continue with Google")).font(.headline).foregroundStyle(Color.black)
+            }
+            .frame(maxWidth: .infinity).frame(height: 54)
+            .background(Color.white, in: .capsule)
+            .overlay(Capsule().stroke(Color.black.opacity(0.12)))
+            .contentShape(.capsule)
+        }
+        .buttonStyle(PressStyle())
+        .disabled(backup.syncing)
+    }
+
+    // ce qui existe déjà revient et on ne refait rien ; sinon on continue, connecté
+    private func startWithGoogle() async {
+        await backup.connectDrive(web)
+        guard backup.kind == .drive, backup.problem.isEmpty else { return }
+        let first = await backup.accountFirstName()
+        if name.isEmpty, !first.isEmpty { name = first; store.firstName = first }
+        await afterRestore()
+    }
+
+    private func startWithFile(_ url: URL) async {
+        await backup.useFile(url)
+        guard backup.kind == .file, backup.problem.isEmpty else { return }
+        await afterRestore()
+    }
+
+    private func afterRestore() async {
+        while backup.syncing { try? await Task.sleep(for: .milliseconds(200)) }
+        if store.library.saves.contains(where: { !$0.isExample }) {
+            store.ensurePlaylists()
+            store.onboarded = true
+        } else {
+            connected = true
+            go(1)
+        }
     }
 
     private var namePage: some View {
@@ -169,8 +226,9 @@ struct OnboardingView: View {
     // facultatif : où garder une copie, ou retrouver celle d'un autre appareil
     private var backupPage: some View {
         scaffold(tr("Continuer", "Continue"), { go(4) }) {
+            CloudHero()
             heading(tr("Retrouve tout, partout", "Find everything, everywhere"),
-                    tr("Facultatif, sans compte Nutkin : garde une copie dans ton Drive et retrouve tout sur un autre appareil.", "Optional, no Nutkin account: keep a copy in your Drive and get everything back on another device."))
+                    tr("Facultatif : garde une copie dans ton Drive et retrouve tout sur un autre appareil.", "Optional: keep a copy in your Drive and get everything back on another device."))
             BackupOnboarding()
         }
     }

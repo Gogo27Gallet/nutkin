@@ -51,7 +51,7 @@ class Backup(
 ) {
     enum class Mode { OFF, DRIVE, FILE }
 
-    data class State(val mode: Mode, val fileName: String, val lastAt: Long, val working: Boolean = false, val problem: String? = null)
+    data class State(val mode: Mode, val fileName: String, val lastAt: Long, val working: Boolean = false, val problem: String? = null, val seen: String = "")
 
     private val sp = context.getSharedPreferences("drive", Context.MODE_PRIVATE)
 
@@ -60,7 +60,7 @@ class Backup(
         get() = runCatching { Mode.valueOf(sp.getString("mode", null) ?: if (sp.getBoolean("enabled", false)) "DRIVE" else "OFF") }.getOrDefault(Mode.OFF)
         set(v) { sp.edit().putString("mode", v.name).apply() }
 
-    private val _state = MutableStateFlow(State(mode, sp.getString("name", "").orEmpty(), sp.getLong("last", 0L)))
+    private val _state = MutableStateFlow(State(mode, sp.getString("name", "").orEmpty(), sp.getLong("last", 0L), seen = sp.getString("seen", "").orEmpty()))
     val state: StateFlow<State> = _state.asStateFlow()
     private val mutex = Mutex()
     private var pending: Job? = null
@@ -96,6 +96,28 @@ class Backup(
 
     /** Un fichier créé ou choisi dans le sélecteur du téléphone. */
     fun useFile(uri: Uri) {
+        pick(uri)
+        scope.launch { syncNow() }
+    }
+
+    /** À l'accueil : connecte Google Drive et attend que tout soit rapatrié. */
+    suspend fun restoreDrive(token: String): Boolean {
+        choose(Mode.DRIVE, "")
+        Analytics.feature("drive_backup")
+        return syncNow(token) && mode == Mode.DRIVE
+    }
+
+    /** À l'accueil : reprend un fichier Nutkin et attend qu'il soit lu. */
+    suspend fun restoreFile(uri: Uri): Boolean {
+        pick(uri)
+        return syncNow() && mode == Mode.FILE
+    }
+
+    /** Prénom du compte Google, pour ne pas le redemander ; vide si on ne l'a pas. */
+    suspend fun accountFirstName(token: String): String =
+        runCatching { DriveStore(http, token, deviceId).user().optString("displayName").trim().substringBefore(' ') }.getOrDefault("")
+
+    private fun pick(uri: Uri) {
         runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
         val name = runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
@@ -103,12 +125,21 @@ class Backup(
         sp.edit().putString("uri", uri.toString()).apply()
         choose(Mode.FILE, name)
         Analytics.feature("file_backup")
-        scope.launch { syncNow() }
+    }
+
+    /** Le compte relié puis les autres appareils : pour voir d'un coup d'œil qui est bien arrivé. */
+    private suspend fun describe(store: DriveStore): String {
+        val email = runCatching { store.user().optString("emailAddress") }.getOrDefault("")
+        val names = mapOf("android" to "Android", "ios" to "iPhone", "web" to tr("Ordinateur", "Computer"))
+        val others = store.seen.joinToString(" · ") { (kind, count) -> "${names[kind] ?: kind} $count" }
+        val line = if (others.isEmpty()) tr("Aucun autre appareil pour l'instant", "No other device yet")
+        else tr("Autres appareils : $others", "Other devices: $others")
+        return listOf(email, line).filter { it.isNotBlank() }.joinToString("\n")
     }
 
     private fun choose(m: Mode, name: String) {
         mode = m
-        sp.edit().putString("name", name).putLong("last", 0L).apply()
+        sp.edit().putString("name", name).putLong("last", 0L).remove("seen").apply()
         _state.value = State(m, name, 0L)
         schedule()
     }
@@ -117,7 +148,7 @@ class Backup(
     fun disconnect(problem: String? = null) {
         pending?.cancel()
         mode = Mode.OFF
-        sp.edit().remove("uri").remove("name").remove("last").remove("enabled").apply()
+        sp.edit().remove("uri").remove("name").remove("last").remove("enabled").remove("seen").apply()
         runCatching { WorkManager.getInstance(context).cancelUniqueWork(WORK) }
         _state.value = State(Mode.OFF, "", 0L, problem = problem)
     }
@@ -160,8 +191,9 @@ class Backup(
             val report = SyncEngine(db, prefs, DocBackend(store)).run()
             report.newSaveIds.forEach { repo.scheduleEnrich(it) }
             val now = System.currentTimeMillis()
-            sp.edit().putLong("last", now).apply()
-            _state.update { it.copy(working = false, problem = null, lastAt = now) }
+            val seen = (store as? DriveStore)?.let { it.announce(); describe(it) }.orEmpty()
+            sp.edit().putLong("last", now).putString("seen", seen).apply()
+            _state.update { it.copy(working = false, problem = null, lastAt = now, seen = seen) }
             true
         } catch (e: NotNutkin) {
             disconnect(tr("Ce fichier n'est pas une sauvegarde Nutkin : je n'y ai pas touché.", "That file isn't a Nutkin backup: I left it untouched."))

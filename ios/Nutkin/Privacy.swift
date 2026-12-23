@@ -17,24 +17,21 @@ struct LegalLinks: View {
     }
 }
 
-/// Les deux réponses ont la même taille et le même poids : refuser est aussi facile qu'accepter.
 private struct ConsentAnswers: View {
     let answer: (Bool) -> Void
     var body: some View {
-        HStack(spacing: 10) {
-            button(tr("Non merci", "No thanks"), Color.black) { answer(false) }
-            button(tr("D'accord", "OK"), Theme.accent) { answer(true) }
+        VStack(spacing: 4) {
+            PrimaryButton(tr("D'accord", "OK")) { answer(true) }.padding(.horizontal, -20).padding(.bottom, -8)
+            Button { answer(false) } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "square")
+                    Text(tr("Continuer sans statistiques", "Continue without statistics"))
+                }
+                .font(.footnote).foregroundStyle(.secondary)
+                .padding(.vertical, 10).padding(.horizontal, 16).contentShape(.rect)
+            }
+            .buttonStyle(PressStyle())
         }
-    }
-
-    private func button(_ title: String, _ color: Color, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(.headline).foregroundStyle(.white)
-                .frame(maxWidth: .infinity).frame(height: 56)
-                .background(color, in: .capsule)
-                .overlay(Capsule().stroke(.white.opacity(0.25)))
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -111,6 +108,6 @@ struct ConsentSheet: View {
             ConsentAnswers { Analytics.shared.setConsent($0); dismiss() }
         }
         .padding(24)
-        .presentationDetents([.height(320)])
+        .presentationDetents([.height(360)])
     }
 }

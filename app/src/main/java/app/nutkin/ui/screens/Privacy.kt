@@ -1,5 +1,9 @@
 package app.nutkin.ui.screens
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -49,9 +53,15 @@ internal fun LegalLinks(modifier: Modifier = Modifier) {
 /** Les deux réponses ont la même taille et le même poids : refuser est aussi facile qu'accepter. */
 @Composable
 private fun ConsentAnswers(onAnswer: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        NkButton(tr("Non merci", "No thanks"), { onAnswer(false) }, Modifier.weight(1f), variant = ButtonVariant.Black)
-        NkButton(tr("D'accord", "OK"), { onAnswer(true) }, Modifier.weight(1f))
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        NkButton(tr("D'accord", "OK"), { onAnswer(true) }, full = true)
+        Row(
+            Modifier.clip(NkShapes.pill).clickable(role = Role.Button) { onAnswer(false) }.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.size(14.dp).border(1.5.dp, NK.muted, RoundedCornerShape(4.dp)))
+            Text(tr("Continuer sans statistiques", "Continue without statistics"), style = NkText.small, color = NK.muted)
+        }
     }
 }
 

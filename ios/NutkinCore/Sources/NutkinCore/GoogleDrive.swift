@@ -110,6 +110,14 @@ public struct GoogleDrive: Sendable {
         _ = try await call("DELETE", "https://www.googleapis.com/drive/v3/files/\(file.id)")
     }
 
+    /// Le compte Google relié : nom (pour saluer sans le redemander) et adresse.
+    public func user() async throws -> (name: String, email: String) {
+        let data = try await call("GET", "https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress)")
+        let j = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let user = j?["user"] as? [String: Any]
+        return (user?["displayName"] as? String ?? "", user?["emailAddress"] as? String ?? "")
+    }
+
     private func call(_ method: String, _ url: String, _ body: Data? = nil, _ type: String? = nil) async throws -> Data {
         guard let u = URL(string: url) else { throw DriveError(code: 0) }
         var r = URLRequest(url: u, timeoutInterval: 30)

@@ -86,8 +86,9 @@ class DocBackend(private val store: DocStore) : SyncBackend {
     override suspend fun pushCollections(items: List<RemoteCollection>) =
         push(doc().collections, items.map { it.uid to SupabaseBackend.row(it) })
 
+    // les exemples restent sur le téléphone, comme sur iPhone : ailleurs ils passeraient pour de vraies trouvailles
     override suspend fun pushSaves(items: List<RemoteSave>) =
-        push(doc().saves, items.map { it.uid to SupabaseBackend.row(it) })
+        push(doc().saves, items.filterNot { it.url.startsWith(app.nutkin.ui.Examples.PREFIX) }.map { it.uid to SupabaseBackend.row(it) })
 
     private suspend fun push(into: LinkedHashMap<String, JSONObject>, rows: List<Pair<String, JSONObject>>) {
         var changed = false
@@ -114,6 +115,10 @@ class DriveStore(private val http: OkHttpClient, private val token: String, devi
     private val name = "nutkin-sync-android-$deviceId.json"
     private var mine: String? = null
 
+    /** Les autres appareils qui ont écrit dans ce Drive : « android », « ios » ou « web », et leur nombre de trouvailles. */
+    var seen: List<Pair<String, Int>> = emptyList()
+        private set
+
     /** (identifiant, nom) des fichiers de synchro de tous les appareils. */
     private fun files(): List<Pair<String, String>> {
         val json = JSONObject(call("GET", "$API/files?spaces=appDataFolder&pageSize=100&fields=files(id,name)"))
@@ -125,12 +130,17 @@ class DriveStore(private val http: OkHttpClient, private val token: String, devi
 
     override suspend fun read(): SyncDoc = withContext(Dispatchers.IO) {
         val all = SyncDoc()
+        val devices = ArrayList<Pair<String, Int>>()
         for ((id, fileName) in files()) {
             val text = call("GET", "$API/files/$id?alt=media")
             // dossier caché à nous : un fichier abîmé est simplement ignoré
-            runCatching { SyncDoc.parse(text) }.getOrNull()?.let(all::absorb)
+            runCatching { SyncDoc.parse(text) }.getOrNull()?.let { doc ->
+                all.absorb(doc)
+                if (fileName != name) devices += fileName.split("-").getOrElse(2) { "?" } to doc.saves.values.count { it.isNull("deleted_at") }
+            }
             if (fileName == name) mine = id
         }
+        seen = devices
         all
     }
 
@@ -147,6 +157,16 @@ class DriveStore(private val http: OkHttpClient, private val token: String, devi
             mine = JSONObject(made).optString("id").ifBlank { null }
         }
         Unit
+    }
+
+    /** Même sans rien à envoyer, les autres appareils doivent voir que celui-ci est là. */
+    suspend fun announce() {
+        if (mine == null) write(SyncDoc().text())
+    }
+
+    /** Le compte Google relié : « displayName » et « emailAddress ». */
+    suspend fun user(): JSONObject = withContext(Dispatchers.IO) {
+        JSONObject(call("GET", "$API/about?fields=user(displayName,emailAddress)")).optJSONObject("user") ?: JSONObject()
     }
 
     /** Efface la copie de tous les appareils. */
