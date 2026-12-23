@@ -442,7 +442,7 @@ private val heroTiles = listOf(
 
 /** La pile au centre, les playlists qui viennent se ranger autour (le même dessin que sur iPhone). */
 @Composable
-private fun EmojiHero(size: Dp) {
+internal fun EmojiHero(size: Dp) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val calm = app.nutkin.ui.components.LocalReducedMotion.current
@@ -548,7 +548,7 @@ private fun ChoiceRow(emoji: String, title: String, subtitle: String, modifier: 
             .background(if (NK.light) NK.white else NK.surface).clickable(role = Role.Button) { haptics.tick(); onClick() }.padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(46.dp).clip(NkShapes.tile).background(if (NK.light) NK.surface else NK.paper), contentAlignment = Alignment.Center) { Text(emoji, fontSize = 22.sp) }
+        Text(emoji, fontSize = 22.sp)
         Column(Modifier.weight(1f)) {
             Text(title, style = NkText.bodyStrong, color = NK.ink)
             Text(subtitle, style = NkText.small, color = NK.muted)

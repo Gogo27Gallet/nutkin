@@ -404,7 +404,7 @@ private fun PlaylistTile(pl: Pl, count: Int, pulse: () -> Float, frame: () -> Lo
     Box(
         modifier.height(104.dp)
             .graphicsLayer { frame(); val p = pulse(); scaleX = 1f + 0.07f * p; scaleY = 1f + 0.07f * p }
-            .clip(RoundedCornerShape(20.dp)).background(NK.surface)
+            .clip(RoundedCornerShape(20.dp)).background(if (NK.light) NK.white else NK.surface)
             .border(2.dp, NK.accent.copy(alpha = 0.0f), RoundedCornerShape(20.dp))
             .padding(12.dp),
     ) {

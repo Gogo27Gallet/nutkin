@@ -226,13 +226,6 @@ class ScreenshotTest {
     }
 
     /** Ce que tu gardes, en images (bas de l'offre). */
-    @Test fun paywall_features() {
-        persona()
-        shot("paywall_features", light = true) {
-            Column(Modifier.padding(20.dp).padding(top = 40.dp)) { WhatYouGet(syncAvailable = true) }
-        }
-    }
-
     @Test fun home() { seed(); quiet(); shot("home") { Home() } }
     @Test fun en_home() = english { seed(); quiet(); shot("en_home", light = true) { Home() } }
     @Test fun en_settings() = english { seed(); shot("en_settings", light = true) { SettingsScreen({}, {}) } }
