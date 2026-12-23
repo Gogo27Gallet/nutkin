@@ -21,5 +21,5 @@ s'affiche dans le message d'erreur si elle manque).
   contenu de `dist/nutkin-firefox.zip` (dézippé). Disparaît à la fermeture de Firefox.
 
 ## Publier
-`python3 package.py`, puis envoyer `dist/nutkin-chrome.zip` au Chrome Web Store (5 $ une fois) et
+`python3 package.py`, puis envoyer `dist/nutkin-chrome-boutique.zip` au Chrome Web Store (5 $ une fois) et
 `dist/nutkin-firefox.zip` sur addons.mozilla.org (gratuit).

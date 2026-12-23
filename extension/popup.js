@@ -40,6 +40,11 @@ async function show() {
   const [tab] = await N.api.tabs.query({ active: true, currentWindow: true });
   page = await read(tab);
   $("page").textContent = page.title || page.url;
+  if (/^https?:/i.test(page.image || "")) {
+    $("thumb").onerror = () => $("thumb").classList.add("hidden");
+    $("thumb").src = page.image;
+    $("thumb").classList.remove("hidden");
+  }
   const inbox = new Option(N.tr("📥 En vrac", "📥 Unsorted"), "default-inbox");
   $("playlist").replaceChildren(inbox);
   try {

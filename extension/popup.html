@@ -1,10 +1,14 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="style.css"></head>
 <body class="popup">
-<div class="row"><h1>Nutkin</h1><button id="library" class="plain hidden"></button></div>
-<section id="login" class="stack hidden"><p id="why" class="muted"></p><button id="connect" class="primary"></button></section>
+<header class="row" style="margin-bottom:12px"><div class="brand"><img src="icons/128.png" alt=""><h1>Nutkin</h1></div><button id="library" class="plain hidden"></button></header>
+<section id="login" class="stack hidden">
+  <div class="hero" aria-hidden="true"><span>📱</span><i>⇄</i><span class="cloud">☁️</span><i>⇄</i><span>💻</span></div>
+  <p id="why"></p>
+  <button id="connect" class="primary"></button>
+</section>
 <section id="save" class="stack hidden">
-  <div id="page" class="muted"></div>
+  <div id="preview"><img id="thumb" class="hidden" alt="" referrerpolicy="no-referrer"><div id="page"></div></div>
   <select id="playlist"></select>
   <textarea id="note" rows="2"></textarea>
   <button id="go" class="primary"></button>
