@@ -62,6 +62,9 @@ class MainActivity : ComponentActivity() {
         if (i.action == app.nutkin.data.Connectors.ACTION_OPEN_IMPORT) {
             ImportNav.pending.value = true; setIntent(Intent(this, MainActivity::class.java)); return
         }
+        if (i.action == Intent.ACTION_VIEW && i.data?.scheme == "nutkin" && i.data?.host == "auth") {
+            c.sync.finishSignIn(i.data!!); setIntent(Intent(this, MainActivity::class.java)); return
+        }
         if (i.action == Intent.ACTION_VIEW && i.data?.scheme == "nutkin") {
             c.connectors.handleCallback(i.data!!)
             ImportNav.pending.value = true; setIntent(Intent(this, MainActivity::class.java)); return

@@ -158,7 +158,8 @@ fun PlaylistShareSheet(collectionId: Long, onDismiss: () -> Unit, preview: Share
         ShareOption("💬", tr("Envoyer la liste", "Send the list"), tr("Un message lisible partout : titres, liens et lieux", "A message that reads anywhere: titles, links and places"), Modifier.enter(40, 10.dp)) {
             PlaylistSharing.sendText(context, p.name, PlaylistSharing.text(p)); onDismiss()
         }
-        if (sync.enabled && syncState.signedIn()) {
+        // pas de lien public tant que sa page n'est pas en ligne (SHARE_BASE_URL)
+        if (app.nutkin.BuildConfig.SHARE_BASE_URL.isNotBlank() && sync.enabled && syncState.signedIn()) {
             PublicLinkOption(link, Modifier.enter(80, 10.dp), onCreate = {
                 link = LinkState.Loading
                 scope.launch {

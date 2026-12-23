@@ -1,6 +1,11 @@
 import Foundation
 import NutkinCore
 
+/// Version installée hors de l'App Store (Sideloadly, Xcode) : un profil est embarqué. Celle de l'App Store n'en a pas.
+enum Build {
+    static let testing = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision") != nil
+}
+
 /// Ce que l'app et sa feuille de partage mettent en commun (groupe d'apps).
 enum Shared {
     static let group: String = {
@@ -59,7 +64,7 @@ enum Shared {
         L10n.french = defaults.string(forKey: "language").map { $0 == "fr" } ?? system
     }
 
-    static var limitOff: Bool { defaults.bool(forKey: "limitOff") }
+    static var limitOff: Bool { Build.testing && defaults.bool(forKey: "limitOff") }
 
     /// Clé ajoutée à l'application au moment de la fabriquer (jamais dans le dépôt).
     static let builtInKey = Veil.reveal(text("index", "dat"))

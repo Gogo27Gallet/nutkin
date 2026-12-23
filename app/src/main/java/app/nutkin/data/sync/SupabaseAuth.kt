@@ -43,6 +43,39 @@ class SupabaseAuth(
         (r.optJSONObject("user")?.optString("email")?.takeIf { it.isNotBlank() } ?: email)?.let { prefs.syncEmail = it }
     }
 
+    /** Les façons de se connecter activées sur le serveur (« email », « google », « apple »). */
+    suspend fun providers(): Set<String> = withContext(Dispatchers.IO) {
+        val req = Request.Builder().url(baseUrl.trimEnd('/') + "/auth/v1/settings").header("apikey", anonKey).build()
+        http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) throw SyncException("settings", resp.code)
+            val external = JSONObject(resp.body?.string().orEmpty()).optJSONObject("external") ?: JSONObject()
+            external.keys().asSequence().filter { external.optBoolean(it) }.toSet()
+        }
+    }
+
+    /** Connexion Google ou Apple par le navigateur (PKCE) : l'adresse à ouvrir, le secret reste ici. */
+    fun browserUrl(provider: String): String {
+        val random = ByteArray(48).also { java.security.SecureRandom().nextBytes(it) }
+        val verifier = base64Url(random)
+        prefs.syncVerifier = verifier
+        val challenge = base64Url(java.security.MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
+        return baseUrl.trimEnd('/') + "/auth/v1/authorize?provider=" + provider +
+            "&redirect_to=" + java.net.URLEncoder.encode(REDIRECT, "UTF-8") +
+            "&code_challenge=" + challenge + "&code_challenge_method=s256"
+    }
+
+    suspend fun exchange(code: String) {
+        val r = post("/auth/v1/token?grant_type=pkce", JSONObject().put("auth_code", code).put("code_verifier", prefs.syncVerifier), null)
+        store(r)
+        prefs.syncVerifier = ""
+        prefs.syncEmail = r.optJSONObject("user")?.optString("email").orEmpty()
+    }
+
+    /** Supprime le compte et tout ce qu'il contient sur le serveur (fonction `delete_account` du schéma). */
+    suspend fun deleteAccount() {
+        post("/rest/v1/rpc/delete_account", JSONObject(), token())
+    }
+
     /** Jeton d'accès valable, rafraîchi si besoin. */
     suspend fun token(): String {
         if (prefs.syncRefreshToken.isBlank()) throw SyncException(tr("Pas connecté", "Not signed in"))
@@ -53,6 +86,9 @@ class SupabaseAuth(
     }
 
     fun signOut() = prefs.clearSyncSession()
+
+    private fun base64Url(bytes: ByteArray) =
+        android.util.Base64.encodeToString(bytes, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
 
     private fun store(r: JSONObject) {
         prefs.syncAccessToken = r.getString("access_token")
@@ -74,5 +110,9 @@ class SupabaseAuth(
             }
             if (text.isBlank()) JSONObject() else JSONObject(text)
         }
+    }
+
+    companion object {
+        const val REDIRECT = "nutkin://auth"
     }
 }

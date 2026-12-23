@@ -7,11 +7,12 @@ import UIKit
 struct MeView: View {
     @Environment(Store.self) private var store
     @Environment(Pro.self) private var pro
+    @Environment(Account.self) private var account
     @AppStorage("dailyReminder") private var reminder = false
     @AppStorage("weekendIdeas") private var weekend = false
     @State private var enteringCode = false
     @State private var draftCode = ""
-    @AppStorage("devMode") private var devMode = true
+    @AppStorage("devMode") private var devMode = false
     @AppStorage("theme") private var theme = "system"
     @AppStorage("checklistDismissed") private var checklistDismissed = false
     @AppStorage("importHidden") private var importHidden = false
@@ -36,6 +37,7 @@ struct MeView: View {
             ScrollViewReader { proxy in
             List {
                 summary
+                AccountSection()
                 looks
                 sharing
                 intelligence
@@ -80,11 +82,12 @@ struct MeView: View {
                     checklistDismissed = false; importHidden = false; rediscovered = ""
                     weekend = false
                     Analytics.shared.reset()
+                    account.signOut()
                     store.wipe()
                     Task { _ = await WeekendIdeas.set(false, library: store.library) }
                 }
             } message: {
-                Text(tr("Trouvailles, playlists et lieux seront effacés de ce téléphone. Impossible de revenir en arrière.", "Finds, playlists and places will be erased from this phone. This can't be undone."))
+                Text(tr("Trouvailles, playlists et lieux seront effacés de ce téléphone, et tu seras déconnecté. Ton compte et tes autres appareils ne bougent pas.", "Finds, playlists and places will be erased from this phone, and you'll be signed out. Your account and other devices are not touched."))
             }
         }
     }
@@ -138,6 +141,7 @@ struct MeView: View {
     }
 
     @ViewBuilder private var intelligence: some View {
+        if Build.testing || !store.aiKey.isEmpty {
         Section {
             if store.aiKey.isEmpty {
                 SecureField(tr("Colle ta clé OpenRouter", "Paste your OpenRouter key"), text: $draftKey)
@@ -155,7 +159,7 @@ struct MeView: View {
             } else {
                 row("✨", tr("Tester l'IA", "Test the AI"), tr("Une requête d'essai", "A test request")) { test() }
                 row("📥", tr("Ranger « En vrac » avec l'IA", "Sort “Unsorted” with AI"), tr("Elle relit ce qui n'a pas trouvé sa place", "It rereads what hasn't found its place")) { sortInbox() }
-                if store.aiKey != Shared.builtInKey {
+                if Build.testing && store.aiKey != Shared.builtInKey {
                     row("🔑", tr("Retirer la clé", "Remove the key"), tr("Retour au tri par mots, sur le téléphone", "Back to on-phone keyword sorting")) { store.aiKey = "" }
                 }
             }
@@ -166,6 +170,7 @@ struct MeView: View {
             Text(!store.aiProblem.isEmpty ? store.aiProblem
                  : store.aiKey.isEmpty ? tr("Sans clé, Nutkin trie avec ses mots-clés, sur le téléphone. La clé reste sur ton iPhone.", "Without a key, Nutkin sorts with keywords, on the phone. The key stays on your iPhone.")
                  : tr("IA activée. Le texte de chaque vidéo est envoyé à OpenRouter pour choisir la playlist.", "AI on. Each video's text is sent to OpenRouter to pick the playlist."))
+        }
         }
     }
 
@@ -199,8 +204,8 @@ struct MeView: View {
                 checklistDismissed = false; importHidden = false; rediscovered = ""
                 message = tr("Les astuces reviendront au bon endroit.", "Tips will come back in the right places.")
             }
-            ShareLink(item: tr("Je range les vidéos que je garde (TikTok, Insta, YouTube) avec Nutkin : une playlist en un geste, et une carte de tous les lieux. Sans compte, sans pub. https://nutkin.app",
-                               "I save the videos I want to keep (TikTok, Insta, YouTube) with Nutkin: a playlist in one move, and a map of every place. No account, no ads. https://nutkin.app")) {
+            ShareLink(item: tr("Je range les vidéos que je garde (TikTok, Insta, YouTube) avec Nutkin : une playlist en un geste, et une carte de tous les lieux. Sans pub. https://nutkin-login.netlify.app",
+                               "I save the videos I want to keep (TikTok, Insta, YouTube) with Nutkin: a playlist in one move, and a map of every place. No ads. https://nutkin-login.netlify.app")) {
                 rowLabel("💌", tr("Invite un ami", "Invite a friend"), tr("Partage Nutkin à quelqu'un qui garde tout en favoris", "Share Nutkin with someone who bookmarks everything"))
             }
             .tint(.primary)
@@ -208,7 +213,7 @@ struct MeView: View {
     }
 
     @ViewBuilder private var demoSection: some View {
-        if devMode {
+        if devMode && Build.testing {
             Section(tr("Mode démo", "Demo mode")) {
                 row("➕", tr("Ajouter des exemples", "Add examples"), tr("412 trouvailles rangées dans tes playlists, avec photos et lieux", "412 finds sorted into your playlists, with photos and places")) {
                     store.addDemoLibrary(); message = tr("412 exemples ajoutés.", "412 examples added.")
@@ -299,9 +304,10 @@ struct MeView: View {
 
     @ViewBuilder private var footer: some View {
         Section {
-            Text(tr("Sans compte, sans pub. Tout reste sur ton téléphone. Seul l'aperçu du lien partagé passe par Internet (et le texte pour l'IA, si tu as mis une clé).", "No account, no ads. Everything stays on your phone. Only the shared link preview goes through the internet (plus the text for AI, if you added a key)."))
+            Text(tr("Sans pub. Sans compte, tout reste sur ton téléphone ; avec un compte, tes trouvailles sont copiées sur le serveur pour tes autres appareils. L'aperçu des liens et le texte pour l'IA passent par Internet.", "No ads. Without an account everything stays on your phone; with one, your finds are copied to the server for your other devices. Link previews and text for the AI go through the internet."))
             Text("Nutkin \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · \(tr("Lieux", "Places")) © OpenStreetMap")
                 .onTapGesture {
+                    guard Build.testing else { return }
                     taps += 1
                     if taps >= 5 { taps = 0; devMode.toggle(); message = devMode ? tr("Mode démo activé.", "Demo mode on.") : tr("Mode démo masqué.", "Demo mode hidden.") }
                 }

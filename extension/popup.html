@@ -1,22 +1,14 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<style>
-  body{margin:0;width:320px;font:14px system-ui,sans-serif;background:#0b0b0d;color:#fff;padding:16px}
-  h1{font-size:18px;margin:0 0 12px} input,select,button{width:100%;box-sizing:border-box;padding:12px;border-radius:14px;border:0;font:inherit;margin-top:8px}
-  input,select{background:#1c1c20;color:#fff} button{background:#fff;color:#000;font-weight:700;cursor:pointer}
-  .muted{color:#9a9aa2;font-size:12px;margin-top:8px} .hidden{display:none}
-</style></head><body>
-<h1>Nutkin</h1>
-<section id="login">
-  <input id="email" type="email" placeholder="ton e-mail">
-  <button id="send">Recevoir un code</button>
-  <input id="code" class="hidden" inputmode="numeric" placeholder="code à 6 chiffres">
-  <button id="verify" class="hidden">Se connecter</button>
-</section>
-<section id="save" class="hidden">
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="style.css"></head>
+<body class="popup">
+<div class="row"><h1>Nutkin</h1><button id="library" class="plain hidden"></button></div>
+<section id="login" class="stack hidden"></section>
+<section id="save" class="stack hidden">
   <div id="page" class="muted"></div>
   <select id="playlist"></select>
-  <button id="go">Ranger</button>
+  <textarea id="note" rows="2"></textarea>
+  <button id="go" class="primary"></button>
 </section>
-<div id="msg" class="muted"></div>
-<script src="config.js"></script><script src="popup.js"></script></body></html>
+<p id="msg" class="muted"></p>
+<script src="config.js"></script><script src="common.js"></script><script src="login.js"></script><script src="popup.js"></script>
+</body></html>

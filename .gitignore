@@ -19,3 +19,4 @@ ios/*.xcodeproj
 ios/NutkinCore/.build/
 ios/**/Info.plist
 ios/Generated/
+extension/dist/

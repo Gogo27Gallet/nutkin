@@ -21,6 +21,9 @@ final class Store {
     /// Message bref en haut de l'écran (« Rangé dans … »).
     var notice: String?
     @ObservationIgnored private var repaired: Set<UUID> = []
+    /// La synchro du compte : prévenue après chaque modification.
+    @ObservationIgnored var onLibraryChange: (() -> Void)?
+    @ObservationIgnored private var applyingSync = false
     /// Écrans qui ont leurs propres boutons en bas : « Garder un lien » s'efface.
     var bottomTaken: Set<UUID> = []
     /// « Voir sur le globe » depuis la démo.
@@ -66,6 +69,28 @@ final class Store {
             do { try JSONEncoder().encode(snapshot).write(to: target, options: .atomic) }
             catch { print("Nutkin : bibliothèque non écrite, \(error)") }
             Shared.write(ShareSnapshot(snapshot, pro: isPro))
+        }
+        if !applyingSync { onLibraryChange?() }
+    }
+
+    /// Ce que la synchro a reçu : écrit seulement si quelque chose a changé, sans relancer un envoi.
+    func applySync(_ new: Library, previous: Library) {
+        guard (try? Self.canonical(new)) != (try? Self.canonical(previous)) else { return }
+        applyingSync = true
+        library = new
+        applyingSync = false
+    }
+
+    private static func canonical(_ l: Library) throws -> Data {
+        let e = JSONEncoder()
+        e.outputFormatting = [.sortedKeys]
+        return try e.encode(l)
+    }
+
+    /// Les liens arrivés de l'ordinateur sans titre ni image.
+    func complete(_ ids: [UUID]) async {
+        for id in ids.prefix(30) {
+            await enrich(id, sort: library.saves.first(where: { $0.id == id })?.category == DefaultCollections.inboxID)
         }
     }
 

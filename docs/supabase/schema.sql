@@ -124,3 +124,18 @@ revoke all on function public.nutkin_ai_hit(uuid, date) from public, anon, authe
 
 -- v5 : ajout automatique et conditions des playlists (base créée avant)
 alter table public.collections add column if not exists rules text not null default '';
+
+-- ---------- v6 : droits explicites (les projets récents n'exposent plus les tables d'office) ----------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.saves, public.collections, public.playlist_shares to authenticated;
+
+-- ---------- v6 : suppression du compte depuis les apps et l'extension ----------
+-- La personne ne peut supprimer que son propre compte ; tout le reste part avec (on delete cascade).
+create or replace function public.delete_account() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  delete from auth.users where id = auth.uid();
+end $$;
+revoke all on function public.delete_account() from public, anon;
+grant execute on function public.delete_account() to authenticated;

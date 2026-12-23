@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /** Réglages locaux. Le statut Pro est mis en cache pour que la feuille de partage marche hors ligne. */
 class Prefs(context: Context, name: String = "nutkin") {
     private val sp = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext ?: context
 
     private val _isPro = MutableStateFlow(sp.getBoolean(KEY_PRO, false))
     val isPro: StateFlow<Boolean> = _isPro.asStateFlow()
@@ -58,12 +59,21 @@ class Prefs(context: Context, name: String = "nutkin") {
 
     /** Mode démo (caché : 5 touches sur le numéro de version dans Moi) : exemples, démo, limite gratuite réglable. */
     var devMode: Boolean
-        get() = sp.getBoolean("dev_mode", false)
+        get() = !fromStore && sp.getBoolean("dev_mode", false)
         set(v) = sp.edit().putBoolean("dev_mode", v).apply()
 
     /** Limite des 30 trouvailles gratuites (écran d'offre dans le partage et l'import) : réglable en mode démo. */
+    /** Installée par le Play Store : ni mode démo, ni limite désactivable. */
+    val fromStore: Boolean by lazy {
+        runCatching {
+            val pm = appContext.packageManager
+            val installer = if (android.os.Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(appContext.packageName).installingPackageName
+            else @Suppress("DEPRECATION") pm.getInstallerPackageName(appContext.packageName)
+            installer == "com.android.vending"
+        }.getOrDefault(false)
+    }
     var limitEnabled: Boolean
-        get() = sp.getBoolean("limit_enabled", true)
+        get() = fromStore || sp.getBoolean("limit_enabled", true)
         set(v) = sp.edit().putBoolean("limit_enabled", v).apply()
 
     /** Carte « Importe tes enregistrés » de l'accueil fermée. */
@@ -89,6 +99,10 @@ class Prefs(context: Context, name: String = "nutkin") {
     var syncExpiresAt: Long
         get() = sp.getLong(KEY_SYNC_EXP, 0L)
         set(v) = sp.edit().putLong(KEY_SYNC_EXP, v).apply()
+    /** Secret temporaire d'une connexion Google / Apple partie dans le navigateur. */
+    var syncVerifier: String
+        get() = sp.getString("sync_verifier", "") ?: ""
+        set(v) = sp.edit().putString("sync_verifier", v).apply()
     /** Plus récente modification distante déjà reçue. */
     var syncPullCursor: Long
         get() = sp.getLong(KEY_SYNC_PULL, 0L)

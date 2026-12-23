@@ -9,8 +9,8 @@ elle est classée dans une playlist, et les lieux repérés vont sur une carte e
 30 trouvailles gratuites, puis Nutkin Pro (39,99 € par an avec 3 jours d'essai, ou 4,99 € par mois).
 Marché visé : France et pays anglophones (dont le Royaume-Uni).
 
-Code : app Android (`app/`, Kotlin, Compose), app iPhone (`ios/`, SwiftUI, iOS 26), site (`web/`), fonctions
-serveur (`supabase/`). Détails techniques : `README.md`, `ios/README.md`, `docs/`.
+Code : app Android (`app/`, Kotlin, Compose), app iPhone (`ios/`, SwiftUI, iOS 26), extension Chrome et Firefox
+(`extension/`), site (`web/`), fonctions serveur (`supabase/`). Détails techniques : `README.md`, `ios/README.md`, `docs/`.
 
 ## 2. La personne qui porte le projet
 
@@ -23,6 +23,12 @@ serveur (`supabase/`). Détails techniques : `README.md`, `ios/README.md`, `docs
 ## 3. Où en est l'app
 
 Fait :
+- Compte (Google, Apple, code par e-mail), synchro et suppression du compte : Android, iPhone, extension.
+  Choix : Supabase (Google Drive reste une sauvegarde facultative sur Android). **Pas encore actif** : le
+  serveur Supabase ne répondait plus le 23 décembre (voir `docs/supabase/README.md`).
+- Extension Chrome et Firefox (`extension/`, testée dans Chromium avec un faux serveur, pas encore dans Firefox).
+- Version 1.0.0 « production » : mode démo absent des installations Play Store, Android 16, fichier `.aab`
+  signé avec la clé d'envoi (`app/signing/nutkin-upload.keystore` + `UPLOAD_PASSWORD`, à garder précieusement).
 - Android et iPhone : partage, playlists, tri automatique, globe, import de fichier, sauvegarde,
   statistiques avec accord, codes d'affiliation, notifications restos et films, paywall, CGU et
   confidentialité dans l'app, protection du code (masquage, R8).
@@ -47,6 +53,8 @@ Cocher au fur et à mesure.
 
 ### Étape 1 : vérifier et sécuriser (tout de suite)
 - [ ] Tester la v7 sur l'iPhone : en partageant une vidéo TikTok, le titre et l'image s'affichent-ils ?
+- [ ] **Restaurer (ou recréer) le projet Supabase** : sans lui, ni compte, ni synchro, ni inscriptions sur le site.
+      Puis suivre `docs/supabase/README.md`.
 - [ ] Changer la clé secrète Supabase (`sb_secret_…`) et le secret client Web Google : ils ont été collés
       dans un chat. Le nouveau secret Google se colle seulement dans Supabase.
 - [x] Jeton public Mapbox reçu (gardé dans `local.properties`).
@@ -57,6 +65,7 @@ Cocher au fur et à mesure.
 - [ ] Nom de domaine (environ 10 à 15 € par an) et adresse e-mail dessus. Vérifier si `contact@nutkin.app`
       est bien à nous ; sinon, donner la bonne adresse pour l'app et les CGU.
 - [ ] Remplir les `[...]` de `web/waitlist/privacy.html` et `terms.html` (nom, adresse, SIRET, médiateur).
+- [ ] Mettre en ligne `privacy.html` et `delete-account.html` (Google Play exige une page de suppression de compte).
 - [ ] Redéployer ces deux pages sur Netlify, sans toucher au reste du site.
 - [ ] Étoffer le site (présentation, fonctions, liens CGU et confidentialité visibles sans menu) :
       à demander à la session de développement, en partant de la version en ligne.
@@ -78,7 +87,8 @@ Cocher au fur et à mesure.
   sur l'acceptation d'une adresse `netlify.app`.
 
 ### Étape 5 : avant de publier
-- [ ] Serveur pour l'IA (codé par la session de développement ; il faudra ouvrir le compte).
+- [ ] Serveur pour l'IA (`supabase/functions/classify`, déjà écrit : à déployer, puis brancher les apps).
+- [ ] Publier l'extension : Chrome Web Store (5 $ une fois) et addons.mozilla.org (gratuit).
 - [ ] Tests avec des amis, puis correction des bugs.
 - [ ] Fiches des stores (textes, captures), puis envoi en validation.
 

@@ -1,33 +1,36 @@
-# Brancher Supabase (5 minutes)
+# Compte et synchro (Supabase)
 
-Sans configuration, Nutkin reste **100 % local** (base Room sur le téléphone). Supabase ajoute la synchro entre appareils.
+Sans compte, Nutkin reste **100 % local**. Avec un compte, Android, iPhone et l'extension partagent la même
+bibliothèque. L'adresse du projet et sa clé **publique** sont déjà dans le code (`app/build.gradle.kts`,
+`ios/Nutkin/Account.swift`, `extension/config.js`) : la sécurité vient des règles RLS du schéma.
+**Jamais** de clé `sb_secret_…` / `service_role` dans le code ou le site.
 
-1. Crée un projet sur supabase.com (région UE conseillée).
-2. SQL Editor → colle `docs/supabase/schema.sql` → Run.
-3. Authentication → Providers → Email : active, **désactive « Confirm email » seulement si tu veux** ; la connexion se fait par code.
-4. Authentication → Email Templates → **Magic Link** : remplace le lien par le code :
+## À faire dans le tableau de bord, une fois
+1. Restaurer le projet s'il est en pause (l'offre gratuite met en pause après 7 jours sans activité).
+   S'il a été recréé : changer l'adresse et la clé dans les trois fichiers ci-dessus et sur le site.
+2. SQL Editor → coller `schema.sql` → Run (se relance sans risque).
+3. Authentication → URL Configuration → Redirect URLs, ajouter :
+   - `nutkin://auth`
+   - `https://hkfoggiadbhonekpnnhflgjolcplinao.chromiumapp.org/`
+   - `https://ea0cec2692368c3a351eea2fe5e621e9e8bca555.extensions.allizom.org/`
+4. Google : Authentication → Providers → Google : identifiant client **Web** et son secret. Dans Google Cloud,
+   ce client Web doit avoir l'URI de redirection `https://<projet>.supabase.co/auth/v1/callback`.
+5. E-mail : brancher un SMTP à soi (Authentication → SMTP Settings). Sans lui, Supabase n'écrit qu'aux membres
+   de l'équipe et le modèle du message n'est pas modifiable. Puis Email Templates → Magic Link :
    `<h2>Ton code Nutkin</h2><p>{{ .Token }}</p>`
-   (Un code à 6 chiffres marche sur mobile, extension et ordinateur, sans deep link.)
-5. Project Settings → API : copie **Project URL** et **anon public key**.
-6. Dans `local.properties` (jamais commité) :
-   ```
-   SUPABASE_URL=https://xxxx.supabase.co
-   SUPABASE_ANON_KEY=eyJ...
-   ```
-   puis `./gradlew :app:assembleDebug`. L'app affiche alors « Synchroniser mes appareils » dans Profil.
+6. Apple (compte Apple Developer nécessaire) : Services ID + clé, puis Providers → Apple. La clé secrète Apple
+   expire au bout de 6 mois : la renouveler.
 
-La clé *anon* est publique par conception : la sécurité vient des règles RLS du schéma (chacun ne lit que ses lignes). N'utilise jamais la clé `service_role` dans une app.
+Les boutons Google et Apple apparaissent tout seuls dans les apps et l'extension dès que le fournisseur est
+activé : pas besoin de reconstruire.
 
 ## Contrat de synchro (identique partout)
 - Tables `saves` et `collections`, clé `(user_id, uid)`, dates en ms, suppression douce (`deleted_at`).
 - Lire : `GET /rest/v1/saves?synced_at=gt.<curseur>&order=synced_at.asc&limit=1000`
 - Écrire : `POST /rest/v1/saves?on_conflict=user_id,uid` avec `Prefer: resolution=merge-duplicates`
-- Supprimer : `PATCH /rest/v1/saves?uid=in.(...)` avec `{deleted_at, updated_at}`
-- Conflits : la plus grande `updated_at` gagne ; une suppression gagne contre une modification plus ancienne.
-- Auth : `POST /auth/v1/otp {email}` puis `POST /auth/v1/verify {type:"email", email, token}` → `access_token`, `refresh_token`.
+- Supprimer son compte : `POST /rest/v1/rpc/delete_account`
 
-## Partager une playlist par lien
-Le schéma crée `playlist_shares` + la fonction `get_playlist_share(token)` (lecture publique d'un instantané, sans compte).
-1. Héberge `web/p/index.html` (Netlify, Vercel, Cloudflare Pages ou Supabase Storage) et renseigne `SUPABASE_URL` / `ANON_KEY` en haut du fichier.
-2. Dans `local.properties` : `SHARE_BASE_URL=https://ton-site.app/p` (par défaut `https://nutkin.app/p`).
-3. Dans l'app : playlist → Partager → Lien public (connecté + synchro configurée). Sans serveur, « Envoyer la liste » (texte), Markdown et CSV marchent toujours.
+## Partager une playlist par lien (pas encore en ligne)
+Héberger `web/p/index.html` avec l'adresse et la clé publique en haut du fichier, puis mettre
+`SHARE_BASE_URL=https://ton-site/p` dans `local.properties`. Tant que ce réglage est vide, l'app Android ne
+propose pas le lien public.

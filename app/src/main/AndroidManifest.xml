@@ -49,6 +49,13 @@
                 <data android:mimeType="text/html" />
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
+            <!-- Retour de connexion Google / Apple au compte Nutkin -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="nutkin" android:host="auth" />
+            </intent-filter>
             <!-- Retour de connexion Pinterest / TikTok (page « connect » du site) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

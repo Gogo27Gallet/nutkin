@@ -6,6 +6,7 @@ import UIKit
 struct NutkinApp: App {
     @State private var store = Store()
     @State private var pro = Pro()
+    @State private var account = Account()
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -13,14 +14,16 @@ struct NutkinApp: App {
             RootView()
                 .environment(store)
                 .environment(pro)
+                .environment(account)
                 .tint(Theme.accent)
+                .task { account.attach(store); await account.sync() }
                 .task { await pro.start() }
         }
         // au retour dans l'app : ce que la feuille de partage a déposé se range
         .onChange(of: phase) { _, now in
             if now == .active {
                 Analytics.shared.foreground()
-                Task { await store.drainInbox(pro: pro.isPro); await WeekendIdeas.schedule(store.library); await store.repairPreviews() }
+                Task { await store.drainInbox(pro: pro.isPro); await account.sync(); await WeekendIdeas.schedule(store.library); await store.repairPreviews() }
             }
             else if now == .background { store.flush(); Analytics.shared.background() }
         }

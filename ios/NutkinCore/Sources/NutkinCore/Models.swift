@@ -154,6 +154,14 @@ public struct Library: Codable, Sendable {
         if !playlists.contains(where: { $0.id == p.id }) { insert(p) }
     }
 
+    /// Une playlist reçue du compte : ajoutée ou remplacée.
+    public mutating func upsertSynced(_ p: Playlist) {
+        if let i = playlists.firstIndex(where: { $0.id == p.id }) { playlists[i] = p }
+        else if p.isInbox { playlists.append(p) }
+        else { insert(p) }
+        if !p.slug.isEmpty { deletedKeys.removeAll { $0 == p.slug } }
+    }
+
     public mutating func editPlaylist(_ id: String, name: String, emoji: String, rules: PlaylistRules) {
         guard let i = playlists.firstIndex(where: { $0.id == id }), !playlists[i].isInbox else { return }
         let def = DefaultCollections.def(playlists[i].slug)

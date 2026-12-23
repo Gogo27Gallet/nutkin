@@ -1,10 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Nutkin",
-  "version": "0.1.0",
-  "description": "Partage. Nutkin range. Enregistre la page courante dans tes playlists.",
-  "action": { "default_popup": "popup.html", "default_title": "Ranger dans Nutkin" },
-  "permissions": ["storage", "activeTab"],
-  "host_permissions": ["https://*.supabase.co/*"],
+  "version": "1.0.0",
+  "description": "Save any video or page to Nutkin, from your computer.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtIOieTy9tQwCaWDuQjGKesEYkCT2k6Lv5rzrK+vUSGCdJczdWpfjB/4jaFT/KU6VNEWTKrXjYH/z2LA4sO/90ZLlnixQW0kHH+a4OBLmHskfPX+0wFGYVasyx2XeSgHSGRGkko7xAiziZSqPzXMkJQAv8AGJOs4RfZg7LZK+VHlrynZjAlg3JXWEADr/70cNz2PeZkisbhY+TCdPKf7jZgKjKjd3PdZUh+mSJ35skez5OfUomWpZWuENvjrgFmw2QGKWH11bkSVr0b8WELVQoRAjII9gHc5B7PrZk86FPXH23FCMt1cwmhnGiYLPMLvNraFoJtzA6MfdT1NBv8GYiwIDAQAB",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_popup": "popup.html", "default_title": "Nutkin", "default_icon": { "16": "icons/16.png", "32": "icons/32.png" } },
+  "permissions": ["storage", "activeTab", "scripting", "contextMenus", "identity"],
+  "host_permissions": ["https://smeeiyqrivpuqeujjkzm.supabase.co/*"],
   "background": { "service_worker": "background.js" }
 }

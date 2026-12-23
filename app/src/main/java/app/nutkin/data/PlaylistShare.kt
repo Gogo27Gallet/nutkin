@@ -3,7 +3,7 @@ package app.nutkin.data
 /** Mise en forme d'une playlist pour la partager (texte lisible partout : messages, mail, notes). */
 object PlaylistShare {
     const val MAX_ITEMS = 200
-    const val SITE = "https://nutkin.app"
+    const val SITE = "https://nutkin-login.netlify.app"
 
     /** [places] : lieux de chaque sauvegarde (id → lieux) ; sans, seul le lieu principal est cité. */
     fun text(name: String, emoji: String, saves: List<SaveEntity>, places: Map<Long, List<SavePlaceEntity>> = emptyMap()): String = buildString {

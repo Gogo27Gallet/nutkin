@@ -387,7 +387,9 @@ private fun SyncPage(onNext: () -> Unit) {
     val sync = context.container.sync
     val state by sync.state.collectAsStateWithLifecycle()
     val signedIn = state is app.nutkin.data.sync.SyncState.Idle || state is app.nutkin.data.sync.SyncState.Syncing
-    val googleOk = sync.enabled && app.nutkin.BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
+    val providers by sync.providers.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(Unit) { sync.loadProviders() }
+    val googleOk = sync.enabled && "google" in providers && app.nutkin.BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
     Page(tr("Continuer", "Continue"), onNext) {
         Heading(tr("Retrouve tout, partout", "Find everything, everywhere"), tr("Facultatif : connecte Google pour garder tes trouvailles en sécurité et les retrouver sur un autre téléphone.", "Optional: connect Google to keep your finds safe and get them back on another phone."))
         Spacer(Modifier.height(4.dp))
@@ -396,6 +398,7 @@ private fun SyncPage(onNext: () -> Unit) {
                 if (signedIn) Text(tr("✓ Connecté avec Google", "✓ Signed in with Google"), style = NkText.bodyStrong, color = NK.green)
                 else GoogleButton()
             }
+            if ("apple" in providers && !signedIn) AppleButton()
             DriveEnableButton()
             Text(
                 tr("Tu peux aussi le faire plus tard, dans Moi. Rien n'est envoyé sans ton accord, et la sauvegarde reste dans un dossier caché de ton Drive.", "You can also do it later, in Me. Nothing is sent without your say-so, and the backup stays in a hidden folder of your Drive."),

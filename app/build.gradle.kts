@@ -14,9 +14,10 @@ val localProps = Properties().apply {
 }
 val revenueCatKey: String = localProps.getProperty("REVENUECAT_API_KEY") ?: ""
 val openRouterKey: String = localProps.getProperty("OPENROUTER_API_KEY") ?: System.getenv("OPENROUTER_API_KEY") ?: ""
-val supabaseUrl: String = localProps.getProperty("SUPABASE_URL") ?: System.getenv("SUPABASE_URL") ?: ""
-val shareBaseUrl: String = localProps.getProperty("SHARE_BASE_URL") ?: System.getenv("SHARE_BASE_URL") ?: "https://nutkin.app/p"
-val supabaseAnonKey: String = localProps.getProperty("SUPABASE_ANON_KEY") ?: System.getenv("SUPABASE_ANON_KEY") ?: ""
+// Valeurs publiques du projet (la sécurité vient des règles du serveur) : remplaçables dans local.properties.
+val supabaseUrl: String = localProps.getProperty("SUPABASE_URL") ?: System.getenv("SUPABASE_URL") ?: "https://smeeiyqrivpuqeujjkzm.supabase.co"
+val shareBaseUrl: String = localProps.getProperty("SHARE_BASE_URL") ?: System.getenv("SHARE_BASE_URL") ?: ""
+val supabaseAnonKey: String = localProps.getProperty("SUPABASE_ANON_KEY") ?: System.getenv("SUPABASE_ANON_KEY") ?: "sb_publishable__Xg0vh5MhaTVPZFUGAPLWw_FBLJaKY4"
 // Connexion directe (import des enregistrés) : identifiants PUBLICS des apps Pinterest / TikTok. Les secrets restent
 // côté serveur (supabase/functions/connect). Vides = boutons « Connecter » masqués, l'import par fichier reste.
 val pinterestClientId: String = localProps.getProperty("PINTEREST_CLIENT_ID") ?: ""
@@ -38,14 +39,14 @@ fun veil(value: String): String {
 
 android {
     namespace = "app.nutkin"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.nutkin"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
         buildConfigField("String", "REVENUECAT_API_KEY", "\"$revenueCatKey\"")
         buildConfigField("String", "ENTITLEMENT_ID", "\"pro\"")
         // Raccourci de TEST : la clé est voilée mais reste récupérable. En production, passer par la fonction serveur (supabase/functions/classify).
@@ -71,17 +72,26 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // Clé d'envoi Google Play (app/signing, hors git) : « ./gradlew :app:bundleRelease -Pupload »
+        create("upload") {
+            storeFile = rootProject.file("app/signing/nutkin-upload.keystore")
+            storePassword = localProps.getProperty("UPLOAD_PASSWORD") ?: ""
+            keyAlias = "upload"
+            keyPassword = localProps.getProperty("UPLOAD_PASSWORD") ?: ""
+        }
     }
 
     buildTypes {
         release {
-            // Pas encore de clé de publication : la version optimisée (R8, sans débogage, nettement plus fluide) est signée
-            // avec la clé de debug, ce qui permet de l'installer par-dessus l'APK de debug sans perdre ses données.
-            // Clé de test gardée DANS le projet (app/signing, hors git) : sans elle, une nouvelle machine signerait avec une
-            // autre clé (impossible de mettre l'app à jour, empreinte Google changée). Pour le Play Store : clé d'envoi dédiée.
-            if (localProps.getProperty("RELEASE_STORE_FILE") == null) {
-                signingConfig = if (rootProject.file("app/signing/nutkin-test.keystore").exists()) signingConfigs.getByName("nutkinTest") else signingConfigs.getByName("debug")
-            }
+            // Sans option : clé de test (app/signing, hors git), pour installer à la main par-dessus les versions précédentes.
+            // Avec -Pupload : clé d'envoi Google Play.
+            signingConfig = signingConfigs.getByName(
+                when {
+                    project.hasProperty("upload") -> "upload"
+                    rootProject.file("app/signing/nutkin-test.keystore").exists() -> "nutkinTest"
+                    else -> "debug"
+                },
+            )
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -131,7 +141,7 @@ dependencies {
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     // Globe natif (rendu OpenGL/Metal, comme Google Maps) : pas de WebView, ouverture instantanée, zoom fluide
-    implementation("com.mapbox.maps:android:11.18.0")
+    implementation("com.mapbox.maps:android-ndk27:11.18.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.revenuecat.purchases:purchases:8.10.6")

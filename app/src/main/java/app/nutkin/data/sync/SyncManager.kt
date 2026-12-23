@@ -89,6 +89,37 @@ class SyncManager(
 
     fun cancelCode() { _state.value = SyncState.SignedOut }
 
+    private val _providers = MutableStateFlow<Set<String>>(setOf("email"))
+    /** Les boutons Google et Apple n'apparaissent que si le serveur les accepte. */
+    val providers: StateFlow<Set<String>> = _providers.asStateFlow()
+
+    fun loadProviders() = scope.launch {
+        if (enabled) runCatching { auth!!.providers() }.onSuccess { _providers.value = it }
+    }
+
+    fun browserUrl(provider: String): String? = auth?.browserUrl(provider)
+
+    /** Retour du navigateur : nutkin://auth?code=… */
+    fun finishSignIn(uri: android.net.Uri) = scope.launch {
+        if (!enabled) return@launch
+        val code = uri.getQueryParameter("code")
+        if (code == null) {
+            _state.value = SyncState.Error(uri.getQueryParameter("error_description") ?: tr("Connexion impossible", "Couldn't sign in"), false)
+            return@launch
+        }
+        _state.value = SyncState.Syncing("")
+        runCatching { auth!!.exchange(code) }
+            .onSuccess { app.nutkin.data.Analytics.feature("account"); schedulePeriodic(); syncNow() }
+            .onFailure { _state.value = SyncState.Error(tr("Connexion impossible. Réessaie.", "Couldn't sign in. Try again."), false) }
+    }
+
+    /** Le compte et ses données sur le serveur disparaissent ; ce qui est sur le téléphone reste. */
+    fun deleteAccount(done: (Boolean) -> Unit) = scope.launch {
+        val ok = mutex.withLock { runCatching { auth!!.deleteAccount() }.isSuccess }
+        if (ok) signOut()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done(ok) }
+    }
+
     fun signOut() {
         auth?.signOut()
         WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)

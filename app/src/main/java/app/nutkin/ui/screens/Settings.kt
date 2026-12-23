@@ -162,7 +162,7 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit, onImport: () -> U
         Text(
             tr("Nutkin ${app.nutkin.BuildConfig.VERSION_NAME} · Lieux © OpenStreetMap", "Nutkin ${app.nutkin.BuildConfig.VERSION_NAME} · Places © OpenStreetMap"), style = NkText.caption, color = NK.faint,
             modifier = Modifier.clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {
-                versionTaps++
+                if (!context.container.prefs.fromStore) versionTaps++
                 if (versionTaps >= 5) {
                     versionTaps = 0; devMode = !devMode; vm.setDev(devMode)
                     vm.message.value = if (devMode) tr("Mode démo activé.", "Demo mode on.") else tr("Mode démo masqué.", "Demo mode hidden.")
@@ -171,8 +171,8 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit, onImport: () -> U
         )
     }
     if (confirmWipe) ConfirmSheet(
-        tr("Tout supprimer ?", "Delete everything?"), tr("Trouvailles, playlists et lieux seront effacés de ce téléphone. Impossible de revenir en arrière.", "Finds, playlists and places will be erased from this phone. This can't be undone."),
-        tr("Tout supprimer", "Delete everything"), onConfirm = { confirmWipe = false; ui.clear(); vm.deleteAll(onWiped) }, onDismiss = { confirmWipe = false },
+        tr("Tout supprimer ?", "Delete everything?"), tr("Trouvailles, playlists et lieux seront effacés de ce téléphone, et tu seras déconnecté. Ton compte et tes autres appareils ne bougent pas.", "Finds, playlists and places will be erased from this phone, and you'll be signed out. Your account and other devices are not touched."),
+        tr("Tout supprimer", "Delete everything"), onConfirm = { confirmWipe = false; ui.clear(); context.container.sync.signOut(); vm.deleteAll(onWiped) }, onDismiss = { confirmWipe = false },
     )
     if (showHow) HowToSheet(firstCollection, onAdd = null, onDismiss = { showHow = false })
     if (renaming) RenameSheet(vm.name, { vm.rename(it); renaming = false }, { renaming = false })
@@ -252,7 +252,7 @@ private fun ThemeSwatch(mode: app.nutkin.ui.theme.ThemeMode, modifier: Modifier)
 }
 
 private fun inviteFriend(context: Context) {
-    val text = tr("Je range les vidéos que je garde (TikTok, Insta, YouTube) avec Nutkin : une playlist en un geste, et une carte de tous les lieux. Sans compte, sans pub. https://nutkin.app", "I save the videos I want to keep (TikTok, Insta, YouTube) with Nutkin: a playlist in one move, and a map of every place. No account, no ads. https://nutkin.app")
+    val text = tr("Je range les vidéos que je garde (TikTok, Insta, YouTube) avec Nutkin : une playlist en un geste, et une carte de tous les lieux. Sans pub. https://nutkin-login.netlify.app", "I save the videos I want to keep (TikTok, Insta, YouTube) with Nutkin: a playlist in one move, and a map of every place. No ads. https://nutkin-login.netlify.app")
     val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
     runCatching { context.startActivity(android.content.Intent.createChooser(send, tr("Inviter avec…", "Invite with…")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
@@ -405,17 +405,21 @@ private fun SyncGroup(modifier: Modifier) {
     val state by sync.state.collectAsStateWithLifecycle()
     var email by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
-    Group(tr("Synchronisation", "Sync"), modifier) {
+    var deleting by remember { mutableStateOf(false) }
+    var deleteFailed by remember { mutableStateOf(false) }
+    val providers by sync.providers.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { sync.loadProviders() }
+    Group(tr("Compte", "Account"), modifier) {
         when (val st = state) {
             is app.nutkin.data.sync.SyncState.SignedOut, is app.nutkin.data.sync.SyncState.Error -> if (st is app.nutkin.data.sync.SyncState.Error && st.signedIn) {
                 SettingRow(tr("Réessayer", "Try again"), st.message, last = true, onClick = { sync.syncSoon(0) })
             } else Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("Retrouve tes trouvailles sur tous tes appareils. Pas de mot de passe.", "Get your finds on all your devices. No password."), style = NkText.small, color = NK.muted)
                 if (st is app.nutkin.data.sync.SyncState.Error) Text(st.message, style = NkText.small, color = NK.red)
-                if (app.nutkin.BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()) {
-                    GoogleButton()
-                    Text(tr("ou avec un code par e-mail", "or with a code by email"), style = NkText.small, color = NK.muted, modifier = Modifier.align(Alignment.CenterHorizontally))
-                }
+                val google = "google" in providers && app.nutkin.BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
+                if (google) GoogleButton()
+                if ("apple" in providers) AppleButton()
+                if (google || "apple" in providers) Text(tr("ou avec un code par e-mail", "or with a code by email"), style = NkText.small, color = NK.muted, modifier = Modifier.align(Alignment.CenterHorizontally))
                 NkField(email, { email = it }, tr("ton@email.com", "you@email.com"), icon = "person")
                 NkButton(tr("Recevoir un code", "Get a code"), { sync.requestCode(email) }, variant = ButtonVariant.Primary, size = ButtonSize.Md, enabled = email.contains("@"))
             }
@@ -428,11 +432,24 @@ private fun SyncGroup(modifier: Modifier) {
             is app.nutkin.data.sync.SyncState.Syncing -> SettingRow(tr("Synchronisation…", "Syncing…"), st.email, onClick = {})
             is app.nutkin.data.sync.SyncState.Idle -> {
                 SettingRow(tr("Synchroniser maintenant", "Sync now"), if (st.lastSyncAt > 0) tr("Connecté : ${st.email}", "Signed in: ${st.email}") else tr("Connecté : ${st.email}, pas encore synchronisé", "Signed in: ${st.email}, not synced yet"), onClick = { sync.syncSoon(0) })
-                SettingRow(tr("Se déconnecter", "Sign out"), tr("Tes données restent sur ce téléphone", "Your data stays on this phone"), last = true, onClick = sync::signOut)
+                SettingRow(tr("Se déconnecter", "Sign out"), tr("Tes données restent sur ce téléphone", "Your data stays on this phone"), onClick = sync::signOut)
+                SettingRow(
+                    tr("Supprimer mon compte", "Delete my account"),
+                    if (deleteFailed) tr("La suppression n'a pas abouti. Réessaie.", "It didn't go through. Try again.")
+                    else tr("Efface le compte et ce qui est synchronisé", "Erases the account and everything synced"),
+                    danger = true, last = true, onClick = { deleting = true },
+                )
             }
             is app.nutkin.data.sync.SyncState.Disabled -> Unit
         }
     }
+    if (deleting) ConfirmSheet(
+        tr("Supprimer ton compte ?", "Delete your account?"),
+        tr("Le compte et tout ce qui est synchronisé seront effacés du serveur. Ce qui est sur ce téléphone reste. Impossible de revenir en arrière. Un abonnement en cours se résilie à part, dans Google Play.",
+           "The account and everything synced will be erased from the server. What is on this phone stays. This can't be undone. A running subscription is cancelled separately, in Google Play."),
+        tr("Supprimer le compte", "Delete account"),
+        onConfirm = { deleting = false; deleteFailed = false; sync.deleteAccount { ok -> deleteFailed = !ok } }, onDismiss = { deleting = false },
+    )
 }
 
 /** Statistiques (accord retirable à tout moment), code d'affiliation, idées du week-end, pages légales. */
@@ -513,6 +530,16 @@ private fun SettingRow(title: String, subtitle: String, danger: Boolean = false,
         }
         if (!last) Box(Modifier.padding(start = if (emoji != null) 66.dp else 16.dp).fillMaxWidth().height(1.dp).background(NK.line))
     }
+}
+
+/** « Continuer avec Apple » : dans le navigateur, puis retour dans l'app. */
+@Composable
+internal fun AppleButton() {
+    val context = LocalContext.current
+    val sync = context.container.sync
+    NkButton(tr("Continuer avec Apple", "Continue with Apple"), {
+        sync.browserUrl("apple")?.let { url -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }
+    }, full = true, variant = ButtonVariant.Black, icon = "person")
 }
 
 /** « Continuer avec Google » : un tap sur son compte Google, aucune saisie (Credential Manager). */
