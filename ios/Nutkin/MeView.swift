@@ -7,7 +7,7 @@ import UIKit
 struct MeView: View {
     @Environment(Store.self) private var store
     @Environment(Pro.self) private var pro
-    @Environment(Account.self) private var account
+    @Environment(Backup.self) private var backup
     @AppStorage("dailyReminder") private var reminder = false
     @AppStorage("weekendIdeas") private var weekend = false
     @State private var enteringCode = false
@@ -37,7 +37,7 @@ struct MeView: View {
             ScrollViewReader { proxy in
             List {
                 summary
-                AccountSection()
+                BackupSection()
                 looks
                 sharing
                 intelligence
@@ -82,12 +82,12 @@ struct MeView: View {
                     checklistDismissed = false; importHidden = false; rediscovered = ""
                     weekend = false
                     Analytics.shared.reset()
-                    account.signOut()
+                    backup.disconnect()
                     store.wipe()
                     Task { _ = await WeekendIdeas.set(false, library: store.library) }
                 }
             } message: {
-                Text(tr("Trouvailles, playlists et lieux seront effacés de ce téléphone, et tu seras déconnecté. Ton compte et tes autres appareils ne bougent pas.", "Finds, playlists and places will be erased from this phone, and you'll be signed out. Your account and other devices are not touched."))
+                Text(tr("Trouvailles, playlists et lieux seront effacés de ce téléphone, et la sauvegarde s'arrête. La copie dans ton Drive et tes autres appareils ne bougent pas.", "Finds, playlists and places will be erased from this phone, and backup stops. The copy in your Drive and your other devices are not touched."))
             }
         }
     }
@@ -204,8 +204,8 @@ struct MeView: View {
                 checklistDismissed = false; importHidden = false; rediscovered = ""
                 message = tr("Les astuces reviendront au bon endroit.", "Tips will come back in the right places.")
             }
-            ShareLink(item: tr("Je range les vidéos que je garde (TikTok, Insta, YouTube) avec Nutkin : une playlist en un geste, et une carte de tous les lieux. Sans pub. https://nutkin-login.netlify.app",
-                               "I save the videos I want to keep (TikTok, Insta, YouTube) with Nutkin: a playlist in one move, and a map of every place. No ads. https://nutkin-login.netlify.app")) {
+            ShareLink(item: tr("Je range les vidéos que je garde (TikTok, Insta, YouTube) avec Nutkin : une playlist en un geste, et une carte de tous les lieux. Sans compte, sans pub. https://nutkin-login.netlify.app",
+                               "I save the videos I want to keep (TikTok, Insta, YouTube) with Nutkin: a playlist in one move, and a map of every place. No account, no ads. https://nutkin-login.netlify.app")) {
                 rowLabel("💌", tr("Invite un ami", "Invite a friend"), tr("Partage Nutkin à quelqu'un qui garde tout en favoris", "Share Nutkin with someone who bookmarks everything"))
             }
             .tint(.primary)
@@ -304,7 +304,7 @@ struct MeView: View {
 
     @ViewBuilder private var footer: some View {
         Section {
-            Text(tr("Sans pub. Sans compte, tout reste sur ton téléphone ; avec un compte, tes trouvailles sont copiées sur le serveur pour tes autres appareils. L'aperçu des liens et le texte pour l'IA passent par Internet.", "No ads. Without an account everything stays on your phone; with one, your finds are copied to the server for your other devices. Link previews and text for the AI go through the internet."))
+            Text(tr("Sans compte, sans pub. Tes trouvailles restent sur ton téléphone, et dans ton Drive si tu actives la sauvegarde. L'aperçu des liens et le texte pour l'IA passent par Internet.", "No account, no ads. Your finds stay on your phone, and in your Drive if you turn backup on. Link previews and text for the AI go through the internet."))
             Text("Nutkin \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · \(tr("Lieux", "Places")) © OpenStreetMap")
                 .onTapGesture {
                     guard Build.testing else { return }

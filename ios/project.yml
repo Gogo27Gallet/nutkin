@@ -41,6 +41,8 @@ targets:
         CFBundleDisplayName: Nutkin
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # identifiant OAuth « iOS » (public) : vide = pas de bouton Google Drive
+        GoogleIOSClientID: ""
         CFBundleLocalizations: [fr, en]
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}

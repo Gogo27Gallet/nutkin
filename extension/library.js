@@ -5,8 +5,9 @@ const make = (tag, props, ...children) => { const e = Object.assign(document.cre
 let saves = [], playlists = [];
 
 $("search").placeholder = N.tr("Rechercher…", "Search…");
-$("out").textContent = N.tr("Se déconnecter", "Sign out");
-$("delete").textContent = N.tr("Supprimer mon compte", "Delete my account");
+$("out").textContent = N.tr("Déconnecter Google Drive", "Disconnect Google Drive");
+$("why").textContent = N.tr("Nutkin range tes trouvailles dans ton Google Drive, le même que sur ton téléphone. Il ne voit rien d'autre.", "Nutkin keeps your finds in your Google Drive, the same one as on your phone. It sees nothing else.");
+$("connect").textContent = N.tr("Connecter Google Drive", "Connect Google Drive");
 
 function card(s) {
   const safe = /^https?:/i.test(s.url);
@@ -41,24 +42,26 @@ function draw() {
 
 async function show() {
   say("");
-  const s = await N.session().catch((e) => { say(e.message); return null; });
-  $("main").classList.toggle("hidden", !s);
-  $("who").textContent = s?.email || "";
-  if (!s) return showLogin($("login"), say, show);
-  $("login").classList.add("hidden");
+  const session = await N.connected();
+  $("main").classList.toggle("hidden", !session);
+  $("login").classList.toggle("hidden", !!session);
+  $("who").textContent = session?.email || "";
+  if (!session) return;
+  say(N.tr("Chargement…", "Loading…"));
   try {
-    [playlists, saves] = await Promise.all([N.playlists(), N.saves()]);
+    ({ playlists, saves } = await N.library());
     const options = playlists.filter((p) => p.uid !== "default-inbox").map((p) => new Option(`${p.emoji} ${p.name}`, p.uid));
     $("playlist").replaceChildren(new Option(N.tr("Toutes les playlists", "All playlists"), ""), ...options, new Option(N.tr("📥 En vrac", "📥 Unsorted"), "default-inbox"));
     draw();
-  } catch (e) { say(e.message); }
+  } catch (e) { say(e.message); if (e.status === 401) $("login").classList.remove("hidden"); }
 }
 
 $("search").oninput = draw;
 $("playlist").onchange = draw;
-$("out").onclick = async () => { await N.signOut(); saves = []; $("grid").replaceChildren(); show(); };
-$("delete").onclick = async () => {
-  if (!confirm(N.tr("Supprimer ton compte et tout ce qui est synchronisé ? Impossible de revenir en arrière.", "Delete your account and everything synced? This can't be undone."))) return;
-  try { await N.deleteAccount(); saves = []; $("grid").replaceChildren(); show(); } catch (e) { say(e.message); }
+$("connect").onclick = async () => {
+  $("connect").disabled = true;
+  try { await N.connect(); await show(); } catch (e) { say(e.message); }
+  $("connect").disabled = false;
 };
+$("out").onclick = async () => { await N.disconnect(); saves = []; $("grid").replaceChildren(); show(); };
 show();

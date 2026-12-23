@@ -12,7 +12,7 @@ firefox["background"] = {"scripts": ["config.js", "common.js", "background.js"]}
 firefox["browser_specific_settings"] = {"gecko": {
     "id": "nutkin@nutkin.app",
     "strict_min_version": "128.0",
-    "data_collection_permissions": {"required": ["authenticationInfo", "browsingActivity", "websiteContent"]},
+    "data_collection_permissions": {"required": ["browsingActivity", "websiteContent"]},
 }}
 
 (here / "dist").mkdir(exist_ok=True)

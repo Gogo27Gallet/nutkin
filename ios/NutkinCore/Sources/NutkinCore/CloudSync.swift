@@ -1,6 +1,6 @@
 import Foundation
 
-/// Une ligne d'une table du serveur (voir docs/supabase/schema.sql). Dates en millisecondes.
+/// Une ligne du fichier de synchro (mêmes champs que docs/supabase/schema.sql). Dates en millisecondes.
 public protocol SyncRow: Codable, Sendable, Equatable {
     static var table: String { get }
     var userID: String? { get set }
@@ -44,7 +44,22 @@ public struct RemoteCollection: SyncRow {
         self.createdAt = createdAt; self.updatedAt = updatedAt; self.syncedAt = syncedAt; self.deletedAt = deletedAt
     }
 
-    /// Envoi en lot : toutes les lignes doivent avoir les mêmes champs, les vides compris.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        uid = try c.decode(String.self, forKey: .uid)
+        userID = try c.decodeIfPresent(String.self, forKey: .userID)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        emoji = try c.decodeIfPresent(String.self, forKey: .emoji) ?? "📁"
+        slug = try c.decodeIfPresent(String.self, forKey: .slug) ?? ""
+        position = try c.decodeIfPresent(Int.self, forKey: .position) ?? 0
+        rules = try c.decodeIfPresent(String.self, forKey: .rules) ?? ""
+        createdAt = try c.decodeIfPresent(Int64.self, forKey: .createdAt) ?? 0
+        updatedAt = try c.decodeIfPresent(Int64.self, forKey: .updatedAt) ?? 0
+        syncedAt = try c.decodeIfPresent(Int64.self, forKey: .syncedAt) ?? 0
+        deletedAt = try c.decodeIfPresent(Int64.self, forKey: .deletedAt)
+    }
+
+    /// Toutes les lignes ont les mêmes champs, les vides compris.
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encodeIfPresent(userID, forKey: .userID)

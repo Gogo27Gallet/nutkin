@@ -14,10 +14,10 @@ val localProps = Properties().apply {
 }
 val revenueCatKey: String = localProps.getProperty("REVENUECAT_API_KEY") ?: ""
 val openRouterKey: String = localProps.getProperty("OPENROUTER_API_KEY") ?: System.getenv("OPENROUTER_API_KEY") ?: ""
-// Valeurs publiques du projet (la sécurité vient des règles du serveur) : remplaçables dans local.properties.
-val supabaseUrl: String = localProps.getProperty("SUPABASE_URL") ?: System.getenv("SUPABASE_URL") ?: "https://smeeiyqrivpuqeujjkzm.supabase.co"
+// Ancienne synchro par serveur, éteinte : la synchro passe par le Drive de chacun (data/Backup.kt).
+val supabaseUrl: String = localProps.getProperty("SUPABASE_URL") ?: System.getenv("SUPABASE_URL") ?: ""
 val shareBaseUrl: String = localProps.getProperty("SHARE_BASE_URL") ?: System.getenv("SHARE_BASE_URL") ?: ""
-val supabaseAnonKey: String = localProps.getProperty("SUPABASE_ANON_KEY") ?: System.getenv("SUPABASE_ANON_KEY") ?: "sb_publishable__Xg0vh5MhaTVPZFUGAPLWw_FBLJaKY4"
+val supabaseAnonKey: String = localProps.getProperty("SUPABASE_ANON_KEY") ?: System.getenv("SUPABASE_ANON_KEY") ?: ""
 // Connexion directe (import des enregistrés) : identifiants PUBLICS des apps Pinterest / TikTok. Les secrets restent
 // côté serveur (supabase/functions/connect). Vides = boutons « Connecter » masqués, l'import par fichier reste.
 val pinterestClientId: String = localProps.getProperty("PINTEREST_CLIENT_ID") ?: ""

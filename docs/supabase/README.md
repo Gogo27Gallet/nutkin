@@ -1,4 +1,7 @@
-# Compte et synchro (Supabase)
+# Compte et synchro par serveur (Supabase) : non utilisé
+
+> Abandonné au profit de la sauvegarde dans le Drive de chacun (`docs/sauvegarde.md`). Supabase ne sert plus
+> qu'à la liste d'attente du site. Ce qui suit sert seulement si on y revient un jour.
 
 Sans compte, Nutkin reste **100 % local**. Avec un compte, Android, iPhone et l'extension partagent la même
 bibliothèque. L'adresse du projet et sa clé **publique** sont déjà dans le code (`app/build.gradle.kts`,

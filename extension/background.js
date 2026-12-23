@@ -15,7 +15,7 @@ async function badge(text, color, title) {
 
 N.api.contextMenus.onClicked.addListener(async (info, tab) => {
   try {
-    if (!(await N.session())) return void N.api.tabs.create({ url: N.api.runtime.getURL("library.html") });
+    if (!(await N.connected())) return void N.api.tabs.create({ url: N.api.runtime.getURL("library.html") });
     const link = info.linkUrl || info.pageUrl || tab?.url;
     await N.save({ url: link, title: info.linkUrl ? (info.selectionText || "") : (tab?.title || "") });
     await badge("✓", "#2f9e44", N.tr("Rangé dans Nutkin", "Saved to Nutkin"));

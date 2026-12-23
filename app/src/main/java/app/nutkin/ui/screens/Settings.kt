@@ -146,7 +146,7 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit, onImport: () -> U
         Group(tr("Abonnement", "Subscription"), Modifier.enter(140)) { SettingRow(tr("Restaurer mes achats", "Restore purchases"), tr("Retrouve ton abonnement Google Play", "Get your Google Play subscription back"), emoji = "🧾", last = true, onClick = vm::restore) }
         AiGroup(Modifier.enter(160), onSignIn = { scope.launch { scroll.animateScrollTo(syncY) } })
         SyncGroup(Modifier.enter(170).onGloballyPositioned { syncY = it.positionInParent().y.toInt() })
-        DriveGroup(Modifier.enter(175))
+        BackupGroup(Modifier.enter(175))
         PrivacyGroup(Modifier.enter(190))
         Group(tr("Tes données", "Your data"), Modifier.enter(200)) {
             SettingRow(tr("Partager ma bibliothèque", "Share my library"), tr("Envoyer la liste, un lien public, Markdown ou CSV", "Send the list, a public link, Markdown or CSV"), emoji = "📤", onClick = { sharingAll = true })
@@ -172,7 +172,7 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit, onImport: () -> U
     }
     if (confirmWipe) ConfirmSheet(
         tr("Tout supprimer ?", "Delete everything?"), tr("Trouvailles, playlists et lieux seront effacés de ce téléphone, et tu seras déconnecté. Ton compte et tes autres appareils ne bougent pas.", "Finds, playlists and places will be erased from this phone, and you'll be signed out. Your account and other devices are not touched."),
-        tr("Tout supprimer", "Delete everything"), onConfirm = { confirmWipe = false; ui.clear(); context.container.sync.signOut(); vm.deleteAll(onWiped) }, onDismiss = { confirmWipe = false },
+        tr("Tout supprimer", "Delete everything"), onConfirm = { confirmWipe = false; ui.clear(); context.container.sync.signOut(); context.container.backup.disconnect(); vm.deleteAll(onWiped) }, onDismiss = { confirmWipe = false },
     )
     if (showHow) HowToSheet(firstCollection, onAdd = null, onDismiss = { showHow = false })
     if (renaming) RenameSheet(vm.name, { vm.rename(it); renaming = false }, { renaming = false })
@@ -252,7 +252,7 @@ private fun ThemeSwatch(mode: app.nutkin.ui.theme.ThemeMode, modifier: Modifier)
 }
 
 private fun inviteFriend(context: Context) {
-    val text = tr("Je range les vidéos que je garde (TikTok, Insta, YouTube) avec Nutkin : une playlist en un geste, et une carte de tous les lieux. Sans pub. https://nutkin-login.netlify.app", "I save the videos I want to keep (TikTok, Insta, YouTube) with Nutkin: a playlist in one move, and a map of every place. No ads. https://nutkin-login.netlify.app")
+    val text = tr("Je range les vidéos que je garde (TikTok, Insta, YouTube) avec Nutkin : une playlist en un geste, et une carte de tous les lieux. Sans compte, sans pub. https://nutkin-login.netlify.app", "I save the videos I want to keep (TikTok, Insta, YouTube) with Nutkin: a playlist in one move, and a map of every place. No account, no ads. https://nutkin-login.netlify.app")
     val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
     runCatching { context.startActivity(android.content.Intent.createChooser(send, tr("Inviter avec…", "Invite with…")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
@@ -575,92 +575,98 @@ internal fun GoogleButton() {
     error?.let { Text(it, style = NkText.small, color = NK.red) }
 }
 
-/** Sauvegarde Google Drive : activer (puis chaque jour), sauvegarder maintenant, restaurer sur un nouveau téléphone. */
+/** Sauvegarde et synchro dans le Drive de la personne : Google Drive, ou un fichier qu'elle choisit. */
 @Composable
-private fun DriveGroup(modifier: Modifier) {
+private fun BackupGroup(modifier: Modifier) {
     val context = LocalContext.current
-    val drive = context.container.drive
-    val status by drive.status.collectAsStateWithLifecycle()
+    val backup = context.container.backup
+    val state by backup.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var enabled by remember { mutableStateOf(drive.enabled) }
+    var erasing by remember { mutableStateOf(false) }
     val withToken = rememberDriveToken()
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) backup.useFile(uri) }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) backup.useFile(uri) }
+    val drive = state.mode == app.nutkin.data.Backup.Mode.DRIVE
     Group(tr("Sauvegarde", "Backup"), modifier) {
-        val last = drive.lastBackupAt
-        if (!enabled) {
+        if (state.mode == app.nutkin.data.Backup.Mode.OFF) {
             SettingRow(
-                tr("Sauvegarder sur Google Drive", "Back up to Google Drive"),
-                tr("Chaque jour, tout seul, dans un dossier caché de ton Drive", "Every day, automatically, in a hidden folder of your Drive"),
-                emoji = "☁️",
-                onClick = { withToken { t -> scope.launch { drive.enableAndBackup(t); enabled = true } } },
+                "Google Drive", tr("Automatique, dans un dossier caché de ton Drive", "Automatic, in a hidden folder of your Drive"),
+                emoji = "☁️", onClick = { withToken { t -> backup.connectDrive(t) } },
+            )
+            SettingRow(
+                tr("Un autre Drive (OneDrive, Dropbox…)", "Another Drive (OneDrive, Dropbox…)"), tr("Crée le fichier de sauvegarde où tu veux", "Create the backup file wherever you like"),
+                emoji = "📁", onClick = { create.launch("Nutkin.json") },
+            )
+            SettingRow(
+                tr("J'ai déjà un fichier Nutkin", "I already have a Nutkin file"), tr("Nouveau téléphone ? Tout revient", "New phone? Everything comes back"),
+                emoji = "🔄", last = true, onClick = { open.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
             )
         } else {
             SettingRow(
-                tr("Sauvegarder maintenant", "Back up now"),
-                if (last > 0) tr("Automatique chaque jour · dernière ${ageLabel(last)}", "Automatic every day · last ${ageLabel(last)}") else tr("Automatique chaque jour", "Automatic every day"),
+                tr("Synchroniser maintenant", "Sync now"),
+                (if (drive) "Google Drive" else state.fileName) + if (state.lastAt > 0) " · ${ageLabel(state.lastAt)}" else "",
                 emoji = "☁️",
-                onClick = { withToken { t -> scope.launch { drive.backup(t) } } },
+                onClick = { if (drive) withToken { t -> scope.launch { backup.syncNow(t) } } else scope.launch { backup.syncNow() } },
+            )
+            SettingRow(
+                tr("Arrêter la sauvegarde", "Stop backing up"), tr("La copie reste dans ton Drive", "The copy stays in your Drive"),
+                last = !drive, onClick = { backup.disconnect() },
+            )
+            if (drive) SettingRow(
+                tr("Effacer la copie de Google Drive", "Erase the Google Drive copy"), tr("Ce qui est sur ce téléphone reste", "What is on this phone stays"),
+                danger = true, last = true, onClick = { erasing = true },
             )
         }
-        SettingRow(
-            tr("Restaurer depuis Google Drive", "Restore from Google Drive"),
-            tr("Nouveau téléphone ? Tout revient, sans doublon", "New phone? Everything comes back, no duplicates"),
-            emoji = "🔄", last = !enabled,
-            onClick = { withToken { t -> scope.launch { drive.restore(t) } } },
-        )
-        if (enabled) SettingRow(
-            tr("Arrêter la sauvegarde Drive", "Stop Drive backup"), tr("Ta dernière sauvegarde reste sur ton Drive", "Your last backup stays on your Drive"),
-            last = true, onClick = { drive.disable(); enabled = false },
-        )
-        val (text, color) = when (val st = status) {
-            is app.nutkin.data.DriveBackup.Status.Working -> st.text to NK.accent
-            is app.nutkin.data.DriveBackup.Status.Done -> st.text to NK.green
-            is app.nutkin.data.DriveBackup.Status.Failed -> st.text to NK.red
-            else -> null to NK.muted
-        }
-        if (text != null) Text(text, style = NkText.small, color = color, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
+        val text = if (state.working) tr("Synchronisation…", "Syncing…") else state.problem
+        if (text != null) Text(text, style = NkText.small, color = if (state.working) NK.accent else NK.red, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
     }
+    if (erasing) ConfirmSheet(
+        tr("Effacer la copie de Google Drive ?", "Erase the Google Drive copy?"),
+        tr("Tes trouvailles restent sur ce téléphone. La sauvegarde s'arrête.", "Your finds stay on this phone. Backup stops."),
+        tr("Effacer", "Erase"),
+        onConfirm = { erasing = false; withToken { t -> backup.eraseDrive(t) } }, onDismiss = { erasing = false },
+    )
 }
 
 /** Jeton Drive : directement si déjà autorisé, sinon la feuille de Google. Rend la fonction « avec jeton, fais… ». */
 @Composable
 internal fun rememberDriveToken(): ((String) -> Unit) -> Unit {
     val context = LocalContext.current
-    val drive = context.container.drive
+    val backup = context.container.backup
     var pending by remember { mutableStateOf<((String) -> Unit)?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
         val token = runCatching { com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(res.data).accessToken }.getOrNull()
         val then = pending; pending = null
-        if (token != null) then?.invoke(token) else drive.set(app.nutkin.data.DriveBackup.Status.Idle)
+        backup.stopped()
+        if (token != null) then?.invoke(token)
     }
     return { then ->
-        drive.set(app.nutkin.data.DriveBackup.Status.Working(tr("Connexion à Google Drive…", "Connecting to Google Drive…")))
-        com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(context).authorize(drive.request())
+        backup.connecting()
+        com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(context).authorize(backup.request())
             .addOnSuccessListener { r ->
                 val pi = r.pendingIntent
                 if (r.hasResolution() && pi != null) { pending = then; launcher.launch(androidx.activity.result.IntentSenderRequest.Builder(pi.intentSender).build()) }
-                else r.accessToken?.let(then)
+                else { backup.stopped(); r.accessToken?.let(then) }
             }
             .addOnFailureListener {
-                drive.set(app.nutkin.data.DriveBackup.Status.Failed(tr("Google Drive n'est pas encore activé pour Nutkin.", "Google Drive isn't enabled for Nutkin yet.")))
+                backup.stopped(tr("Google Drive n'est pas encore activé pour Nutkin.", "Google Drive isn't enabled for Nutkin yet."))
             }
     }
 }
 
-/** « Sauvegarder sur Google Drive » : un tap, puis la sauvegarde part toute seule chaque jour (onboarding et Moi). */
+/** « Sauvegarder sur Google Drive » : un tap (onboarding). */
 @Composable
 internal fun DriveEnableButton() {
     val context = LocalContext.current
-    val drive = context.container.drive
-    val status by drive.status.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    var enabled by remember { mutableStateOf(drive.enabled) }
+    val backup = context.container.backup
+    val state by backup.state.collectAsStateWithLifecycle()
     val withToken = rememberDriveToken()
-    if (enabled) {
-        Text(tr("✓ Sauvegarde Google Drive activée", "✓ Google Drive backup on"), style = NkText.bodyStrong, color = NK.green)
+    if (state.mode != app.nutkin.data.Backup.Mode.OFF) {
+        Text(tr("✓ Sauvegarde activée", "✓ Backup on"), style = NkText.bodyStrong, color = NK.green)
     } else {
         NkButton(tr("Sauvegarder sur Google Drive", "Back up to Google Drive"), {
-            withToken { t -> scope.launch { drive.enableAndBackup(t); enabled = true } }
+            withToken { t -> backup.connectDrive(t) }
         }, full = true, variant = ButtonVariant.Secondary, icon = "save_alt")
     }
-    (status as? app.nutkin.data.DriveBackup.Status.Failed)?.let { Text(it.text, style = NkText.small, color = NK.red) }
+    state.problem?.let { Text(it, style = NkText.small, color = NK.red) }
 }

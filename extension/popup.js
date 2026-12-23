@@ -7,6 +7,10 @@ $("library").textContent = N.tr("Ma bibliothèque", "My library");
 $("library").onclick = () => N.api.tabs.create({ url: N.api.runtime.getURL("library.html") });
 $("go").textContent = N.tr("Ranger", "Save");
 $("note").placeholder = N.tr("Une note pour toi (facultatif)", "A note for yourself (optional)");
+$("why").textContent = N.tr("Nutkin range tes trouvailles dans ton Google Drive, le même que sur ton téléphone.", "Nutkin keeps your finds in your Google Drive, the same one as on your phone.");
+// la fenêtre de Google fermerait cette petite fenêtre : la connexion se fait dans un onglet
+$("connect").textContent = N.tr("Connecter Google Drive", "Connect Google Drive");
+$("connect").onclick = $("library").onclick;
 
 /** Titre, description et image de la page ouverte, lus seulement quand on ouvre l'extension. */
 async function read(tab) {
@@ -28,25 +32,27 @@ async function read(tab) {
 
 async function show() {
   say("");
-  const s = await N.session().catch((e) => { say(e.message); return null; });
-  $("save").classList.toggle("hidden", !s);
-  $("library").classList.toggle("hidden", !s);
-  if (!s) return showLogin($("login"), say, show);
-  $("login").classList.add("hidden");
+  const session = await N.connected();
+  $("save").classList.toggle("hidden", !session);
+  $("library").classList.toggle("hidden", !session);
+  $("login").classList.toggle("hidden", !!session);
+  if (!session) return;
   const [tab] = await N.api.tabs.query({ active: true, currentWindow: true });
   page = await read(tab);
   $("page").textContent = page.title || page.url;
+  const inbox = new Option(N.tr("📥 En vrac", "📥 Unsorted"), "default-inbox");
+  $("playlist").replaceChildren(inbox);
   try {
-    const list = await N.playlists();
-    const options = list.filter((p) => p.uid !== "default-inbox").map((p) => new Option(`${p.emoji} ${p.name}`, p.uid));
-    $("playlist").replaceChildren(new Option(N.tr("📥 En vrac", "📥 Unsorted"), "default-inbox"), ...options);
+    const { playlists } = await N.library();
+    $("playlist").replaceChildren(inbox, ...playlists.filter((p) => p.uid !== "default-inbox").map((p) => new Option(`${p.emoji} ${p.name}`, p.uid)));
     const { playlist } = await N.api.storage.local.get("playlist");
-    if (playlist && list.some((p) => p.uid === playlist)) $("playlist").value = playlist;
-  } catch (e) { say(e.message); }
+    if (playlist && playlists.some((p) => p.uid === playlist)) $("playlist").value = playlist;
+  } catch (e) { say(e.message); if (e.status === 401) $("login").classList.remove("hidden"); }
 }
 
 $("go").onclick = async () => {
   $("go").disabled = true;
+  say(N.tr("Envoi…", "Saving…"));
   try {
     const playlist = $("playlist").value;
     await N.api.storage.local.set({ playlist });

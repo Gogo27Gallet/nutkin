@@ -1,5 +1,6 @@
-// Adresse et clé publiques du projet : la sécurité vient des règles du serveur, chacun ne lit que ses lignes.
+// Identifiant OAuth « Web » (public). Seul droit demandé à Google : le dossier caché de Nutkin dans le Drive.
 globalThis.NUTKIN = {
-  url: "https://smeeiyqrivpuqeujjkzm.supabase.co",
-  key: "sb_publishable__Xg0vh5MhaTVPZFUGAPLWw_FBLJaKY4",
+  clientId: "200640511143-mjp62v91muoei9bqnoj0m5rsgnakpcnk.apps.googleusercontent.com",
+  auth: "https://accounts.google.com/o/oauth2/v2/auth",
+  drive: "https://www.googleapis.com",
 };

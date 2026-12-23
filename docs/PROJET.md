@@ -23,9 +23,9 @@ Code : app Android (`app/`, Kotlin, Compose), app iPhone (`ios/`, SwiftUI, iOS 2
 ## 3. Où en est l'app
 
 Fait :
-- Compte (Google, Apple, code par e-mail), synchro et suppression du compte : Android, iPhone, extension.
-  Choix : Supabase (Google Drive reste une sauvegarde facultative sur Android). **Pas encore actif** : le
-  serveur Supabase ne répondait plus le 23 décembre (voir `docs/supabase/README.md`).
+- Sauvegarde et synchro dans le **Drive de chacun** (Google Drive, ou un fichier iCloud / OneDrive /
+  Dropbox) sur Android, iPhone et extension : pas de compte Nutkin, pas de serveur, pas de frais. Voir
+  `docs/sauvegarde.md`. Testé avec un faux Drive, **pas encore en vrai**.
 - Extension Chrome et Firefox (`extension/`, testée dans Chromium avec un faux serveur, pas encore dans Firefox).
 - Version 1.0.0 « production » : mode démo absent des installations Play Store, Android 16, fichier `.aab`
   signé avec la clé d'envoi (`app/signing/nutkin-upload.keystore` + `UPLOAD_PASSWORD`, à garder précieusement).
@@ -53,8 +53,9 @@ Cocher au fur et à mesure.
 
 ### Étape 1 : vérifier et sécuriser (tout de suite)
 - [ ] Tester la v7 sur l'iPhone : en partageant une vidéo TikTok, le titre et l'image s'affichent-ils ?
-- [ ] **Restaurer (ou recréer) le projet Supabase** : sans lui, ni compte, ni synchro, ni inscriptions sur le site.
-      Puis suivre `docs/supabase/README.md`.
+- [ ] **Restaurer (ou recréer) le projet Supabase** (offre gratuite) : sans lui, plus d'inscriptions sur le site.
+- [ ] Google Cloud : créer le client OAuth « iOS », ajouter les URI de l'extension, publier l'écran de
+      consentement (`docs/sauvegarde.md`).
 - [ ] Changer la clé secrète Supabase (`sb_secret_…`) et le secret client Web Google : ils ont été collés
       dans un chat. Le nouveau secret Google se colle seulement dans Supabase.
 - [x] Jeton public Mapbox reçu (gardé dans `local.properties`).
@@ -65,7 +66,7 @@ Cocher au fur et à mesure.
 - [ ] Nom de domaine (environ 10 à 15 € par an) et adresse e-mail dessus. Vérifier si `contact@nutkin.app`
       est bien à nous ; sinon, donner la bonne adresse pour l'app et les CGU.
 - [ ] Remplir les `[...]` de `web/waitlist/privacy.html` et `terms.html` (nom, adresse, SIRET, médiateur).
-- [ ] Mettre en ligne `privacy.html` et `delete-account.html` (Google Play exige une page de suppression de compte).
+- [ ] Mettre en ligne `privacy.html` (la nouvelle version parle de la sauvegarde dans le Drive).
 - [ ] Redéployer ces deux pages sur Netlify, sans toucher au reste du site.
 - [ ] Étoffer le site (présentation, fonctions, liens CGU et confidentialité visibles sans menu) :
       à demander à la session de développement, en partant de la version en ligne.

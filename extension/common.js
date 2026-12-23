@@ -1,119 +1,123 @@
-// Le compte et la bibliothèque, vus de l'ordinateur : mêmes tables que les apps (docs/supabase/schema.sql).
+// La bibliothèque vue de l'ordinateur : les fichiers de synchro du Google Drive de la personne.
+// Même format que les apps : { app: "nutkin", version: 1, collections: [...], saves: [...] }.
 (() => {
   const api = globalThis.browser ?? globalThis.chrome;
-  const { url: BASE, key: KEY } = globalThis.NUTKIN;
+  const CONFIG = globalThis.NUTKIN;
+  const SCOPE = "https://www.googleapis.com/auth/drive.appdata";
   const fr = (globalThis.navigator?.language || "fr").toLowerCase().startsWith("fr");
   const tr = (a, b) => (fr ? a : b);
 
-  class CloudError extends Error {
+  class DriveError extends Error {
     constructor(message, status) { super(message); this.status = status; }
   }
+  const reconnect = () => new DriveError(tr("Reconnecte Google Drive.", "Reconnect Google Drive."), 401);
 
-  async function call(method, path, { body, token, prefer } = {}) {
-    let r;
-    try {
-      r = await fetch(BASE + path, {
-        method,
-        headers: {
-          apikey: KEY, "Content-Type": "application/json",
-          ...(token ? { Authorization: "Bearer " + token } : {}), ...(prefer ? { Prefer: prefer } : {}),
-        },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-    } catch {
-      throw new CloudError(tr("Serveur injoignable. Vérifie ta connexion.", "Can't reach the server. Check your connection."), 0);
+  // ---------- connexion ----------
+
+  /** Jeton Google d'une heure. Silencieux : sans fenêtre, si la personne est toujours connectée à Google. */
+  async function authorize(interactive) {
+    const { drive } = await api.storage.local.get("drive");
+    const params = { client_id: CONFIG.clientId, redirect_uri: api.identity.getRedirectURL(), response_type: "token", scope: SCOPE };
+    if (!interactive) { params.prompt = "none"; if (drive?.email) params.login_hint = drive.email; }
+    let back;
+    try { back = await api.identity.launchWebAuthFlow({ url: CONFIG.auth + "?" + new URLSearchParams(params), interactive }); }
+    catch {
+      if (!interactive) throw reconnect();
+      throw new DriveError(tr("Connexion annulée. Si Google affiche une erreur, ajoute cette adresse au client Web dans Google Cloud : ", "Sign-in cancelled. If Google shows an error, add this address to the Web client in Google Cloud: ") + params.redirect_uri, 0);
     }
-    const text = await r.text();
-    const json = text ? JSON.parse(text) : null;
-    if (!r.ok) {
-      const message = r.status === 429 ? tr("Trop d'essais : attends quelques minutes.", "Too many tries: wait a few minutes.")
-        : json?.msg || json?.error_description || json?.message || tr("Erreur ", "Error ") + r.status;
-      throw new CloudError(message, r.status);
-    }
-    return json;
+    const answer = new URLSearchParams(new URL(back).hash.slice(1));
+    const token = answer.get("access_token");
+    if (!token) throw interactive ? new DriveError(tr("Google Drive n'a pas été connecté.", "Google Drive wasn't connected."), 0) : reconnect();
+    const next = { token, expiresAt: Date.now() + Number(answer.get("expires_in") || 3600) * 1000, email: drive?.email || "" };
+    await api.storage.local.set({ drive: next });
+    return next;
   }
 
-  // ---------- session ----------
-
-  async function keep(j, email) {
-    const session = {
-      access: j.access_token, refresh: j.refresh_token, expiresAt: Date.now() + (j.expires_in || 3600) * 1000,
-      userId: j.user?.id, email: j.user?.email || email || "",
-    };
-    await api.storage.local.set({ session });
+  async function connect() {
+    const session = await authorize(true);
+    try {
+      const about = await call("GET", "/drive/v3/about?fields=user(emailAddress)", { token: session.token });
+      session.email = JSON.parse(about).user?.emailAddress || "";
+      await api.storage.local.set({ drive: session });
+    } catch { /* l'adresse n'est qu'un confort */ }
     return session;
   }
 
-  async function session() {
-    const { session: s } = await api.storage.local.get("session");
-    if (!s) return null;
-    if (Date.now() < s.expiresAt - 60000) return s;
+  const connected = async () => (await api.storage.local.get("drive")).drive ?? null;
+  const disconnect = () => api.storage.local.remove(["drive", "playlist"]);
+
+  async function token() {
+    const session = await connected();
+    if (!session) throw reconnect();
+    if (Date.now() < session.expiresAt - 60000) return session.token;
+    return (await authorize(false)).token;
+  }
+
+  async function call(method, path, { token: t, body, type } = {}) {
+    const bearer = t ?? (await token());
+    let r;
     try {
-      return await keep(await call("POST", "/auth/v1/token?grant_type=refresh_token", { body: { refresh_token: s.refresh } }), s.email);
-    } catch (e) {
-      if ([400, 401, 403].includes(e.status)) { await signOut(); return null; }
-      throw e;
+      r = await fetch(CONFIG.drive + path, { method, headers: { Authorization: "Bearer " + bearer, ...(type ? { "Content-Type": type } : {}) }, body });
+    } catch {
+      throw new DriveError(tr("Google Drive injoignable. Vérifie ta connexion.", "Can't reach Google Drive. Check your connection."), 0);
+    }
+    if (r.status === 401) { await api.storage.local.set({ drive: { ...(await connected()), expiresAt: 0 } }); throw reconnect(); }
+    if (!r.ok) throw new DriveError(tr("Google Drive a refusé : erreur ", "Google Drive refused: error ") + r.status, r.status);
+    return r.text();
+  }
+
+  // ---------- fichiers ----------
+
+  async function deviceName() {
+    let { device } = await api.storage.local.get("device");
+    if (!device) { device = crypto.randomUUID(); await api.storage.local.set({ device }); }
+    return `nutkin-sync-web-${device}.json`;
+  }
+
+  /** La plus récente gagne ; à égalité, la suppression. */
+  function absorb(into, rows) {
+    for (const row of rows || []) {
+      if (!row?.uid) continue;
+      const old = into.get(row.uid);
+      if (!old || row.updated_at > old.updated_at || (row.updated_at === old.updated_at && row.deleted_at && !old.deleted_at)) into.set(row.uid, row);
     }
   }
 
-  const signOut = () => api.storage.local.remove(["session", "playlist"]);
-
-  async function providers() {
-    const j = await call("GET", "/auth/v1/settings");
-    return Object.entries(j.external || {}).filter(([, on]) => on === true).map(([name]) => name);
+  /** Tous les appareils réunis, et l'identifiant de notre fichier. */
+  async function read() {
+    const name = await deviceName();
+    const list = JSON.parse(await call("GET", "/drive/v3/files?spaces=appDataFolder&pageSize=100&fields=files(id,name)"));
+    const doc = { collections: new Map(), saves: new Map(), name, mine: null };
+    for (const file of list.files.filter((f) => f.name.startsWith("nutkin-sync-"))) {
+      const text = await call("GET", `/drive/v3/files/${file.id}?alt=media`);
+      let json = null;
+      try { json = JSON.parse(text); } catch { /* fichier abîmé : ignoré */ }
+      if (json?.app === "nutkin") { absorb(doc.collections, json.collections); absorb(doc.saves, json.saves); }
+      if (file.name === name) doc.mine = file.id;
+    }
+    return doc;
   }
 
-  const sendCode = (email) => call("POST", "/auth/v1/otp", { body: { email, create_user: true } });
-
-  async function verify(email, code) {
-    return keep(await call("POST", "/auth/v1/verify", { body: { type: "email", email, token: code } }), email);
-  }
-
-  const base64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-
-  /** Google ou Apple : la fenêtre de connexion du navigateur, avec PKCE. */
-  async function signInWith(provider) {
-    const verifier = base64url(crypto.getRandomValues(new Uint8Array(48)));
-    const challenge = base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
-    const redirect = api.identity.getRedirectURL();
-    const url = BASE + "/auth/v1/authorize?" + new URLSearchParams({
-      provider, redirect_to: redirect, code_challenge: challenge, code_challenge_method: "s256",
-    });
-    let back;
-    try { back = await api.identity.launchWebAuthFlow({ url, interactive: true }); }
-    catch { throw new CloudError(tr("Connexion annulée. Si la fenêtre affiche une erreur, ajoute cette adresse dans Supabase : ", "Sign-in cancelled. If the window shows an error, add this address in Supabase: ") + redirect, 0); }
-    const params = new URL(back).searchParams;
-    const code = params.get("code");
-    if (!code) throw new CloudError(params.get("error_description") || tr("Connexion impossible", "Couldn't sign in"), 0);
-    return keep(await call("POST", "/auth/v1/token?grant_type=pkce", { body: { auth_code: code, code_verifier: verifier } }));
-  }
-
-  async function deleteAccount() {
-    const s = await session();
-    await call("POST", "/rest/v1/rpc/delete_account", { body: {}, token: s.access });
-    await signOut();
+  async function write(doc) {
+    const text = JSON.stringify({ app: "nutkin", version: 1, collections: [...doc.collections.values()], saves: [...doc.saves.values()] });
+    if (doc.mine) return void (await call("PATCH", `/upload/drive/v3/files/${doc.mine}?uploadType=media`, { body: text, type: "application/json" }));
+    const boundary = "nutkin-" + crypto.randomUUID();
+    const meta = JSON.stringify({ name: doc.name, parents: ["appDataFolder"] });
+    const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${text}\r\n--${boundary}--`;
+    await call("POST", "/upload/drive/v3/files?uploadType=multipart", { body, type: "multipart/related; boundary=" + boundary });
   }
 
   // ---------- bibliothèque ----------
 
-  async function authed() {
-    const s = await session();
-    if (!s) throw new CloudError(tr("Connecte-toi d'abord.", "Sign in first."), 401);
-    return s;
-  }
+  const alive = (map) => [...map.values()].filter((r) => !r.deleted_at);
 
-  async function all(table, query) {
-    const s = await authed();
-    const out = [];
-    for (let offset = 0; ; offset += 1000) {
-      const page = await call("GET", `/rest/v1/${table}?${query}&limit=1000&offset=${offset}`, { token: s.access });
-      out.push(...page);
-      if (page.length < 1000) return out;
-    }
+  async function library() {
+    const doc = await read();
+    return {
+      playlists: alive(doc.collections).sort((a, b) => a.position - b.position),
+      saves: alive(doc.saves).sort((a, b) => b.created_at - a.created_at),
+    };
   }
-
-  const playlists = () => all("collections", "select=uid,name,emoji,position&deleted_at=is.null&order=position.asc");
-  const saves = () => all("saves", "select=uid,url,platform,title,author,thumbnail_url,note,collection_uid,place_name,created_at&deleted_at=is.null&order=created_at.desc");
 
   const PLATFORMS = [
     ["TikTok", ["tiktok.com"]], ["Instagram", ["instagram.com", "instagr.am"]], ["YouTube", ["youtube.com", "youtu.be"]],
@@ -142,32 +146,35 @@
 
   /** Range une page ou un lien. Rend « added » ou « duplicate ». */
   async function save({ url, title = "", description = "", image = null, author = "", note = "", playlist = null }) {
-    if (!/^https?:/i.test(url || "")) throw new CloudError(tr("Cette page ne peut pas être gardée.", "This page can't be saved."), 0);
-    const s = await authed();
+    if (!/^https?:/i.test(url || "")) throw new DriveError(tr("Cette page ne peut pas être gardée.", "This page can't be saved."), 0);
     const link = normalize(url);
+    const doc = await read();
     const now = Date.now();
-    const found = await call("GET", `/rest/v1/saves?select=uid&deleted_at=is.null&url=eq.${encodeURIComponent(link)}`, { token: s.access });
-    if (found.length) {
-      const change = { updated_at: now, ...(playlist ? { collection_uid: playlist } : {}), ...(note ? { note } : {}) };
-      await call("PATCH", `/rest/v1/saves?uid=eq.${encodeURIComponent(found[0].uid)}`, { token: s.access, body: change, prefer: "return=minimal" });
-      return "duplicate";
+    const found = alive(doc.saves).find((r) => r.url === link);
+    if (found) {
+      doc.saves.set(found.uid, { ...found, updated_at: Math.max(now, found.updated_at + 1), ...(playlist ? { collection_uid: playlist } : {}), ...(note ? { note } : {}) });
+    } else {
+      const uid = crypto.randomUUID();
+      doc.saves.set(uid, {
+        uid, url: link, platform: platform(link), title: title.slice(0, 140), caption: description.slice(0, 2000),
+        author: author.slice(0, 80), note: note.slice(0, 2000), thumbnail_url: /^https?:/i.test(image || "") ? image : null,
+        collection_uid: playlist || null, place_name: "", place_address: "", lat: null, lon: null, places: [],
+        favorite: false, done: false, meta_status: "PENDING", created_at: now, updated_at: now, synced_at: 0, deleted_at: null,
+      });
     }
-    const row = {
-      user_id: s.userId, uid: crypto.randomUUID(), url: link, platform: platform(link),
-      title: title.slice(0, 140), caption: description.slice(0, 2000), author: author.slice(0, 80), note: note.slice(0, 2000),
-      thumbnail_url: /^https?:/i.test(image || "") ? image : null, collection_uid: playlist || null,
-      meta_status: "PENDING", created_at: now, updated_at: now,
-    };
-    await call("POST", "/rest/v1/saves?on_conflict=user_id,uid", { token: s.access, body: [row], prefer: "resolution=merge-duplicates,return=minimal" });
-    return "added";
+    await write(doc);
+    return found ? "duplicate" : "added";
   }
 
   /** Suppression douce : les apps la reçoivent à leur prochaine synchro. */
   async function remove(uid) {
-    const s = await authed();
-    const now = Date.now();
-    await call("PATCH", `/rest/v1/saves?uid=eq.${encodeURIComponent(uid)}`, { token: s.access, body: { deleted_at: now, updated_at: now }, prefer: "return=minimal" });
+    const doc = await read();
+    const row = doc.saves.get(uid);
+    if (!row) return;
+    const at = Math.max(Date.now(), row.updated_at + 1);
+    doc.saves.set(uid, { ...row, deleted_at: at, updated_at: at });
+    await write(doc);
   }
 
-  globalThis.Nutkin = { api, tr, session, signOut, providers, sendCode, verify, signInWith, deleteAccount, playlists, saves, save, remove, normalize, platform };
+  globalThis.Nutkin = { api, tr, connect, connected, disconnect, library, save, remove, normalize, platform };
 })();

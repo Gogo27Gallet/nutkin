@@ -20,24 +20,9 @@ class SupabaseBackend(
     override suspend fun pullCollections(since: Long) = pull("collections", since).map(::collectionOf)
     override suspend fun pullSaves(since: Long) = pull("saves", since).map(::saveOf)
 
-    override suspend fun pushCollections(items: List<RemoteCollection>) =
-        upsert("collections", items.map { c ->
-            JSONObject().put("uid", c.uid).put("name", c.name).put("emoji", c.emoji).put("slug", c.slug)
-                .put("position", c.position).put("created_at", c.createdAt).put("updated_at", c.updatedAt)
-                .put("rules", c.rules).put("deleted_at", JSONObject.NULL)
-        })
+    override suspend fun pushCollections(items: List<RemoteCollection>) = upsert("collections", items.map(::row))
 
-    override suspend fun pushSaves(items: List<RemoteSave>) =
-        upsert("saves", items.map { s ->
-            JSONObject().put("uid", s.uid).put("url", s.url).put("platform", s.platform).put("title", s.title)
-                .put("caption", s.caption).put("author", s.author).put("thumbnail_url", s.thumbnailUrl ?: JSONObject.NULL)
-                .put("note", s.note).put("collection_uid", s.collectionUid ?: JSONObject.NULL)
-                .put("place_name", s.placeName).put("place_address", s.placeAddress)
-                .put("lat", s.lat ?: JSONObject.NULL).put("lon", s.lon ?: JSONObject.NULL)
-                .put("meta_status", s.metaStatus).put("created_at", s.createdAt).put("updated_at", s.updatedAt)
-                .put("favorite", s.favorite).put("done", s.done).put("places", RemotePlace.listToJson(s.places))
-                .put("deleted_at", JSONObject.NULL)
-        })
+    override suspend fun pushSaves(items: List<RemoteSave>) = upsert("saves", items.map(::row))
 
     override suspend fun markDeleted(kind: String, uids: List<String>, at: Long) {
         val table = if (kind == Kind.COLLECTION) "collections" else "saves"
@@ -97,6 +82,19 @@ class SupabaseBackend(
         private fun JSONObject.str(k: String) = if (isNull(k)) null else getString(k)
         private fun JSONObject.dbl(k: String) = if (isNull(k)) null else getDouble(k)
         private fun JSONObject.lng(k: String) = if (isNull(k)) null else getLong(k)
+
+        fun row(c: RemoteCollection): JSONObject = JSONObject().put("uid", c.uid).put("name", c.name).put("emoji", c.emoji)
+            .put("slug", c.slug).put("position", c.position).put("created_at", c.createdAt).put("updated_at", c.updatedAt)
+            .put("rules", c.rules).put("deleted_at", JSONObject.NULL)
+
+        fun row(s: RemoteSave): JSONObject = JSONObject().put("uid", s.uid).put("url", s.url).put("platform", s.platform)
+            .put("title", s.title).put("caption", s.caption).put("author", s.author)
+            .put("thumbnail_url", s.thumbnailUrl ?: JSONObject.NULL).put("note", s.note)
+            .put("collection_uid", s.collectionUid ?: JSONObject.NULL).put("place_name", s.placeName)
+            .put("place_address", s.placeAddress).put("lat", s.lat ?: JSONObject.NULL).put("lon", s.lon ?: JSONObject.NULL)
+            .put("meta_status", s.metaStatus).put("created_at", s.createdAt).put("updated_at", s.updatedAt)
+            .put("favorite", s.favorite).put("done", s.done).put("places", RemotePlace.listToJson(s.places))
+            .put("deleted_at", JSONObject.NULL)
 
         fun collectionOf(j: JSONObject) = RemoteCollection(
             uid = j.getString("uid"), name = j.optString("name"), emoji = j.optString("emoji", "📁"),

@@ -5,7 +5,7 @@ import android.app.Application
 import app.nutkin.billing.BillingManager
 import app.nutkin.core.MetadataFetcher
 import app.nutkin.data.Connectors
-import app.nutkin.data.DriveBackup
+import app.nutkin.data.Backup
 import app.nutkin.data.Importer
 import app.nutkin.data.LinkSaver
 import app.nutkin.data.NutkinDb
@@ -30,7 +30,7 @@ class AppContainer(app: Application) {
     val billing = BillingManager(app, prefs)
     val linkSaver = LinkSaver(repository, fetcher)
     val importer = Importer(app, repository, linkSaver, prefs, CoroutineScope(SupervisorJob() + Dispatchers.Default))
-    val drive = DriveBackup(app, http, repository)
+    val backup = Backup(app, http, db, prefs, repository, CoroutineScope(SupervisorJob() + Dispatchers.Default))
     val connectors = Connectors(app, http, importer, CoroutineScope(SupervisorJob() + Dispatchers.Default))
 
     /** Base locale seule tant que SUPABASE_URL / SUPABASE_ANON_KEY ne sont pas fournis (local.properties). */
@@ -61,6 +61,7 @@ class NutkinApp : Application() {
         startStats()
         container.billing.start()
         container.sync.start()
+        container.backup.start()
     }
 
     private fun startStats() {

@@ -391,7 +391,7 @@ private fun SyncPage(onNext: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { sync.loadProviders() }
     val googleOk = sync.enabled && "google" in providers && app.nutkin.BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
     Page(tr("Continuer", "Continue"), onNext) {
-        Heading(tr("Retrouve tout, partout", "Find everything, everywhere"), tr("Facultatif : connecte Google pour garder tes trouvailles en sécurité et les retrouver sur un autre téléphone.", "Optional: connect Google to keep your finds safe and get them back on another phone."))
+        Heading(tr("Retrouve tout, partout", "Find everything, everywhere"), tr("Facultatif, sans compte Nutkin : garde une copie dans ton Google Drive et retrouve tout sur un autre appareil.", "Optional, no Nutkin account: keep a copy in your Google Drive and get everything back on another device."))
         Spacer(Modifier.height(4.dp))
         Column(Modifier.fillMaxWidth().enter(300, 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (googleOk) {
