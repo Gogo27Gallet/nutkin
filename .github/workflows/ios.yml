@@ -45,7 +45,7 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
           xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/Nutkin.app
-          for s in onboarding onboardinggoals onboardinggesture onboardingsetup home library examples collection newplaylist share globe zoom swipe me paywall demo; do
+          for s in onboarding onboardingname onboardingabout onboardingbackup onboardingglobe onboardingallow onboardinggoals onboardinggesture onboardingsetup home library examples collection newplaylist share globe zoom swipe me paywall demo; do
             xcrun simctl terminate "$UDID" app.nutkin.ios 2>/dev/null || true
             xcrun simctl launch "$UDID" app.nutkin.ios -shot $s -AppleLanguages "(fr)" -AppleLocale fr_FR
             case $s in globe|zoom) sleep 14 ;; demo) sleep 5 ;; onboardingsetup) sleep 12 ;; *) sleep 6 ;; esac

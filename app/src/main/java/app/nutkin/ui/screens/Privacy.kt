@@ -53,10 +53,11 @@ internal fun LegalLinks(modifier: Modifier = Modifier) {
 /** Les deux réponses ont la même taille et le même poids : refuser est aussi facile qu'accepter. */
 @Composable
 private fun ConsentAnswers(onAnswer: (Boolean) -> Unit) {
+    val haptics = app.nutkin.ui.components.rememberHaptics()
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         NkButton(tr("D'accord", "OK"), { onAnswer(true) }, full = true)
         Row(
-            Modifier.clip(NkShapes.pill).clickable(role = Role.Button) { onAnswer(false) }.padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.clip(NkShapes.pill).clickable(role = Role.Button) { haptics.tick(); onAnswer(false) }.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(Modifier.size(14.dp).border(1.5.dp, NK.muted, RoundedCornerShape(4.dp)))

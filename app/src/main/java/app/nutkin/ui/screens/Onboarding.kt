@@ -373,6 +373,7 @@ private fun Welcome(vm: OnboardingViewModel, onNext: () -> Unit, onConnected: ()
     val state by backup.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val withToken = rememberDriveToken()
+    val haptics = rememberHaptics()
     // des trouvailles sont revenues : rien à refaire. Sinon on continue, connecté.
     suspend fun after(ok: Boolean) {
         if (!ok) return
@@ -410,7 +411,7 @@ private fun Welcome(vm: OnboardingViewModel, onNext: () -> Unit, onConnected: ()
             state.problem?.let { Text(it, style = NkText.small, color = NK.red, textAlign = TextAlign.Center) }
             Text(
                 tr("J'ai déjà un fichier Nutkin", "I already have a Nutkin file"), style = NkText.small, color = NK.muted,
-                modifier = Modifier.clip(NkShapes.pill).clickable(role = Role.Button) { open.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }.padding(horizontal = 14.dp, vertical = 6.dp),
+                modifier = Modifier.clip(NkShapes.pill).clickable(role = Role.Button) { haptics.tick(); open.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }.padding(horizontal = 14.dp, vertical = 6.dp),
             )
             LegalLinks(Modifier.enter(1_300, 0.dp))
         }

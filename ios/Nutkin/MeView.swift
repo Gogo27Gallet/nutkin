@@ -204,8 +204,8 @@ struct MeView: View {
                 checklistDismissed = false; importHidden = false; rediscovered = ""
                 message = tr("Les astuces reviendront au bon endroit.", "Tips will come back in the right places.")
             }
-            ShareLink(item: tr("Je range les vidéos que je garde (TikTok, Insta, YouTube) avec Nutkin : une playlist en un geste, et une carte de tous les lieux. Sans compte, sans pub. https://nutkin-login.netlify.app",
-                               "I save the videos I want to keep (TikTok, Insta, YouTube) with Nutkin: a playlist in one move, and a map of every place. No account, no ads. https://nutkin-login.netlify.app")) {
+            ShareLink(item: tr("Je range les vidéos que je garde (TikTok, Insta, YouTube) avec Nutkin : une playlist en un geste, et une carte de tous les lieux. Sans pub. https://nutkin-login.netlify.app",
+                               "I save the videos I want to keep (TikTok, Insta, YouTube) with Nutkin: a playlist in one move, and a map of every place. No ads. https://nutkin-login.netlify.app")) {
                 rowLabel("💌", tr("Invite un ami", "Invite a friend"), tr("Partage Nutkin à quelqu'un qui garde tout en favoris", "Share Nutkin with someone who bookmarks everything"))
             }
             .tint(.primary)
@@ -304,7 +304,7 @@ struct MeView: View {
 
     @ViewBuilder private var footer: some View {
         Section {
-            Text(tr("Sans compte, sans pub. Tes trouvailles restent sur ton téléphone, et dans ton Drive si tu actives la sauvegarde. L'aperçu des liens et le texte pour l'IA passent par Internet.", "No account, no ads. Your finds stay on your phone, and in your Drive if you turn backup on. Link previews and text for the AI go through the internet."))
+            Text(tr("Sans pub. L'aperçu des liens et le texte pour l'IA passent par Internet.", "No ads. Link previews and text for the AI go through the internet."))
             Text("Nutkin \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · \(tr("Lieux", "Places")) © OpenStreetMap")
                 .onTapGesture {
                     guard Build.testing else { return }

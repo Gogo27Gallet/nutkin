@@ -320,7 +320,7 @@ struct BackupSection: View {
         } footer: {
             Text(!backup.problem.isEmpty ? backup.problem
                  : backup.kind != nil ? tr("Connecte le même Drive sur un autre appareil pour y retrouver tes trouvailles.", "Connect the same Drive on another device to get your finds there.")
-                 : tr("Facultatif, sans compte : la copie va dans TON Drive. Nutkin n'a aucun serveur qui la reçoit.", "Optional, no account: the copy goes to YOUR Drive. No Nutkin server receives it."))
+                 : tr("Facultatif : la copie va dans TON Drive. Nutkin n'a aucun serveur qui la reçoit.", "Optional: the copy goes to YOUR Drive. No Nutkin server receives it."))
         }
     }
 

@@ -13,7 +13,8 @@ struct OnboardingView: View {
     @State private var pickingFile = false
     /// Google connecté dès le premier écran : la page sauvegarde n'a plus rien à demander.
     @State private var connected = false
-    @State private var page = Shot.name == "onboardinggoals" ? 4 : Shot.name == "onboardinggesture" ? 5 : Shot.name == "onboardingsetup" ? 8 : 0
+    @State private var page = ["onboardingname": 1, "onboardingabout": 2, "onboardingbackup": 3, "onboardinggoals": 4, "onboardinggesture": 5,
+                              "onboardingglobe": 6, "onboardingallow": 7, "onboardingsetup": 8][Shot.name ?? ""] ?? 0
     @State private var forward = true
     @State private var name = ""
     @State private var goals: [String] = []
@@ -114,7 +115,7 @@ struct OnboardingView: View {
                 if backup.syncing { ProgressView(tr("Je retrouve tes trouvailles…", "Getting your finds back…")).font(.footnote) }
                 if !backup.problem.isEmpty { Text(backup.problem).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center) }
                 Button(tr("J'ai déjà un fichier Nutkin", "I already have a Nutkin file")) { pickingFile = true }
-                    .font(.footnote).foregroundStyle(.secondary).buttonStyle(.plain)
+                    .font(.footnote).foregroundStyle(.secondary).buttonStyle(PressStyle())
                     .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.json]) { result in
                         if case .success(let url) = result { Task { await startWithFile(url) } }
                     }

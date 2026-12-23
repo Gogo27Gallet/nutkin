@@ -390,11 +390,12 @@ private fun PlanCard(
     val border by animateColorAsState(if (selected) NK.accent else NK.line, tween(180), label = "plan")
     val tone by animateColorAsState(if (selected) NK.accentSoft.copy(alpha = 0.55f) else NK.paper, tween(180), label = "plan-tone")
     val lift by androidx.compose.animation.core.animateFloatAsState(if (selected) 1f else 0.97f, spring(0.6f, Spring.StiffnessMedium), label = "plan-lift")
+    val haptics = app.nutkin.ui.components.rememberHaptics()
     Box(modifier.graphicsLayer { scaleX = lift; scaleY = lift }) {
         Column(
             Modifier.padding(top = 11.dp).fillMaxSize().pressScale(source, 0.97f).clip(NkShapes.card).background(tone)
                 .border(if (selected) 2.dp else 1.dp, border, NkShapes.card)
-                .clickable(source, null, role = Role.RadioButton, onClick = onClick).semantics { this.selected = selected }
+                .clickable(source, null, role = Role.RadioButton) { haptics.tick(); onClick() }.semantics { this.selected = selected }
                 .padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {

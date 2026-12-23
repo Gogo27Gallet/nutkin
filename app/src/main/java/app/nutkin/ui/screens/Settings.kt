@@ -154,7 +154,7 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit, onImport: () -> U
             SettingRow(tr("Supprimer mes données", "Delete my data"), tr("Efface tout ce que Nutkin garde sur ce téléphone", "Erases everything Nutkin keeps on this phone"), emoji = "🗑️", danger = true, last = true, onClick = { confirmWipe = true })
         }
         Text(
-            tr("Sans pub. Tes trouvailles restent sur ton téléphone. Passent par Internet : l'aperçu d'un lien, la recherche d'un lieu, le tri par l'IA s'il est activé, et les statistiques si tu les acceptes.", "No ads. Your finds stay on your phone. These go through the internet: link previews, place search, AI sorting if you turn it on, and statistics if you accept them."),
+            tr("Sans pub. Passent par Internet : l'aperçu d'un lien, la recherche d'un lieu, le tri par l'IA s'il est activé, et les statistiques si tu les acceptes.", "No ads. These go through the internet: link previews, place search, AI sorting if you turn it on, and statistics if you accept them."),
             style = NkText.small, color = NK.muted, modifier = Modifier.enter(260),
         )
         if (message != null) Text(message!!, style = NkText.body, color = NK.green)

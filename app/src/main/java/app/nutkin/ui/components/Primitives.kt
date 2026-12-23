@@ -228,6 +228,7 @@ fun NkChip(
     count: Int? = null,
 ) {
     val source = remember { MutableInteractionSource() }
+    val haptics = rememberHaptics()
     val focused by source.collectIsFocusedAsState()
     val bgc by animateColorAsState(if (selected) NK.ink else NK.surface, tween(180), label = "chip")
     val fgc by animateColorAsState(if (selected) NK.onInk else NK.ink, tween(180), label = "chip-fg")
@@ -235,7 +236,7 @@ fun NkChip(
         modifier
             .heightIn(min = Space.touchMin)
             .pressScale(source, 0.94f)
-            .clickable(source, null, role = Role.RadioButton, onClick = onClick)
+            .clickable(source, null, role = Role.RadioButton) { haptics.tick(); onClick() }
             .semantics { this.selected = selected },
         contentAlignment = Alignment.Center,
     ) {
@@ -264,13 +265,14 @@ fun NkCard(
     content: @Composable () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
+    val haptics = rememberHaptics()
     Box(
         modifier
             .then(if (onClick != null) Modifier.pressScale(source, 0.98f) else Modifier)
             .then(if (shadowed) Modifier.softShadow(shape) else Modifier)
             .clip(shape)
             .background(tone)
-            .then(if (onClick != null) Modifier.clickable(source, null, role = Role.Button, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(source, null, role = Role.Button) { haptics.tick(); onClick() } else Modifier)
             .padding(padding),
     ) { content() }
 }
@@ -479,11 +481,12 @@ private fun NavTab(item: NavItem, selected: Boolean, onClick: () -> Unit, modifi
     val fgc by animateColorAsState(if (selected) NK.accent else NK.muted, tween(200), label = "nav-fg")
     val lift by animateFloatAsState(if (selected) 1f else 0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "nav-lift")
     val source = remember { MutableInteractionSource() }
+    val haptics = rememberHaptics()
     Column(
         modifier
             .fillMaxHeight()
             .pressScale(source, 0.92f)
-            .clickable(source, null, role = Role.Tab, onClick = onClick)
+            .clickable(source, null, role = Role.Tab) { haptics.tick(); onClick() }
             .semantics { this.selected = selected; contentDescription = item.label },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -517,11 +520,12 @@ private fun AddButton(onAdd: () -> Unit, modifier: Modifier) {
 
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null) {
+    val haptics = rememberHaptics()
     Row(modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = NkText.title3, color = NK.ink)
         if (action != null && onAction != null) {
             Row(
-                Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onAction).padding(start = 8.dp),
+                Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { haptics.tick(); onAction() }.padding(start = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(action, style = NkText.label, color = NK.muted)
