@@ -54,10 +54,11 @@ Cocher au fur et à mesure.
 ### Étape 1 : vérifier et sécuriser (tout de suite)
 - [ ] Tester la v7 sur l'iPhone : en partageant une vidéo TikTok, le titre et l'image s'affichent-ils ?
 - [ ] **Restaurer (ou recréer) le projet Supabase** (offre gratuite) : sans lui, plus d'inscriptions sur le site.
-- [ ] Google Cloud : créer le client OAuth « iOS », ajouter les URI de l'extension, publier l'écran de
-      consentement (`docs/sauvegarde.md`).
-- [ ] Changer la clé secrète Supabase (`sb_secret_…`) et le secret client Web Google : ils ont été collés
-      dans un chat. Le nouveau secret Google se colle seulement dans Supabase.
+- [x] Google Cloud : projet `nutkin-515520`, identifiants et mise en production (`docs/sauvegarde.md`).
+- [ ] Essayer la sauvegarde Google Drive en vrai (Android, iPhone, ordinateur).
+- [ ] Changer la clé secrète Supabase (`sb_secret_…`) : elle a été collée dans un chat.
+- [ ] Supprimer le client Web de l'ancien projet Google (200640511143), inutilisé : son secret a été collé
+      dans un chat.
 - [x] Jeton public Mapbox reçu (gardé dans `local.properties`).
 - [ ] Tester la v7 Android : le globe s'affiche-t-il, est-il fluide ?
 
@@ -77,7 +78,6 @@ Cocher au fur et à mesure.
       avec une douzaine de testeurs pendant 14 jours avant de publier.
 - [ ] Apple Developer (99 $ par an), nécessaire pour TestFlight et l'App Store.
 - [ ] RevenueCat et produits d'abonnement (voir `README.md`).
-- [ ] Google Cloud : passer l'écran de consentement en production.
 
 ### Étape 4 : connexion TikTok (en parallèle, ne bloque pas le lancement)
 - [ ] Suivre `docs/connexions.md` : fonction `connect` dans Supabase, app sur developers.tiktok.com,

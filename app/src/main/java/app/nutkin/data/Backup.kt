@@ -135,7 +135,7 @@ class Backup(
     fun syncSoon(delayMs: Long = 4_000) {
         if (mode == Mode.OFF) return
         pending?.cancel()
-        pending = scope.launch { delay(delayMs); syncNow() }
+        pending = scope.launch { delay(delayMs); scope.launch { syncNow() } }
     }
 
     /** false : à réessayer plus tard. */

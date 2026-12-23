@@ -42,7 +42,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # identifiant OAuth « iOS » (public) : vide = pas de bouton Google Drive
-        GoogleIOSClientID: ""
+        GoogleIOSClientID: "771396346495-7m4por309pt1ne0rg8sjc8ffucbvhr7o.apps.googleusercontent.com"
         CFBundleLocalizations: [fr, en]
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}

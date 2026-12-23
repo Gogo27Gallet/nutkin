@@ -18,6 +18,14 @@ Code : `ios/NutkinCore/Sources/NutkinCore/DocSync.swift`, `GoogleDrive.swift`, `
 `app/src/main/java/app/nutkin/data/Backup.kt`, `data/sync/DocBackend.kt` ; `extension/common.js`.
 
 ## Réglages Google Cloud (un seul projet pour les trois, gratuit)
+**Fait** dans le projet `nutkin-515520` (numéro 771396346495), application publiée en production :
+- Android : `771396346495-3vmgbvj0a9jak69dldmcob7jcgujglng.apps.googleusercontent.com`
+- iPhone : `771396346495-7m4por309pt1ne0rg8sjc8ffucbvhr7o.apps.googleusercontent.com`
+- Web : `771396346495-e3uaa0gh7l9q60l6ebp1vvpe25hqcbqi.apps.googleusercontent.com`
+
+La « validation de la marque » n'est pas lancée : Google peut ne pas afficher le nom Nutkin à la connexion.
+
+Pour mémoire :
 1. API « Google Drive » activée.
 2. Android : client OAuth « Android » (paquet `app.nutkin`, empreinte SHA-1 de la clé). Ajouter plus tard
    l'empreinte de signature Google Play.

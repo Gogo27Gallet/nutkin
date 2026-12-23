@@ -92,6 +92,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         (application as NutkinApp).container.billing.refresh()
+        // ce qui a été ajouté sur un autre appareil arrive en revenant dans l'app
+        (application as NutkinApp).container.backup.syncSoon(0)
     }
 }
 
