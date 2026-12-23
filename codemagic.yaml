@@ -1,0 +1,34 @@
+# Compile le .ipa iPhone sur Codemagic (même étapes que .github/workflows/ios.yml). Le dépôt reste privé.
+# Sans signature d'Apple : le .ipa s'installe avec Sideloadly. Les clés sont ajoutées après, jamais ici.
+workflows:
+  ios:
+    name: iPhone (.ipa à installer avec Sideloadly)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: latest
+    scripts:
+      - name: Projet Xcode
+        script: |
+          set -e
+          curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o /tmp/x.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  /tmp/x.zip" | shasum -a 256 --check
+          unzip -q -o /tmp/x.zip -d /tmp/x
+          python3 ios/veil.py app/src/main/java/app/nutkin/core/Keywords.kt ios/Generated/words.dat
+          /tmp/x/xcodegen/bin/xcodegen generate --spec ios/project.yml --project ios
+      - name: Compiler et fabriquer le .ipa
+        script: |
+          set -e -o pipefail
+          mkdir -p out build/ipa/Payload
+          xcodebuild -project ios/Nutkin.xcodeproj -scheme Nutkin -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > out/build-device.log 2>&1 || { grep -E "error:" out/build-device.log | sort -u | head -60; exit 1; }
+          APP=build/ios/Build/Products/Release-iphoneos/Nutkin.app
+          codesign -f -s - --entitlements ios/ShareExtension/ShareExtension.entitlements "$APP/PlugIns/ShareExtension.appex"
+          codesign -f -s - --entitlements ios/Nutkin/Nutkin.entitlements "$APP"
+          codesign -d --entitlements - "$APP" 2>&1 | grep -q group.app.nutkin
+          ditto "$APP" build/ipa/Payload/Nutkin.app
+          ditto -c -k --sequesterRsrc --keepParent build/ipa/Payload out/Nutkin-v2.ipa
+    artifacts:
+      - out/Nutkin-v2.ipa
+      - out/build-device.log
