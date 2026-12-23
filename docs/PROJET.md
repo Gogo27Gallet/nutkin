@@ -27,7 +27,7 @@ Fait :
   statistiques avec accord, codes d'affiliation, notifications restos et films, paywall, CGU et
   confidentialité dans l'app, protection du code (masquage, R8).
 - iPhone : dernière version envoyée = v7 (lit le titre et l'image des vidéos TikTok). **Pas encore confirmée.**
-- Android : dernier APK envoyé = v6. Il utilise l'ancienne carte tant qu'il n'y a pas de jeton Mapbox.
+- Android : dernier APK envoyé = v7, avec le globe Mapbox. **Pas encore confirmé sur le téléphone.**
 - Site en ligne : `https://nutkin-login.netlify.app` (liste d'attente). **La version en ligne est plus
   récente que `web/waitlist/index.html` : ne jamais l'écraser avec celle du dépôt.**
 
@@ -49,7 +49,8 @@ Cocher au fur et à mesure.
 - [ ] Tester la v7 sur l'iPhone : en partageant une vidéo TikTok, le titre et l'image s'affichent-ils ?
 - [ ] Changer la clé secrète Supabase (`sb_secret_…`) et le secret client Web Google : ils ont été collés
       dans un chat. Le nouveau secret Google se colle seulement dans Supabase.
-- [ ] Envoyer à la session de développement le jeton public Mapbox (`pk.…`).
+- [x] Jeton public Mapbox reçu (gardé dans `local.properties`).
+- [ ] Tester la v7 Android : le globe s'affiche-t-il, est-il fluide ?
 
 ### Étape 2 : fondations (lancer tôt, les délais sont longs)
 - [ ] Micro-entreprise (donne le SIRET).
