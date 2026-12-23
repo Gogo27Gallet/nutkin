@@ -594,7 +594,7 @@ private fun BackupGroup(modifier: Modifier) {
                 emoji = "☁️", onClick = { withToken { t -> backup.connectDrive(t) } },
             )
             SettingRow(
-                tr("Un autre Drive (OneDrive, Dropbox…)", "Another Drive (OneDrive, Dropbox…)"), tr("Crée le fichier de sauvegarde où tu veux", "Create the backup file wherever you like"),
+                tr("Dans un fichier", "In a file"), tr("Sur un autre Drive, s'il apparaît dans le choix", "On another Drive, if it shows up in the picker"),
                 emoji = "📁", onClick = { create.launch("Nutkin.json") },
             )
             SettingRow(

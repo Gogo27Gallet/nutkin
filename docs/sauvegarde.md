@@ -4,7 +4,7 @@ Aucun compte Nutkin, aucun serveur : rien à payer. La copie vit dans le Drive d
 
 | | Google Drive (dossier caché) | Fichier au choix (iCloud, OneDrive, Dropbox…) |
 |---|---|---|
-| Android | oui | oui, pour les services qui se proposent dans le sélecteur |
+| Android | oui | oui, pour les services qui se proposent dans le sélecteur (OneDrive et Dropbox ne permettent souvent pas d’y créer un fichier) |
 | iPhone | oui, avec l'identifiant « iOS » ci-dessous | oui, via l'app Fichiers, sans réglage |
 | Extension | oui | non |
 
