@@ -142,6 +142,7 @@ struct HomeView: View {
         }
         .onAppear { if Shot.name == "collection" && path.isEmpty { path.append(HomeRoute.playlist("escapades")) } }
         .onAppear { if Shot.name == "newplaylist" { creating = true } }
+        .onAppear { if (Shot.name == "detail" || Shot.name == "cook") && path.isEmpty { path.append(Shot.videoID) } }
     }
 
     // MARK: - cartes du moment
@@ -338,7 +339,8 @@ struct HomeView: View {
 
     @ViewBuilder
     private func libraryContent(_ saves: [Save]) -> some View {
-        let byList = Dictionary(grouping: saves, by: \.category)
+        // comme sur Android : une trouvaille compte aussi dans les playlists où elle a été ajoutée
+        let byList = saves.reduce(into: [String: [Save]]()) { d, s in for id in [s.category] + s.also { d[id, default: []].append(s) } }
         switch tab {
         case .lists:
             NavigationLink(value: HomeRoute.playlist(nil)) {

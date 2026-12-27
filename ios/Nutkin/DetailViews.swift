@@ -6,7 +6,7 @@ struct DetailView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     let id: UUID
-    @State private var cooking = false
+    @State private var cooking = Shot.name == "cook"
     @State private var picking = false
     @State private var reading = false
     @State private var message = ""
