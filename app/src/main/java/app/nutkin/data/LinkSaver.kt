@@ -36,7 +36,7 @@ class LinkSaver(private val repo: SaveRepository, private val fetcher: MetadataF
         var url = UrlNormalizer.normalize(raw, platform)
         repo.findByUrl(url)?.let { return Result.Done(SaveOutcome.Duplicate(it.id)) }
         val caption = LinkExtractor.textAround(text, raw)
-        val result = withTimeoutOrNull(9_000) { fetcher.fetch(url, platform) }
+        val result = withTimeoutOrNull(12_000) { fetcher.fetch(url, platform) }
         val md = (result as? FetchResult.Success)?.metadata
         // les exports TikTok ne donnent que l'identifiant : le vrai lien (avec le créateur) une fois l'auteur connu
         if ("/@/video/" in url) md?.author?.trim()?.removePrefix("@")?.takeIf { it.matches(Regex("[A-Za-z0-9._]+")) }?.let { a ->
@@ -47,7 +47,7 @@ class LinkSaver(private val repo: SaveRepository, private val fetcher: MetadataF
 
         // tous les lieux de la vidéo ; ceux qui ne sont pas géocodés à temps le seront en arrière-plan
         val allText = listOfNotNull(md?.title, md?.caption, caption).filter { it.isNotBlank() }.distinct().joinToString("\n")
-        val found = PlaceExtractor.extractAll(allText, poi = md?.place, poiSource = if (platform == Platform.TikTok) PlaceSource.TIKTOK_POI else PlaceSource.PAGE, author = md?.author)
+        val found = PlaceExtractor.extractAll(allText, poi = md?.place, poiSource = if (platform == Platform.TikTok) PlaceSource.TIKTOK_POI else PlaceSource.PAGE, author = md?.author, transcript = md?.transcript.orEmpty())
         val ai = repo.aiAnalysis("${md?.title.orEmpty()} ${md?.caption.orEmpty()} $caption", url, found.map { it.name }.take(12))
         val doubtful = ai?.placeScores?.filterValues { it < app.nutkin.core.ai.AiChooser.PLACE_MIN_P }?.keys?.map { PlaceCandidate(it).key }?.toSet().orEmpty()
         val aiPlaces = ai?.places.orEmpty().filter { it.name.isNotBlank() }.map { ap ->
@@ -70,6 +70,7 @@ class LinkSaver(private val repo: SaveRepository, private val fetcher: MetadataF
                 url = url, platform = platform, title = title, caption = md?.caption ?: caption,
                 author = md?.author.orEmpty(), thumbnailUrl = md?.thumbnailUrl, place = places.firstOrNull()?.toPlace(),
                 places = places, collectionId = collectionId ?: auto?.id, createdAt = savedAt,
+                music = md?.music.orEmpty(), transcript = md?.transcript.orEmpty(),
                 metaStatus = when {
                     md != null -> MetaStatus.DONE
                     result is FetchResult.Failure && !result.offline -> MetaStatus.FAILED

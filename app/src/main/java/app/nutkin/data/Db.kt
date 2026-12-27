@@ -56,7 +56,14 @@ data class SaveEntity(
     val favorite: Boolean = false,
     /** Onglet « Fait / Cuisiné » : la recette est faite, l'adresse testée. */
     val done: Boolean = false,
+    /** Musique de la vidéo (« Titre — Artiste ») ; vide pour un son original. */
+    @ColumnInfo(defaultValue = "''") val music: String = "",
+    /** Ce qui est dit et écrit à l'écran, avec l'heure ([app.nutkin.core.Transcript]). */
+    @ColumnInfo(defaultValue = "''") val transcript: String = "",
+    /** Playlists en plus de la principale, choisies à la main : uid séparés par des virgules. */
+    @ColumnInfo(defaultValue = "''") val also: String = "",
 ) {
+    val alsoUids: List<String> get() = also.split(',').filter { it.isNotEmpty() }
     val hasPlace: Boolean get() = placeName.isNotBlank()
     val onMap: Boolean get() = lat != null && lon != null
 }
@@ -152,7 +159,7 @@ data class TombstoneEntity(
     val deletedAt: Long = System.currentTimeMillis(),
 )
 
-data class CollectionWithCount(val id: Long, val name: String, val emoji: String, val slug: String, val position: Int, val count: Int, val rules: String = "")
+data class CollectionWithCount(val id: Long, val name: String, val emoji: String, val slug: String, val position: Int, val count: Int, val rules: String = "", val uid: String = "")
 
 @Dao
 interface SaveDao {
@@ -177,7 +184,10 @@ interface SaveDao {
     @Query("SELECT * FROM saves WHERE url = :url LIMIT 1")
     suspend fun findByUrl(url: String): SaveEntity?
 
-    @Query("SELECT * FROM saves WHERE collectionId = :collectionId ORDER BY createdAt DESC")
+    @Query(
+        "SELECT * FROM saves WHERE collectionId = :collectionId " +
+            "OR instr(',' || also || ',', ',' || (SELECT uid FROM collections WHERE id = :collectionId) || ',') > 0 ORDER BY createdAt DESC",
+    )
     fun observeInCollection(collectionId: Long): Flow<List<SaveEntity>>
 
     @Query("SELECT * FROM saves WHERE lat IS NOT NULL AND lon IS NOT NULL ORDER BY createdAt DESC")
@@ -223,8 +233,9 @@ interface SaveDao {
 @Dao
 interface CollectionDao {
     @Query(
-        "SELECT c.id AS id, c.name AS name, c.emoji AS emoji, c.slug AS slug, c.position AS position, COUNT(s.rowid) AS count, c.rules AS rules " +
-            "FROM collections c LEFT JOIN saves s ON s.collectionId = c.id GROUP BY c.id ORDER BY c.position ASC, c.id ASC",
+        "SELECT c.id AS id, c.name AS name, c.emoji AS emoji, c.slug AS slug, c.position AS position, COUNT(s.rowid) AS count, c.rules AS rules, c.uid AS uid " +
+            "FROM collections c LEFT JOIN saves s ON s.collectionId = c.id OR instr(',' || s.also || ',', ',' || c.uid || ',') > 0 " +
+            "GROUP BY c.id ORDER BY c.position ASC, c.id ASC",
     )
     fun observeAll(): Flow<List<CollectionWithCount>>
 
@@ -279,7 +290,7 @@ interface SavePlaceDao {
     fun observeLocated(): Flow<List<PlaceWithSave>>
 
     @Transaction
-    @Query("SELECT p.* FROM save_places p JOIN saves s ON s.rowid = p.saveId WHERE s.collectionId = :collectionId ORDER BY s.createdAt DESC, p.position ASC")
+    @Query("SELECT p.* FROM save_places p JOIN saves s ON s.rowid = p.saveId WHERE s.collectionId = :collectionId OR instr(',' || s.also || ',', ',' || (SELECT uid FROM collections WHERE id = :collectionId) || ',') > 0 ORDER BY s.createdAt DESC, p.position ASC")
     fun observeInCollection(collectionId: Long): Flow<List<PlaceWithSave>>
 
     @Query("SELECT * FROM save_places WHERE saveId = :saveId ORDER BY position ASC, id ASC")
@@ -340,7 +351,7 @@ interface TombstoneDao {
 
 @Database(
     entities = [SaveEntity::class, SaveFts::class, CollectionEntity::class, TombstoneEntity::class, SavePlaceEntity::class],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class NutkinDb : RoomDatabase() {
@@ -352,8 +363,17 @@ abstract class NutkinDb : RoomDatabase() {
     companion object {
         fun build(context: Context): NutkinDb =
             Room.databaseBuilder(context, NutkinDb::class.java, "nutkin.db")
-                .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .fallbackToDestructiveMigration().build()
+
+        /** v6 : musique, paroles de la vidéo et rangement dans plusieurs playlists. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE saves ADD COLUMN music TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE saves ADD COLUMN transcript TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE saves ADD COLUMN also TEXT NOT NULL DEFAULT ''")
+            }
+        }
 
         /** v5 : ajout automatique et conditions de chaque playlist. */
         val MIGRATION_4_5 = object : Migration(4, 5) {

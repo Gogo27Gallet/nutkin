@@ -126,6 +126,7 @@ class SyncEngine(private val db: NutkinDb, private val prefs: Prefs, private val
                 thumbnailUrl = r.thumbnailUrl, note = r.note, collectionId = colId, placeName = r.placeName,
                 placeAddress = r.placeAddress, lat = r.lat, lon = r.lon, metaStatus = r.metaStatus,
                 createdAt = r.createdAt, uid = r.uid, updatedAt = r.updatedAt, favorite = r.favorite, done = r.done,
+                music = r.music, transcript = r.transcript, also = r.also,
             ),
         )
         if (id > 0) replacePlaces(id, r)
@@ -161,6 +162,8 @@ class SyncEngine(private val db: NutkinDb, private val prefs: Prefs, private val
         thumbnailUrl = r.thumbnailUrl ?: thumbnailUrl, note = r.note, collectionId = colId ?: collectionId,
         placeName = r.placeName, placeAddress = r.placeAddress, lat = r.lat, lon = r.lon,
         metaStatus = r.metaStatus, updatedAt = r.updatedAt, favorite = r.favorite, done = r.done,
+        // un appareil pas encore à jour ne connaît ni la musique ni les paroles : on ne les perd pas
+        music = r.music.ifEmpty { music }, transcript = r.transcript.ifEmpty { transcript }, also = r.also,
     )
 
     private fun CollectionEntity.toRemote() = RemoteCollection(uid, name, emoji, slug, position, createdAt, updatedAt, rules = rules)
@@ -169,6 +172,7 @@ class SyncEngine(private val db: NutkinDb, private val prefs: Prefs, private val
         uid = uid, url = url, platform = platform, title = title, caption = caption, author = author, thumbnailUrl = thumbnailUrl,
         note = note, collectionUid = collectionUid, placeName = placeName, placeAddress = placeAddress, lat = lat, lon = lon,
         metaStatus = metaStatus, createdAt = createdAt, updatedAt = updatedAt, favorite = favorite, done = done, places = places,
+        music = music, transcript = transcript, also = also,
     )
 
     private fun SavePlaceEntity.toRemote() = RemotePlace(

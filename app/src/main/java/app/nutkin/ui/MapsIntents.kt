@@ -33,6 +33,7 @@ object MapsIntents {
 
     /** Itinéraire : Google Maps s'il est installé, sinon le lien web (n'importe quel navigateur ou appli de cartes). */
     fun route(context: Context, lat: Double, lon: Double, @Suppress("UNUSED_PARAMETER") label: String) {
+        app.nutkin.data.Analytics.feature("directions")
         val url = Uri.parse(routeUrl(lat, lon))
         start(context, Intent(Intent.ACTION_VIEW, url).setPackage(GMAPS), fallback = url)
     }
@@ -43,6 +44,7 @@ object MapsIntents {
     }
 
     fun share(context: Context, lat: Double, lon: Double, label: String) {
+        app.nutkin.data.Analytics.feature("share_place")
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, "$label\n${webUrl(lat, lon, label)}")
         runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -54,11 +56,13 @@ object MapsIntents {
 
     /** « Avis et notes » : l'appli Google Maps si elle est là, sinon le lien web. Aucune récupération de données Google. */
     fun reviews(context: Context, name: String, where: String) {
+        app.nutkin.data.Analytics.feature("reviews")
         val url = Uri.parse(reviewsUrl(name, where))
         start(context, Intent(Intent.ACTION_VIEW, url).setPackage(GMAPS), fallback = url)
     }
 
     fun dial(context: Context, phone: String) {
+        app.nutkin.data.Analytics.feature("call")
         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone.filter { it.isDigit() || it == '+' })).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 

@@ -48,6 +48,9 @@ create table if not exists public.saves (
 alter table public.saves add column if not exists places   jsonb   not null default '[]'::jsonb;
 alter table public.saves add column if not exists favorite boolean not null default false;
 alter table public.saves add column if not exists done     boolean not null default false;
+alter table public.saves add column if not exists music      text not null default '';
+alter table public.saves add column if not exists transcript text not null default '';
+alter table public.saves add column if not exists also       text not null default '';
 -- Chaque élément de places : { uid, name, address, lat, lon, category, emoji, kind, context, osm_id, website, phone,
 --   opening_hours, cuisine, photo_url, note, position, confidence, source, enrich_status, created_at, updated_at }.
 -- Le premier (position 0) est aussi recopié dans place_name / place_address / lat / lon pour les clients anciens.

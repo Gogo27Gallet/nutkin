@@ -99,7 +99,14 @@ class MapViewModel(private val repo: SaveRepository) : ViewModel() {
 /** Filtre de la carte : une playlist (« Tout afficher ▾ ») et/ou une catégorie. */
 data class MapFilter(val collectionId: Long? = null, val category: PlaceCategory? = null)
 
-fun List<PlaceUi>.filtered(f: MapFilter) = filter { (f.collectionId == null || it.collectionId == f.collectionId) && (f.category == null || it.category == f.category) }
+fun List<PlaceUi>.filtered(f: MapFilter, alsoIn: Set<Long> = emptySet()) =
+    filter { (f.collectionId == null || it.collectionId == f.collectionId || it.saveId in alsoIn) && (f.category == null || it.category == f.category) }
+
+/** Les trouvailles rangées à la main « en plus » dans cette playlist. */
+fun MapData.alsoIn(collectionId: Long?): Set<Long> {
+    val uid = collections.firstOrNull { it.id == collectionId }?.uid?.takeIf { it.isNotEmpty() } ?: return emptySet()
+    return saves.values.filter { uid in it.alsoUids }.mapTo(HashSet()) { it.id }
+}
 
 /** Épingle du lieu ; photo = la vignette de sa trouvaille (servie à la carte par ThumbPathHandler, emoji tant qu'elle manque). */
 fun PlaceUi.toPin() = MapPin(key, lat!!, lon!!, category.emoji, name, category.label, photo = app.nutkin.ui.map.ThumbPathHandler.PREFIX + saveId)
@@ -118,12 +125,13 @@ fun MapScreen(focusId: Long?, onOpen: (Long) -> Unit) {
     var filter by remember { mutableStateOf(MapFilter()) }
     var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val all = remember(data.places) { data.places.filterNot { it.saveId in UndoDeletes.hidden } }
-    val visible = remember(all, filter) { all.filtered(filter) }
+    val visible = remember(all, filter, data) { all.filtered(filter, data.alsoIn(filter.collectionId)) }
     val selected = visible.firstOrNull { it.key == selectedKey }
 
     fun select(key: String?, fly: Boolean = true) {
         selectedKey = key
         val p = all.firstOrNull { it.key == key } ?: return
+        app.nutkin.data.Analytics.feature("map_pin")
         if (fly) controller.flyTo(p.lat!!, p.lon!!, 14.0)
     }
 
@@ -273,7 +281,8 @@ fun MapScreenContent(
         Text(tr("Afficher", "Show"), style = NkText.title2, color = NK.ink)
         SheetAction(tr("Tous mes lieux · ${all.size}", "All my places · ${all.size}"), { onFilter(filter.copy(collectionId = null)); playlists = false }, "🗺️")
         data.collections.forEach { c ->
-            val n = all.count { it.collectionId == c.id }
+            val extra = data.alsoIn(c.id)
+            val n = all.count { it.collectionId == c.id || it.saveId in extra }
             if (n > 0) SheetAction("${c.name} · $n", { onFilter(filter.copy(collectionId = c.id)); playlists = false }, c.emoji)
         }
     }

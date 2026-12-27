@@ -17,30 +17,23 @@ struct LegalLinks: View {
     }
 }
 
-private struct ConsentAnswers: View {
-    let answer: (Bool) -> Void
+/// « En continuant, tu acceptes… » : une ligne, les deux textes à un toucher.
+struct AcceptLine: View {
     var body: some View {
-        VStack(spacing: 4) {
-            PrimaryButton(tr("D'accord", "OK")) { answer(true) }.padding(.horizontal, -20).padding(.bottom, -8)
-            Button { answer(false) } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "square")
-                    Text(tr("Continuer sans statistiques", "Continue without statistics"))
-                }
-                .font(.footnote).foregroundStyle(.secondary)
-                .padding(.vertical, 10).padding(.horizontal, 16).contentShape(.rect)
-            }
-            .buttonStyle(PressStyle())
-        }
+        Text(.init(tr("En continuant, tu acceptes les [Conditions](\(Legal.terms.absoluteString)) et la [Politique de confidentialité](\(Legal.privacy.absoluteString)).",
+                      "By continuing, you accept the [Terms](\(Legal.terms.absoluteString)) and the [Privacy Policy](\(Legal.privacy.absoluteString)).")))
+            .font(.caption).foregroundStyle(.secondary).tint(.primary)
+            .multilineTextAlignment(.center).frame(maxWidth: .infinity)
     }
 }
 
-private var consentText: String {
-    tr("Écrans ouverts, temps passé, boutons utilisés, langue et provenance, sous un numéro au hasard. Jamais tes liens, titres ou lieux. Modifiable dans Moi.",
-       "Screens opened, time spent, buttons used, language and how you found us, under a random number. Never your links, titles or places. You can change this in Me.")
+/// Accepter en continuant : les mesures d'audience anonymes, décrites dans la politique, démarrent ; elles se coupent
+/// dans Moi. Un refus déjà donné reste un refus.
+@MainActor func acceptTerms() {
+    if Analytics.shared.consent == nil { Analytics.shared.setConsent(true) }
 }
 
-/// D'où tu viens, ton code, puis la question des statistiques (qui fait passer à la suite).
+/// D'où tu viens et ton code.
 struct AboutPage: View {
     let next: () -> Void
     @State private var source = Analytics.shared.source
@@ -61,19 +54,12 @@ struct AboutPage: View {
                 TextField(tr("Tu as un code ? (facultatif)", "Got a code? (optional)"), text: $code)
                     .textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.done)
                     .padding(16).background(Theme.card, in: .rect(cornerRadius: 18))
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(tr("Tu nous aides à améliorer Nutkin ?", "Help us improve Nutkin?")).font(.headline)
-                    Text(consentText).font(.footnote).foregroundStyle(.secondary)
-                    LegalLinks()
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16).card()
             }
             .padding(.horizontal, 20).padding(.vertical, 16)
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
-            ConsentAnswers(answer: answer).padding(.horizontal, 20).padding(.vertical, 8)
+            PrimaryButton(tr("Continuer", "Continue"), action: done).padding(.vertical, 8)
         }
     }
 
@@ -88,26 +74,10 @@ struct AboutPage: View {
         .accessibilityAddTraits(source == key ? .isSelected : [])
     }
 
-    private func answer(_ yes: Bool) {
+    private func done() {
         let analytics = Analytics.shared
         analytics.source = source
         if let c = Telemetry.refCode(code) { analytics.ref = c }
-        analytics.setConsent(yes)
         next()
-    }
-}
-
-/// Pour ceux qui avaient Nutkin avant que la question existe.
-struct ConsentSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(tr("Tu nous aides à améliorer Nutkin ?", "Help us improve Nutkin?")).font(.title2.bold())
-            Text(consentText).foregroundStyle(.secondary)
-            LegalLinks()
-            ConsentAnswers { Analytics.shared.setConsent($0); dismiss() }
-        }
-        .padding(24)
-        .presentationDetents([.height(360)])
     }
 }

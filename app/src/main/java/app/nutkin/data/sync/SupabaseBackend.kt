@@ -94,6 +94,7 @@ class SupabaseBackend(
             .put("place_address", s.placeAddress).put("lat", s.lat ?: JSONObject.NULL).put("lon", s.lon ?: JSONObject.NULL)
             .put("meta_status", s.metaStatus).put("created_at", s.createdAt).put("updated_at", s.updatedAt)
             .put("favorite", s.favorite).put("done", s.done).put("places", RemotePlace.listToJson(s.places))
+            .put("music", s.music).put("transcript", s.transcript).put("also", s.also)
             .put("deleted_at", JSONObject.NULL)
 
         fun collectionOf(j: JSONObject) = RemoteCollection(
@@ -113,6 +114,7 @@ class SupabaseBackend(
             syncedAt = j.optLong("synced_at"), deletedAt = j.lng("deleted_at"),
             favorite = j.optBoolean("favorite", false), done = j.optBoolean("done", false),
             places = RemotePlace.listFrom(j.opt("places")),
+            music = j.optString("music"), transcript = j.optString("transcript"), also = j.optString("also"),
         )
     }
 }

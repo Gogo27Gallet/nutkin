@@ -104,7 +104,7 @@ private const val FALLBACK_MONTHLY = "4,99 €"
 /** La carte blanche à ombre douce, comme `card()` sur iPhone. */
 @Composable
 private fun Modifier.paywallCard(): Modifier =
-    (if (NK.light) softShadow(NkShapes.card, 6.dp) else this).clip(NkShapes.card).background(if (NK.light) NK.white else NK.surface)
+    (if (NK.light) softShadow(NkShapes.card, 6.dp) else this).clip(NkShapes.card).background(NK.surface)
 
 /**
  * Offre, la même que sur iPhone : le logo entouré de tes envies, le titre, Gratuit contre Pro, les deux offres,
@@ -241,7 +241,7 @@ private fun FreeVsPro() {
 private fun PlanCard(title: String, price: String, note: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val haptics = rememberHaptics()
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
-    val tone by animateColorAsState(if (selected) NK.accent.copy(alpha = 0.12f) else if (NK.light) NK.white else NK.surface, tween(180), label = "plan-tone")
+    val tone by animateColorAsState(if (selected) NK.accent.copy(alpha = 0.12f) else NK.surface, tween(180), label = "plan-tone")
     Column(
         modifier.clip(shape).background(tone).border(2.dp, if (selected) NK.accent else NK.accent.copy(alpha = 0f), shape)
             .clickable(role = Role.RadioButton) { haptics.tick(); onClick() }.semantics { this.selected = selected }.padding(14.dp),

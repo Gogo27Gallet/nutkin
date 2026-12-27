@@ -116,10 +116,28 @@ fun searchResults(
     library: Flow<LibraryState>,
     scope: Long? = null,
 ): Flow<List<SaveEntity>> {
-    val parsed = query.debounce(120).map { SearchQuery.parse(it) }.distinctUntilChanged()
-    return combine(parsed.flatMapLatest { pq -> repo.search(pq.text).map { pq to it } }, filters, library) { (pq, list), f, lib ->
-        val scoped = if (scope == null || scope == 0L) list else list.filter { it.collectionId == scope }
+    var searching = false
+    // une recherche commencée compte une fois, et le texte tapé n'est pas relevé
+    val typed = query.onEach { q -> if (q.isNotBlank() != searching) { searching = q.isNotBlank(); if (searching) app.nutkin.data.Analytics.feature("search") } }
+    val parsed = typed.debounce(120).map { SearchQuery.parse(it) }.distinctUntilChanged()
+    return combine(parsed, filters, library) { pq, f, lib ->
+        val list = if (pq.text.isBlank()) lib.saves else searchLibrary(pq.text, lib)
+        val scoped = if (scope == null || scope == 0L) list else list.filter { SearchQuery.inCollection(it, scope, lib.index) }
         SearchQuery.apply(scoped, pq, f, lib.index)
+    }.flowOn(kotlinx.coroutines.Dispatchers.Default)
+}
+
+/** Recherche tolérante dans tout ce qu'on sait d'une trouvaille, du titre aux paroles de la vidéo. */
+private fun searchLibrary(text: String, lib: LibraryState): List<SaveEntity> {
+    val places = lib.placeList.groupBy { it.saveId }
+    return app.nutkin.core.FuzzySearch.rank(text, lib.saves) { s ->
+        val names = lib.collections.filter { SearchQuery.inCollection(s, it.id, lib.index) }.joinToString(" ") { it.name }
+        val where = places[s.id].orEmpty().joinToString(" ") { "${it.name} ${it.city} ${it.country} ${it.address}" }
+        fun field(t: String, weight: Float) = app.nutkin.core.FuzzySearch.Field(t, weight)
+        listOf(
+            field(s.title, 1f), field("${s.placeName} $where", 0.95f), field(names, 0.8f), field(s.note, 0.8f), field(s.author, 0.8f),
+            field(s.music, 0.75f), field(s.caption, 0.7f), field("${s.platform} ${s.placeAddress}", 0.5f), field(app.nutkin.core.Transcript.plain(s.transcript), 0.45f),
+        )
     }
 }
 

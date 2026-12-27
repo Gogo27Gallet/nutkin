@@ -16,6 +16,12 @@ data class Metadata(
     val author: String? = null,
     val thumbnailUrl: String? = null,
     val place: Place? = null,
+    /** « Titre — Artiste » de la musique ; vide pour un son original. */
+    val music: String = "",
+    /** Paroles et textes à l'écran ([Transcript.encode]). */
+    val transcript: String = "",
+    /** Sous-titres à télécharger (TikTok). */
+    val subtitleUrl: String? = null,
 ) {
     val isEmpty get() = title.isNullOrBlank() && caption.isNullOrBlank() && thumbnailUrl.isNullOrBlank()
 }
@@ -74,14 +80,78 @@ object MetadataParser {
                 lon = poi.optString("longitude").toDoubleOrNull(),
             )
         }
+        // publications en photos : leur titre est à part de la légende
+        val photoTitle = item.optJSONObject("imagePost")?.optString("title")?.takeIf { it.isNotBlank() && it != desc }
+        val caption = listOfNotNull(photoTitle, desc).joinToString("\n").ifBlank { null }
+        val music = item.optJSONObject("music")?.let { musicName(it.optString("title"), it.optString("authorName"), it.optBoolean("original")) }.orEmpty()
+        val screen = item.optJSONArray("stickersOnItem")?.let { stickers ->
+            (0 until stickers.length()).mapNotNull { i ->
+                val texts = stickers.optJSONObject(i)?.optJSONArray("stickerText") ?: return@mapNotNull null
+                val text = (0 until texts.length()).joinToString(" ") { texts.optString(it).replace('\u00a0', ' ').trim() }.trim()
+                if (text.isBlank()) null else TimedLine(-1, text)
+            }
+        }.orEmpty()
+
         val m = Metadata(
-            title = desc?.let { deriveTitle(it) },
-            caption = desc,
+            title = caption?.let { deriveTitle(it) },
+            caption = caption,
+            music = music,
+            transcript = Transcript.encode(screen),
+            subtitleUrl = subtitleUrl(item),
             author = item.optJSONObject("author")?.optString("nickname")?.takeIf { it.isNotBlank() },
             thumbnailUrl = item.optJSONObject("video")?.optString("cover")?.takeIf { it.isNotBlank() },
             place = place,
         )
         return m.takeUnless { it.isEmpty }
+    }
+
+    /** Les sous-titres écrits par le créateur, sinon ceux reconnus dans la langue de la vidéo, sinon une traduction. */
+    private fun subtitleUrl(item: JSONObject): String? {
+        val list = item.optJSONObject("video")?.optJSONArray("subtitleInfos") ?: return null
+        return (0 until list.length()).mapNotNull { list.optJSONObject(it) }
+            .filter { it.optString("Url").startsWith("https://") }
+            .minByOrNull { when (it.optString("Source")) { "LC" -> 0; "ASR" -> 1; "MT" -> 3; else -> 2 } }
+            ?.optString("Url")
+    }
+
+    private val originalSounds = listOf("original sound", "original audio", "son original", "sonido original", "suono originale", "som original", "originalton", "оригинальный", "オリジナル", "الصوت الأصلي")
+
+    fun musicName(title: String, artist: String, original: Boolean): String {
+        val t = title.trim()
+        if (original || t.isEmpty() || originalSounds.any { t.lowercase().startsWith(it) }) return ""
+        return (if (artist.isBlank()) t else "$t — ${artist.trim()}").take(160)
+    }
+
+    private val igContext = Regex(""""contextJSON":("[^"\\]*+(?:\\.[^"\\]*+)*+")""")
+
+    /** Page intégrable d'une publication Instagram publique : légende, auteur, image, lieu et musique, sans connexion. */
+    fun parseInstagramEmbed(html: String): Metadata? {
+        val quoted = igContext.find(html)?.groupValues?.get(1) ?: return null
+        val media = runCatching {
+            val text = org.json.JSONTokener(quoted).nextValue() as String
+            JSONObject(text).optJSONObject("gql_data")?.optJSONObject("shortcode_media")
+        }.getOrNull() ?: return null
+        val caption = media.optJSONObject("edge_media_to_caption")?.optJSONArray("edges")?.optJSONObject(0)
+            ?.optJSONObject("node")?.optString("text")?.takeIf { it.isNotBlank() }
+        val song = media.optJSONObject("clips_music_attribution_info")
+        val m = Metadata(
+            title = caption?.let { deriveTitle(it) },
+            caption = caption,
+            author = media.optJSONObject("owner")?.optString("username")?.takeIf { it.isNotBlank() },
+            thumbnailUrl = media.optString("display_url").takeIf { it.startsWith("https://") },
+            place = media.optJSONObject("location")?.optString("name")?.takeIf { it.isNotBlank() }?.let { Place(it) },
+            music = song?.let { musicName(it.optString("song_name"), it.optString("artist_name"), it.optBoolean("uses_original_audio")) }.orEmpty(),
+        )
+        return m.takeUnless { it.isEmpty }
+    }
+
+    private val ytDescription = Regex(""""attributedDescription":\{"content":("[^"\\]*+(?:\\.[^"\\]*+)*+")|"shortDescription":("[^"\\]*+(?:\\.[^"\\]*+)*+")""")
+
+    /** La description d'une vidéo YouTube (les adresses et recettes y sont souvent). */
+    fun parseYouTubeDescription(html: String): String? {
+        val m = ytDescription.find(html) ?: return null
+        val quoted = m.groupValues[1].ifEmpty { m.groupValues[2] }
+        return runCatching { org.json.JSONTokener(quoted).nextValue() as String }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.take(5000)
     }
 
     /** Coordonnées ou lieu publiés dans les balises de la page (Open Graph « place », JSON-LD). */
@@ -237,6 +307,7 @@ class MetadataFetcher(private val client: OkHttpClient = defaultClient()) {
                 // Point d'accès oEmbed public d'Instagram : légende, auteur et vignette d'une publication ou d'un reel
                 // public, sans connexion. Les comptes privés renvoient 404 : le lien est alors gardé tel quel.
                 Platform.Instagram -> {
+                    add("Instagram" to { instagramEmbed(url) })
                     add("oEmbed Instagram" to { oembed("https://www.instagram.com/api/v1/oembed/", url) })
                     add("oEmbed Instagram (i)" to { oembed("https://i.instagram.com/api/v1/oembed/", url) })
                 }
@@ -256,7 +327,7 @@ class MetadataFetcher(private val client: OkHttpClient = defaultClient()) {
                         val og = runCatching { openGraph(url, LINK_PREVIEW_UA, false) }.getOrNull()
                         if (og?.thumbnailUrl != null) found.copy(thumbnailUrl = og.thumbnailUrl, place = found.place ?: og.place) else found
                     } else found
-                    return@withContext FetchResult.Success(md, source)
+                    return@withContext FetchResult.Success(complete(md, platform, url), source)
                 }
                 last = "$source : page sans titre ni image"
             } catch (e: IOException) {
@@ -267,6 +338,28 @@ class MetadataFetcher(private val client: OkHttpClient = defaultClient()) {
             }
         }
         FetchResult.Failure(last, offline)
+    }
+
+    /** Ce qui demande un second téléchargement : les sous-titres (TikTok), la description (YouTube). */
+    private fun complete(md: Metadata, platform: Platform, url: String): Metadata = runCatching {
+        when {
+            md.subtitleUrl != null -> {
+                val spoken = get(md.subtitleUrl, "*/*", maxBytes = 300_000)?.let { Transcript.fromSubtitles(it) }.orEmpty()
+                md.copy(transcript = Transcript.encode(Transcript.parse(md.transcript) + spoken))
+            }
+            platform == Platform.YouTube -> {
+                val description = get(url, "text/html", maxBytes = 2_000_000, ua = DESKTOP_UA)?.let { MetadataParser.parseYouTubeDescription(it) }
+                if (description == null) md else md.copy(caption = listOfNotNull(md.title, description).joinToString("\n"))
+            }
+            else -> md
+        }
+    }.getOrDefault(md)
+
+    private fun instagramEmbed(url: String): Metadata? {
+        val code = Regex("instagram\\.com/(?:[^/?#]+/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)").find(url)?.groupValues?.get(1) ?: return null
+        // avec un nom de navigateur complet, Instagram sert une page vide de ces données
+        val html = get("https://www.instagram.com/p/$code/embed/captioned/", "text/html", maxBytes = 900_000, ua = "Mozilla/5.0") ?: return null
+        return MetadataParser.parseInstagramEmbed(html)
     }
 
     private fun oembed(endpoint: String, url: String, format: String? = null): Metadata? {
@@ -315,6 +408,7 @@ class MetadataFetcher(private val client: OkHttpClient = defaultClient()) {
     }
 
     companion object {
+        private const val DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
         const val LINK_PREVIEW_UA = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
 
         // Un UA de navigateur mobile : plusieurs sites ne servent les balises OG qu'à ceux-là.

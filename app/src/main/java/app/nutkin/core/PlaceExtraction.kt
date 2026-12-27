@@ -54,6 +54,7 @@ internal object PlaceExtraction {
     private val bulletStart = Regex("^\\s*[-–—•*·▪◦●►▶➤→✔☑✓]\\s*")
     private val emojiStart = Regex("^\\s*(?:$EMOJI)+\\s*")
     private val hashtagRe = Regex("#[\\p{L}\\p{N}_]+")
+    private val longNote = Regex("\\(([^()]{2,160})\\)")
     private val mentionRe = Regex("(?<![\\w@.])@([A-Za-z0-9_.]{3,30})")
     private val parenRe = Regex("\\(([^()]{2,60})\\)")
     private val separators = Regex("\\s+[–—-]\\s+|\\s*[:：|/]\\s+|,\\s*|\\s+[•·]\\s+|\\s*…\\s*|\\s+\\+\\s+")
@@ -150,11 +151,152 @@ internal object PlaceExtraction {
     private val atBefore = setOf("chez", "at", "a", "au", "aux", "en", "in", "da", "na", "no", "em", "en", "bei", "dans")
     private val andWords = setOf("et", "and", "y", "e", "&", "ou", "or", "o", "und")
 
+    /** Phrases qui ne sont pas un nom après un 📍 (« Ecco tutti gli indirizzi », « Suivez-moi »). */
+    private val markerNoise = Regex("\\b(indirizzi|adresses|addresses|direcciones|enderecos|seguimi|seguici|follow|abonne|abonnez|suivez|segui me|curiosit\\w*|in bio|en bio|comment(?:e|ez)?|ecco tutti|here are|voici les|link)\\b")
+
+    /** « Domus Grano Via Trincea delle Frasche 90 » : le nom, puis la rue sur la même ligne. */
+    private val inlineStreet = Regex(
+        "(?i)\\s*[,–—-]?\\s+((?:via|viale|piazza|piazzale|vicolo|largo|corso|lungotevere|rue|avenue|boulevard|bd|calle|carrer|avenida|plaza|paseo|rua|travessa|praça)\\s+" +
+            "[\\p{L}'’. ]{2,45}?\\s*,?\\s*\\d{1,4}(?:\\s?/\\s?[A-Za-z])?|\\d{1,4},?\\s+(?:rue|avenue|boulevard)\\s+[\\p{L}'’ ]{2,45})(?![\\p{L}\\d])",
+    )
+
+    private fun splitStreet(body: String): Pair<String, String>? {
+        val m = inlineStreet.find(body) ?: return null
+        val name = clean(body.substring(0, m.range.first))
+        if (name.length !in 2..48 || name.count { it.isLetter() } < 2 || name.first().isLowerCase()) return null
+        return name to clean(m.groupValues[1])
+    }
+
+    // ---------- ce qui est dit ----------
+
+    private val spokenCue = Regex(
+        "(?i)(?<![\\p{L}])(?:" +
+            "(?:first|second|third|fourth|fifth|sixth|seventh|next|then|final)(?: up| one| spot| stop| place)?(?: on (?:the|my|our|this) list)?(?: is| we have| we've got)|" +
+            "(?:first|next) up(?: is| we have)?|up next(?: is| we have)?|on the list(?:,)? (?:is|we have)|" +
+            "number (?:one|two|three|four|five|six|seven|eight|nine|ten|\\d{1,2})(?:,)?(?: is| we have)?|" +
+            "last but not least(?:,)?(?: we have| is| there's)?|" +
+            "(?:go|head|run|walk)(?: over| straight)? to|make sure (?:you |to )?(?:visit|try|go to)|check out|(?:have|need) to (?:try|visit|go to)|" +
+            "called|(?:place|spot|restaurant|favou?rite)(?: [^.!?]{0,50}?)? is|" +
+            "c'est chez|direction|allez (?:chez|à|au)|rendez-vous (?:chez|à)|on commence (?:par|avec|chez)|on finit (?:par|avec|chez)|" +
+            "(?:premi(?:er|ère)|deuxième|troisième|quatrième|cinquième|dernier|dernière)(?: adresse| spot| resto| lieu)?(?:,| c'est| il y a| on a)|" +
+            "(?:ensuite|puis|enfin)(?:,)?(?: c'est| il y a| on a| on va chez| direction| chez)|" +
+            "numéro (?:un|deux|trois|quatre|cinq|\\d{1,2})(?:,)?(?: c'est)?|qui s'appelle|appelée?|chez|" +
+            "andiamo (?:da|al|alla)|vai da|si chiama|chiamat[oa]|se llama|vayan a" +
+            ")(?![\\p{L}])[\\s,:]*",
+    )
+    /** Après ces amorces, le nom est accepté même écrit en minuscules par la reconnaissance vocale. */
+    private val namingCue = Regex("(?i)(called|on the list|s'appelle|si chiama|se llama)")
+    private val spokenLocated = Regex("(\\p{Lu}[\\p{L}'’&-]*(?: [\\p{Lu}\\d][\\p{L}\\d'’&-]*){0,4}) is (?:located|situated)")
+    private val spokenVenue = Regex(
+        "(?<![\\p{L}])((?:[Tt]rattoria|[Oo]steria|[Pp]izzeria|[Rr]istorante|[Gg]elateria|[Bb]rasserie|[Bb]istrot?|[Bb]oulangerie|[Pp]âtisserie|[Cc]af[ée]|[Rr]estaurant)" +
+            "(?: (?:da|di|del|della|de la|chez|le|la|Le|La))? \\p{Lu}[\\p{L}'’-]*(?: [\\p{Lu}\\d][\\p{L}\\d'’-]*){0,3})",
+    )
+    private val nameToken = Regex("[\\p{L}\\p{N}][\\p{L}\\p{N}'’&-]*")
+    private val nameParticles = setOf("de", "del", "della", "dei", "degli", "di", "da", "do", "dos", "das", "du", "des", "la", "le", "les", "el", "los", "las", "al", "alla", "allo", "il", "lo", "of", "y", "e", "et", "l", "d", "san", "st", "aux", "au", "sur", "sous")
+    private val notNames = setOf(
+        "i", "the", "a", "an", "this", "that", "these", "those", "it", "its", "he", "she", "we", "you", "they", "my", "your", "our", "their", "so", "and", "or", "but", "if",
+        "also", "then", "next", "first", "last", "here", "there", "very", "really", "just", "after", "before", "with", "from", "about", "like", "some", "over", "best", "most",
+        "each", "every", "because", "one", "two", "three", "italian", "roman", "french", "japanese", "american", "english", "spanish", "google", "tiktok", "instagram",
+        "youtube", "netflix", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january", "february", "march", "april", "may", "june", "july",
+        "august", "september", "october", "november", "december", "le", "la", "les", "un", "une", "des", "ce", "cette", "ces", "on", "nous", "vous", "tu", "je", "il", "elle",
+        "ici", "vraiment", "super", "tres", "pour", "avec", "dans", "chez", "moi", "toi", "lui", "eux", "quoi", "tout", "bien", "questo", "questa", "uno", "una", "esto", "esta",
+    )
+
+    /** Le nom qui suit une amorce : des mots en majuscules (et leurs particules), jusqu'à la ponctuation. */
+    private fun spokenName(text: String, from: Int, lowercaseAllowed: Boolean): String? {
+        var i = from
+        Regex("^(?:the|a|an) ").find(text.substring(i, minOf(text.length, i + 4)))?.let { i += it.value.length }
+        val words = ArrayList<String>()
+        while (words.size < 6) {
+            val m = nameToken.find(text, i) ?: break
+            val between = text.substring(i, m.range.first)
+            if (between.isNotBlank() || (words.isNotEmpty() && '\n' in between)) break // ponctuation ou phrase suivante : le nom est fini
+            val w = m.value
+            val folded = Gazetteer.normalize(w)
+            val capital = w.first().isUpperCase()
+            val ok = if (words.isEmpty()) {
+                (capital && folded !in notNames) || (lowercaseAllowed && w.length >= 4 && w.first().isLowerCase() && folded !in notNames && folded !in stopFirst && folded !in generic)
+            } else {
+                capital || w.first().isDigit() ||
+                    (folded in nameParticles && nameToken.find(text, m.range.last + 1)?.value?.first()?.let { it.isUpperCase() || it.isDigit() } == true)
+            }
+            if (!ok || (capital && words.isNotEmpty() && folded in setOf("i", "it", "they", "we", "you", "the", "this"))) break
+            words += w
+            i = m.range.last + 1
+        }
+        while (words.isNotEmpty() && words.last().first().isLowerCase() && Gazetteer.normalize(words.last()) in nameParticles) words.removeAt(words.lastIndex)
+        if (words.isEmpty()) return null
+        return words.joinToString(" ").replaceFirstChar { it.titlecase() }
+    }
+
+    private fun spokenPlaces(spoken: String, offset: Int, gaz: Gazetteer?, hint: PlaceCategory?): List<Raw> {
+        val found = ArrayList<Raw>()
+        fun add(name: String?, at: Int, confidence: Float) {
+            val n = name?.let { clean(it) } ?: return
+            if (n.length !in 3..48 || isAllGeneric(n) || Gazetteer.normalize(n) in notNames) return
+            if (areaInfo(n, gaz)?.first == PlaceKind.AREA) return // une ville : lue par le dictionnaire
+            found += Raw(n, offset + at, offset + at + n.length, line = -2, source = PlaceSource.LIST, confidence = confidence, category = hint ?: PlaceCategory.OTHER)
+        }
+        for (m in spokenCue.findAll(spoken)) add(spokenName(spoken, m.range.last + 1, namingCue.containsMatchIn(m.value)), m.range.last + 1, 0.7f)
+        for (m in spokenLocated.findAll(spoken)) add(m.groupValues[1].takeIf { Gazetteer.normalize(it.substringBefore(' ')) !in notNames }, m.range.first, 0.7f)
+        for (m in spokenVenue.findAll(spoken)) add(m.groupValues[1].replaceFirstChar { it.titlecase() }, m.range.first, 0.65f)
+        return found.sortedBy { it.start }
+    }
+
+    /** « Da Enzo (arriver tôt) Roma Sparita (réserver) Casa Manco (au marché) » : des noms suivis chacun d'une note. */
+    private fun notedList(src: String, gaz: Gazetteer?, hint: PlaceCategory?): List<Pair<Raw, IntRange>> {
+        val out = ArrayList<Pair<Raw, IntRange>>()
+        var lineNo = -1
+        for (lm in Regex("[^\\n\\r]+").findAll(src)) {
+            lineNo++
+            val line = lm.value
+            // les listes numérotées ou à repères sont déjà découpées ailleurs
+            if (keycap.containsMatchIn(line) || circled.containsMatchIn(line) || pinRe.containsMatchIn(line) || inlineStreet.containsMatchIn(line)) continue
+            val notes = longNote.findAll(line).toList()
+            if (notes.size < 3) continue
+            var prevEnd = 0
+            for (note in notes) {
+                var before = line.substring(prevEnd, note.range.first)
+                val start = prevEnd
+                prevEnd = note.range.last + 1
+                val cut = maxOf(before.lastIndexOfAny(charArrayOf('.', '!', '?', ':', '…')) + 1, emojiRun.findAll(before).lastOrNull()?.range?.last?.plus(1) ?: 0)
+                before = before.substring(cut).trim()
+                if (before.isEmpty()) continue
+                val words = before.split(Regex("\\s+"))
+                var fromHandle = false
+                val name = if (words.last().startsWith("@")) {
+                    fromHandle = true
+                    handleName(words.last().drop(1).trimEnd('.', '_'), gaz)?.first
+                } else {
+                    words.takeLastWhile { w -> w.first().isUpperCase() || w.first().isDigit() || Gazetteer.normalize(w) in nameParticles }
+                        .dropWhile { it.first().isLowerCase() }
+                        .takeIf { it.isNotEmpty() && !(it.size > 2 && it.all { w -> w == w.uppercase() }) }
+                        ?.joinToString(" ")
+                } ?: continue
+                if (name.length !in 3..48 || isAllGeneric(name) || areaInfo(name, gaz) != null) continue
+                val inside = clean(note.groupValues[1])
+                val context = gaz?.let { g -> areaHitFor(inside, g, lm.range.first + start) }
+                val pos = lm.range.first + line.indexOf(before, start).coerceAtLeast(start)
+                out += Raw(
+                    name, pos, pos + name.length, lineNo, PlaceSource.LIST, 0.75f, category = hint ?: PlaceCategory.OTHER,
+                    context = context, fromHandle = fromHandle,
+                ) to (pos..lm.range.first + note.range.last)
+            }
+        }
+        return out
+    }
+
     // ---------- entrée ----------
 
-    fun extract(text: String?, gaz: Gazetteer?, poi: Place?, poiSource: PlaceSource, author: String? = null): List<PlaceCandidate> {
-        val src = text.orEmpty()
-        val folded = Gazetteer.normalize(src.replace('#', ' '))
+    fun extract(
+        text: String?, gaz: Gazetteer?, poi: Place?, poiSource: PlaceSource, author: String? = null, transcript: String = "",
+    ): List<PlaceCandidate> {
+        val timed = Transcript.parse(transcript)
+        // ce qui est écrit à l'écran se lit comme la légende ; ce qui est dit a ses propres règles
+        val screen = timed.filter { it.seconds < 0 }.map { it.text }
+        val src = (listOf(text.orEmpty()) + screen).filter { it.isNotBlank() }.joinToString("\n")
+        val spoken = timed.filter { it.seconds >= 0 }.joinToString("\n") { it.text }
+        val folded = Gazetteer.normalize((src + "\n" + spoken).replace('#', ' '))
         val raws = ArrayList<Raw>()
 
         poi?.takeIf { it.name.isNotBlank() }?.let { p ->
@@ -165,9 +307,13 @@ internal object PlaceExtraction {
                 category = info?.second ?: PlaceCategory.OTHER,
             )
         }
-        if (src.isBlank()) return finish(raws, emptyList(), folded)
+        if (src.isBlank() && spoken.isBlank()) return finish(raws, emptyList(), folded)
 
+        val spokenAt = src.length + 1
         val areaHits = gaz?.findAll(src, affixes = true, strict = true).orEmpty()
+        val spokenAreas = if (spoken.isBlank()) emptyList() else gaz?.findAll(spoken, affixes = true, strict = true).orEmpty()
+            .filter { h -> areaHits.none { it.place.name == h.place.name } }
+            .map { Gazetteer.Hit(it.place, it.kind, it.start + spokenAt, it.end + spokenAt, hashtag = false, cued = it.cued, population = it.population) }
         val hasPlaceCue = placeCue.containsMatchIn(folded)
         val isRecipe = recipeCue.containsMatchIn(folded) || quantity.findAll(src).count() >= 3
         val globalHint = PlaceCategory.hintFromText(folded)
@@ -214,6 +360,11 @@ internal object PlaceExtraction {
             }
         }
 
+        if (!isRecipe && hasPlaceCue) {
+            notedList(src, gaz, globalHint).forEach { (r, range) -> raws += r; spans += range }
+        }
+        if (!isRecipe && (hasPlaceCue || venueCue.containsMatchIn(folded))) raws += spokenPlaces(spoken, spokenAt, gaz, globalHint)
+
         // @comptes cités comme adresses (« chez @septime_paris »)
         if (venueCue.containsMatchIn(folded) || hasPlaceCue) {
             var prevCued = false
@@ -245,7 +396,7 @@ internal object PlaceExtraction {
         authorVenue(author, src, folded, gaz, globalHint, raws)?.let { raws += it }
 
         // villes, pays, destinations : hors des zones déjà lues comme lieux précis
-        for (h in areaHits) {
+        for (h in areaHits + spokenAreas) {
             if (spans.any { h.start in it }) continue
             val conf = when {
                 h.hashtag -> 0.6f
@@ -254,12 +405,12 @@ internal object PlaceExtraction {
             } - (if (h.isCountry) 0.05f else 0f) - (if (isRecipe) 0.2f else 0f) // « Carbonara #rome » : une recette, pas un voyage
             val (kind, cat) = hitKind(h)
             raws += Raw(
-                name = h.place.name, start = h.start, end = h.end, line = lineOf(src, h.start),
+                name = h.place.name, start = h.start, end = h.end, line = lineOf(src, h.start.coerceAtMost(src.length)),
                 source = if (h.hashtag) PlaceSource.HASHTAG else PlaceSource.GAZETTEER, confidence = conf,
                 kind = kind, lat = h.place.lat, lon = h.place.lon, category = cat,
             )
         }
-        return finish(raws, areaHits.filter { h -> spans.none { h.start in it } }, folded)
+        return finish(raws, (areaHits + spokenAreas).filter { h -> spans.none { h.start in it } }, folded)
     }
 
     // ---------- découpage ----------
@@ -343,6 +494,21 @@ internal object PlaceExtraction {
         val first = parts.firstOrNull() ?: return null
         val whole = areaInfo(value, gaz)
         if (whole != null) return areaRaw(value, whole, seg, end, PlaceSource.MARKER, 0.9f)
+        if (markerNoise.containsMatchIn(Gazetteer.normalize(value))) return null
+        splitStreet(value)?.let { (n, a) ->
+            return Raw(name = n, start = seg.start, end = end, line = seg.line, source = PlaceSource.MARKER, confidence = 0.85f, address = a.take(120))
+        }
+        // « Nannarella (Trastevere) » : la note n'est pas le nom
+        parenRe.find(value)?.let { m ->
+            val name = clean(value.substring(0, m.range.first))
+            if (name.length >= 2 && name.first() != '@' && lowerWords(name) < 4) {
+                val inside = clean(m.groupValues[1])
+                return Raw(
+                    name = name.take(60), start = seg.start, end = end, line = seg.line, source = PlaceSource.MARKER, confidence = 0.85f,
+                    address = if (looksLikeAddress(inside)) inside else "", context = gaz?.let { g -> areaHitFor(inside, g, seg.start) },
+                )
+            }
+        }
         if (looksLikeAddress(value)) {
             return Raw(name = value.take(120), start = seg.start, end = end, line = seg.line, source = PlaceSource.MARKER, confidence = 0.8f, address = value.take(120))
         }
@@ -384,6 +550,15 @@ internal object PlaceExtraction {
         if (hashCut != null) body = body.substring(0, hashCut)
         body = body.trim()
         if (body.isEmpty()) return null
+
+        // « 6️⃣ Eden Via Carlo Gherardini 107 (Giustiniana) » : une rue suit le nom, c'est bien une adresse
+        if (!isRecipe) splitStreet(body)?.let { (n, a) ->
+            val note = parenRe.find(body)?.let { clean(it.groupValues[1]) }?.takeIf { it.length <= 30 && lowerWords(it) == 0 }
+            return Raw(
+                name = n.trimEnd('(').trim(), start = seg.start, end = end, line = seg.line, source = PlaceSource.LIST, confidence = 0.85f,
+                address = listOfNotNull(a, note).joinToString(", ").take(120), category = globalHint ?: PlaceCategory.OTHER,
+            )
+        }
 
         val foldedItem = Gazetteer.normalize(body)
         val hasVenueWord = venueWord.containsMatchIn(foldedItem)
@@ -616,7 +791,7 @@ internal object PlaceExtraction {
         for (r in sorted) {
             val k = PlaceCandidate.keyOf(r.name)
             if (k.length < 2) continue
-            val i = merged.indexOfFirst { sameKey(PlaceCandidate.keyOf(it.name), k) }
+            val i = merged.indexOfFirst { sameKey(PlaceCandidate.keyOf(it.name), k) || samePlace(it.name, r.name) }
             if (i < 0) { merged += r; continue }
             val a = merged[i]
             val keepName = when {
@@ -658,6 +833,17 @@ internal object PlaceExtraction {
                     position = r.start,
                 )
             }.toList()
+    }
+
+    private val kindWords = Regex("\\b(pizzeria|restaurant|ristorante|gelateria|trattoria|osteria|cafe|caffe|bar|bistrot|bistro|brasserie)\\b")
+
+    /** Le même lieu dit ou écrit autrement : sans son genre (« Emma » / « Emma Pizzeria »), ou à une lettre près. */
+    private fun samePlace(a: String, b: String): Boolean {
+        val x = Gazetteer.normalize(a).replace(kindWords, "").replace(" ", "")
+        val y = Gazetteer.normalize(b).replace(kindWords, "").replace(" ", "")
+        if (x.length >= 4 && x == y) return true
+        val slack = if (minOf(x.length, y.length) >= 11) 2 else 1
+        return minOf(x.length, y.length) >= 7 && FuzzySearch.distance(x, y, slack) <= slack
     }
 
     /** Mêmes lettres, ou l'un commence par l'autre (« Tonnarello » / « @tonnarelloroma »). */

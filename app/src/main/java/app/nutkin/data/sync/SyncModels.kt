@@ -40,6 +40,10 @@ data class RemoteSave(
     val done: Boolean = false,
     /** Tous les lieux de la vidéo (colonne `places jsonb`) ; vide pour un client ancien (seul placeName compte). */
     val places: List<RemotePlace> = emptyList(),
+    val music: String = "",
+    val transcript: String = "",
+    /** Uid des playlists « en plus », séparés par des virgules. */
+    val also: String = "",
 )
 
 /** Un lieu d'une sauvegarde, tel qu'il voyage dans la colonne JSON `places` de `saves`. */

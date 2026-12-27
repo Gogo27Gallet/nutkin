@@ -28,17 +28,17 @@ object NK {
 
     private fun pick(l: Long, d: Long) = Color(if (light) l else d)
 
-    // Palette chaude : crème et noisette en clair, brun très sombre en sombre ; une seule couleur vive, l'orange.
-    val canvas get() = pick(0xFFFBF7F0, 0xFF13100D)
-    val surface get() = pick(0xFFF3ECE1, 0xFF201B16)       // cartes, champs, puces
-    val surfaceDeep get() = pick(0xFFE9E0D2, 0xFF2D261F)   // éléments en creux, pistes
-    val paper get() = pick(0xFFFFFDF9, 0xFF27211B)         // feuilles, barre du bas, tuiles posées sur une carte
-    val line get() = pick(0xFFE8DFD1, 0xFF342C24)
-    val ink get() = pick(0xFF231C15, 0xFFF7F0E6)
-    val onInk get() = pick(0xFFFFFDF9, 0xFF13100D)
-    val ink2 get() = pick(0xFF3D342B, 0xFFE6DDD1)
-    val muted get() = pick(0xFF8C8073, 0xFFA69888)
-    val faint get() = pick(0xFFBDB1A2, 0xFF67594B)
+    // Blanc en clair, noir en sombre ; des gris neutres et une seule couleur vive, l'orange.
+    val canvas get() = pick(0xFFFFFFFF, 0xFF000000)
+    val surface get() = pick(0xFFF4F4F5, 0xFF1C1C1E)       // cartes, champs, puces
+    val surfaceDeep get() = pick(0xFFEAEAEC, 0xFF2C2C2E)   // éléments en creux, pistes
+    val paper get() = pick(0xFFFFFFFF, 0xFF242426)         // feuilles, barre du bas, tuiles posées sur une carte
+    val line get() = pick(0xFFE6E6E9, 0xFF343436)
+    val ink get() = pick(0xFF171412, 0xFFF5F5F7)
+    val onInk get() = pick(0xFFFFFFFF, 0xFF000000)
+    val ink2 get() = pick(0xFF35312E, 0xFFE2E2E5)
+    val muted get() = pick(0xFF7E7A76, 0xFF9D9DA3)
+    val faint get() = pick(0xFFB7B4B1, 0xFF5C5C62)
     /** La couleur de Nutkin : boutons principaux, sélection, liens, épingles. */
     val accent get() = pick(0xFFE8590C, 0xFFFF7A33)
     val accentSoft get() = pick(0xFFFDE8DA, 0xFF3A2416)

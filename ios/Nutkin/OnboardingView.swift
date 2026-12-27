@@ -111,7 +111,7 @@ struct OnboardingView: View {
                 Text(tr("Garde ce que tu vois sur TikTok, Instagram et YouTube. Retrouve-le en un instant, et même sur une carte.",
                         "Keep what you find on TikTok, Instagram and YouTube. Find it again in a second, even on a map."))
                     .multilineTextAlignment(.center).foregroundStyle(.secondary)
-                PrimaryButton(tr("Commencer", "Get started")) { go(1) }.padding(.horizontal, -20).padding(.top, 8).padding(.bottom, -8)
+                PrimaryButton(tr("Commencer", "Get started")) { acceptTerms(); go(1) }.padding(.horizontal, -20).padding(.top, 8).padding(.bottom, -8)
                 if Backup.google != nil {
                     googleButton
                     Text(tr("Facultatif, sans créer de compte", "Optional, no account to create")).font(.caption).foregroundStyle(.secondary)
@@ -121,9 +121,9 @@ struct OnboardingView: View {
                 Button(tr("J'ai déjà un fichier Nutkin", "I already have a Nutkin file")) { pickingFile = true }
                     .font(.footnote).foregroundStyle(.secondary).buttonStyle(PressStyle())
                     .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.json]) { result in
-                        if case .success(let url) = result { Task { await startWithFile(url) } }
+                        if case .success(let url) = result { acceptTerms(); Task { await startWithFile(url) } }
                     }
-                LegalLinks()
+                AcceptLine()
             }
             .padding(.horizontal, 20).padding(.bottom, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -134,7 +134,7 @@ struct OnboardingView: View {
         Button { explainDrive = true } label: { GoogleButtonLabel(tr("Sauvegarder avec Google Drive", "Back up with Google Drive")) }
             .buttonStyle(PressStyle())
             .disabled(backup.syncing)
-            .driveExplainer($explainDrive) { Task { await startWithGoogle() } }
+            .driveExplainer($explainDrive) { acceptTerms(); Task { await startWithGoogle() } }
     }
 
     // ce qui existe déjà revient et on ne refait rien ; sinon on continue, connecté

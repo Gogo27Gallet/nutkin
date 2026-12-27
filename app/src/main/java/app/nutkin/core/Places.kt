@@ -148,8 +148,8 @@ object PlaceExtractor {
      */
     fun extractAll(
         text: String?, gazetteer: Gazetteer? = Gazetteer.default, poi: Place? = null, poiSource: PlaceSource = PlaceSource.TIKTOK_POI,
-        author: String? = null,
-    ): List<PlaceCandidate> = PlaceExtraction.extract(text, gazetteer, poi, poiSource, author)
+        author: String? = null, transcript: String = "",
+    ): List<PlaceCandidate> = PlaceExtraction.extract(text, gazetteer, poi, poiSource, author, transcript)
 
     /**
      * Sélection proposée par défaut, alignée sur [candidates] : les lieux précis assez sûrs (≥ 0,5) ; les villes et

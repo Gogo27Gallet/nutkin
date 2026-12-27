@@ -85,10 +85,13 @@ fun SaveEntity.thumbModel(): Any? = thumbnailPath?.takeIf { File(it).exists() }?
 fun SaveEntity.dateLabel(): String = SimpleDateFormat(if (app.nutkin.core.Lang.fr) "d MMMM yyyy" else "MMMM d, yyyy", app.nutkin.core.Lang.locale).format(Date(createdAt))
 
 fun openLink(context: Context, url: String) {
+    val site = listOf("tiktok.", "instagram.", "youtu", "spotify.", "google.com/maps", "netlify.app").firstOrNull { it in url }?.trimEnd('.') ?: "other"
+    app.nutkin.data.Analytics.log("open_external", "site" to site)
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 fun shareLink(context: Context, url: String, title: String) {
+    app.nutkin.data.Analytics.feature("share_link")
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url).putExtra(Intent.EXTRA_SUBJECT, title)
     runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

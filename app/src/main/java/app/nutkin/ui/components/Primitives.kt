@@ -305,7 +305,7 @@ fun OptionCard(
     val source = remember { MutableInteractionSource() }
     val haptics = rememberHaptics()
     val borderColor by animateColorAsState(if (selected) NK.accent else Color.Transparent, tween(180), label = "opt-border")
-    val tone by animateColorAsState(if (selected) NK.accentSoft.copy(alpha = 0.55f) else if (NK.light) NK.white else NK.surface, tween(180), label = "opt-tone")
+    val tone by animateColorAsState(if (selected) NK.accentSoft.copy(alpha = 0.55f) else NK.surface, tween(180), label = "opt-tone")
     val check by animateFloatAsState(if (selected) 1f else 0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "opt-check")
     Row(
         modifier

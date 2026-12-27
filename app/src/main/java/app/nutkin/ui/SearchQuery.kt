@@ -53,7 +53,7 @@ data class SearchFilters(
 }
 
 /**
- * Ce que comprend le champ de recherche. Le texte libre passe par la recherche plein texte (FTS, rapide) ;
+ * Ce que comprend le champ de recherche. Le texte libre passe par la recherche tolérante ([app.nutkin.core.FuzzySearch]) ;
  * les opérateurs filtrent ensuite :
  * `#tag`, `@auteur`, `lieu:Lisbonne`, `playlist:cuisine`, `plateforme:tiktok`, `avec:lieu`, `avec:note`,
  * `date:7j|30j|aujourdhui|annee`, `tri:recent|ancien|az|lieu`. Valeurs avec espaces entre guillemets : `lieu:"New York"`.
@@ -155,7 +155,7 @@ object SearchQuery {
     fun matches(s: SaveEntity, q: ParsedQuery, f: SearchFilters, collections: Map<Long, CollectionWithCount>, now: Long): Boolean {
         val p = Platform.fromName(s.platform)
         if (f.platforms.isNotEmpty() || f.others.isNotEmpty()) { if (p !in f.platforms && p !in f.others) return false }
-        if (f.collectionId != null && s.collectionId != f.collectionId) return false
+        if (f.collectionId != null && !inCollection(s, f.collectionId, collections)) return false
         if ((f.withPlace || q.withPlace) && !s.hasPlace) return false
         if ((f.withNote || q.withNote) && s.note.isBlank()) return false
         f.date?.let { if (s.createdAt < it.since(now)) return false }
@@ -167,13 +167,16 @@ object SearchQuery {
         if (q.authors.isNotEmpty()) { val a = fold(s.author); if (!q.authors.all { fold(it.removePrefix("@")) in a }) return false }
         if (q.places.isNotEmpty()) { val pl = fold("${s.placeName} ${s.placeAddress}"); if (!q.places.all { fold(it) in pl }) return false }
         if (q.playlists.isNotEmpty()) {
-            val c = collections[s.collectionId] ?: return false
-            val name = fold(c.name)
-            if (!q.playlists.all { w -> val x = fold(w); x in name || fold(c.slug) == x }) return false
+            val mine = collections.values.filter { inCollection(s, it.id, collections) }
+            if (!q.playlists.all { w -> val x = fold(w); mine.any { x in fold(it.name) || fold(it.slug) == x } }) return false
         }
         if (q.platforms.isNotEmpty()) { if (q.platforms.none { platformFor(it) == p }) return false }
         return true
     }
+
+    /** Sa playlist principale, ou une de celles ajoutées à la main. */
+    fun inCollection(s: SaveEntity, id: Long, collections: Map<Long, CollectionWithCount>): Boolean =
+        s.collectionId == id || collections[id]?.uid?.let { it.isNotEmpty() && it in s.alsoUids } == true
 
     fun sort(list: List<SaveEntity>, order: SortOrder): List<SaveEntity> = when (order) {
         SortOrder.Recent -> list.sortedByDescending { it.createdAt }
@@ -184,7 +187,10 @@ object SearchQuery {
 
     /** Tout le chemin : opérateurs + puces + tri, appliqué aux résultats de la recherche plein texte. */
     fun apply(list: List<SaveEntity>, q: ParsedQuery, f: SearchFilters, collections: Map<Long, CollectionWithCount>, now: Long = System.currentTimeMillis()): List<SaveEntity> =
-        sort(list.filter { matches(it, q, f, collections, now) }, q.sort ?: f.sort)
+        list.filter { matches(it, q, f, collections, now) }.let { kept ->
+            // une recherche tapée garde l'ordre du plus ressemblant, sauf tri demandé
+            if (q.text.isNotBlank() && q.sort == null && f.sort == SortOrder.Recent) kept else sort(kept, q.sort ?: f.sort)
+        }
 
     /** Hashtags les plus fréquents de la bibliothèque (suggestions). */
     fun topTags(saves: List<SaveEntity>, n: Int = 4): List<String> =

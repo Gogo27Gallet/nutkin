@@ -218,8 +218,8 @@ private fun ThemePicker(current: app.nutkin.ui.theme.ThemeMode, onPick: (app.nut
 /** Mini maquette d'écran : fond, une carte, deux lignes. « Système » : moitié claire, moitié sombre. */
 @Composable
 private fun ThemeSwatch(mode: app.nutkin.ui.theme.ThemeMode, modifier: Modifier) {
-    val lightBg = androidx.compose.ui.graphics.Color(0xFFFBF7F0); val lightCard = androidx.compose.ui.graphics.Color(0xFFE9E0D2)
-    val darkBg = androidx.compose.ui.graphics.Color(0xFF13100D); val darkCard = androidx.compose.ui.graphics.Color(0xFF2D261F)
+    val lightBg = androidx.compose.ui.graphics.Color(0xFFFFFFFF); val lightCard = androidx.compose.ui.graphics.Color(0xFFEAEAEC)
+    val darkBg = androidx.compose.ui.graphics.Color(0xFF000000); val darkCard = androidx.compose.ui.graphics.Color(0xFF2C2C2E)
     val line = NK.line
     androidx.compose.foundation.Canvas(modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))) {
         fun half(x0: Float, x1: Float, bg: androidx.compose.ui.graphics.Color, card: androidx.compose.ui.graphics.Color) {

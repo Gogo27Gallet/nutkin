@@ -52,6 +52,8 @@ data class Draft(
     val places: List<PlaceCandidate> = emptyList(),
     /** Date d'enregistrement d'origine (import : quand tu l'avais gardée sur TikTok, Insta…) ; null = maintenant. */
     val createdAt: Long? = null,
+    val music: String = "",
+    val transcript: String = "",
 )
 
 /** Un lieu enregistré et sa distance (km) au point demandé. */
@@ -292,6 +294,8 @@ class SaveRepository(
                 author = draft.author,
                 thumbnailUrl = draft.thumbnailUrl,
                 note = draft.note.trim(),
+                music = draft.music,
+                transcript = draft.transcript,
                 collectionId = draft.collectionId ?: inboxId(),
                 placeName = p?.name.orEmpty(),
                 placeAddress = p?.address.orEmpty(),
@@ -304,6 +308,8 @@ class SaveRepository(
         if (id == -1L) return saves.findByUrl(draft.url)?.let { SaveOutcome.Duplicate(it.id) } ?: SaveOutcome.LimitReached
         val inserted = if (list.isNotEmpty()) insertPlaces(id, list, startAt = 0) else emptyList()
         val needsPlace = inserted.any { it.enrichStatus == PlaceEnrich.PENDING }
+        // ce que l'analyse a trouvé, jamais quoi : des nombres et des oui / non
+        Analytics.log("save_analyzed", "platform" to draft.platform.name, "places" to list.size, "speech" to draft.transcript.isNotBlank(), "music" to draft.music.isNotBlank())
         if (draft.metaStatus != MetaStatus.DONE || draft.thumbnailUrl != null || needsPlace) scheduleEnrich(id)
         onChanged()
         return SaveOutcome.Saved(id)
@@ -327,7 +333,20 @@ class SaveRepository(
 
     suspend fun setCollection(id: Long, collectionId: Long?) {
         val cur = saves.get(id) ?: return
-        saves.put(cur.copy(collectionId = collectionId))
+        // la nouvelle playlist principale n'a plus à figurer dans les playlists « en plus »
+        val uid = collections.getAll().firstOrNull { it.id == collectionId }?.uid
+        Analytics.feature("move_playlist")
+        saves.put(cur.copy(collectionId = collectionId, also = cur.alsoUids.filter { it != uid }.joinToString(",")))
+    }
+
+    /** Ranger aussi dans cette playlist (ou l'en retirer), sans la déplacer. */
+    suspend fun setAlso(id: Long, collectionId: Long, inIt: Boolean) {
+        val cur = saves.get(id) ?: return
+        if (cur.collectionId == collectionId) return
+        val uid = collections.getAll().firstOrNull { it.id == collectionId }?.uid ?: return
+        val others = cur.alsoUids.filter { it != uid }
+        if (inIt) Analytics.feature("also_playlist")
+        saves.put(cur.copy(also = (if (inIt) others + uid else others).joinToString(",")))
     }
 
     /**
@@ -361,6 +380,7 @@ class SaveRepository(
 
     suspend fun delete(id: Long) {
         val cur = saves.get(id)
+        Analytics.feature("delete")
         cur?.thumbnailPath?.let { File(it).delete() }
         db.withTransaction {
             saves.delete(id)
@@ -381,6 +401,8 @@ class SaveRepository(
                 caption = cur.caption.ifBlank { md.caption.orEmpty() },
                 author = cur.author.ifBlank { md.author.orEmpty() },
                 thumbnailUrl = cur.thumbnailUrl ?: md.thumbnailUrl,
+                music = cur.music.ifBlank { md.music },
+                transcript = cur.transcript.ifBlank { md.transcript },
                 metaStatus = MetaStatus.DONE,
             ),
         )
@@ -389,6 +411,32 @@ class SaveRepository(
     suspend fun markMetaFailed(id: Long) {
         val cur = saves.get(id) ?: return
         saves.put(cur.copy(metaStatus = MetaStatus.FAILED))
+    }
+
+    /**
+     * Relit une vidéo déjà rangée (paroles, musique, lieux) : pour celles gardées avant que l'app sache le faire.
+     * Rend le nombre de lieux ajoutés, ou null si la page n'a pas répondu.
+     */
+    suspend fun reanalyze(id: Long, fetcher: app.nutkin.core.MetadataFetcher): Int? {
+        val cur = saves.get(id) ?: return null
+        val result = fetcher.fetch(cur.url, Platform.fromName(cur.platform))
+        val md = (result as? app.nutkin.core.FetchResult.Success)?.metadata ?: return null
+        db.withTransaction {
+            val now = saves.get(id) ?: return@withTransaction
+            saves.put(
+                now.copy(
+                    // une légende coupée (aperçu court) est remplacée par la complète
+                    caption = md.caption?.takeIf { it.length > now.caption.length } ?: now.caption,
+                    author = now.author.ifBlank { md.author.orEmpty() },
+                    thumbnailUrl = now.thumbnailUrl ?: md.thumbnailUrl,
+                    music = md.music.ifBlank { now.music },
+                    transcript = md.transcript.ifBlank { now.transcript },
+                    metaStatus = MetaStatus.DONE,
+                ),
+            )
+        }
+        // ajouter des lieux programme déjà leur localisation
+        return extractPlaces(id, md.place).also { Analytics.log("reanalyze", "platform" to cur.platform, "added" to it) }
     }
 
     /** Ancienne API : place sur la carte les lieux de la sauvegarde. true si c'est réglé (ou rien à faire). */
@@ -498,7 +546,7 @@ class SaveRepository(
      */
     suspend fun extractPlaces(saveId: Long, poi: Place? = null): Int {
         val s = saves.get(saveId) ?: return 0
-        val found = PlaceExtractor.extractAll("${s.title}\n${s.caption}", gazetteer(), poi, author = s.author)
+        val found = PlaceExtractor.extractAll("${s.title}\n${s.caption}", gazetteer(), poi, author = s.author, transcript = s.transcript)
         if (found.isEmpty()) return 0
         val sel = PlaceExtractor.defaultSelection(found)
         val existing = places.getOf(saveId)
@@ -644,7 +692,7 @@ class SaveRepository(
             .put(
                 "collections",
                 JSONArray(collections.getAll().map {
-                    JSONObject().put("id", it.id).put("name", it.name).put("emoji", it.emoji)
+                    JSONObject().put("id", it.id).put("name", it.name).put("emoji", it.emoji).put("uid", it.uid)
                 }),
             )
             .put(
@@ -662,6 +710,8 @@ class SaveRepository(
                             .put("places", JSONArray(byId[it.id].orEmpty().map { p -> placeJson(p) }))
                             .put("favorite", it.favorite)
                             .put("done", it.done)
+                            .put("music", it.music).put("transcript", it.transcript)
+                            .put("also", JSONArray(it.alsoUids))
                             .put("createdAt", it.createdAt)
                     },
                 ),
@@ -678,12 +728,15 @@ class SaveRepository(
         ensureCollections()
         val existing = collections.getAll()
         val idMap = HashMap<Long, Long>()
+        val uidMap = HashMap<String, Long>()
         root.optJSONArray("collections")?.let { a ->
             for (i in 0 until a.length()) {
                 val c = a.getJSONObject(i)
                 val name = c.optString("name").trim()
                 if (name.isEmpty()) continue
-                idMap[c.optLong("id")] = existing.firstOrNull { it.name.equals(name, true) }?.id ?: createCollection(name, c.optString("emoji").ifBlank { "📁" })
+                val local = existing.firstOrNull { it.name.equals(name, true) }?.id ?: createCollection(name, c.optString("emoji").ifBlank { "📁" })
+                idMap[c.optLong("id")] = local
+                c.optString("uid").takeIf { it.isNotBlank() }?.let { uidMap[it] = local }
             }
         }
         fun place(o: JSONObject?): PlaceCandidate? {
@@ -708,6 +761,7 @@ class SaveRepository(
                     thumbnailUrl = if (o.isNull("thumbnailUrl")) null else o.optString("thumbnailUrl").ifBlank { null },
                     note = o.optString("note"),
                     collectionId = if (o.isNull("collectionId")) null else idMap[o.optLong("collectionId")],
+                    music = o.optString("music"), transcript = o.optString("transcript"),
                     places = list, metaStatus = if (title.isNotBlank()) MetaStatus.DONE else MetaStatus.PENDING,
                     createdAt = o.optLong("createdAt").takeIf { it > 0 },
                 ),
@@ -717,6 +771,7 @@ class SaveRepository(
                 added++
                 if (o.optBoolean("favorite")) setFavorite(outcome.id, true)
                 if (o.optBoolean("done")) setDone(outcome.id, true)
+                o.optJSONArray("also")?.let { a -> (0 until a.length()).mapNotNull { uidMap[a.optString(it)] }.forEach { setAlso(outcome.id, it, true) } }
             }
         }
         added

@@ -31,8 +31,15 @@ class SaveFlags(private val repo: SaveRepository) {
         dn[s.id] = on
         scope.launch { runCatching { repo.setDone(s.id, on) }; kotlinx.coroutines.delay(400); dn.remove(s.id) }
     }
-    fun toggleFavorite(s: SaveEntity) = setFavorite(s, !favorite(s))
-    fun toggleDone(s: SaveEntity) = setDone(s, !done(s))
+    fun toggleFavorite(s: SaveEntity) {
+        app.nutkin.data.Analytics.feature("favorite")
+        setFavorite(s, !favorite(s))
+    }
+
+    fun toggleDone(s: SaveEntity) {
+        app.nutkin.data.Analytics.feature("done")
+        setDone(s, !done(s))
+    }
 
     private companion object { val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
 }

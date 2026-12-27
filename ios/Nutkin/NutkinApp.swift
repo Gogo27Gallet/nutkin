@@ -124,10 +124,6 @@ struct MainTabs: View {
     @State private var tab: AppTab = Shot.name == "globe" || Shot.name == "zoom" ? .globe : (Shot.name == "me" || Shot.name == "demo" || Shot.name == "examples") ? .me : .home
     @State private var adding = false
     @State private var paywall = Shot.name == "paywall"
-    @State private var askStats = false
-
-    /// Pas par-dessus un partage en cours.
-    private var incomingIsFree: Bool { store.incoming == nil && !adding && !paywall }
 
     var body: some View {
         TabView(selection: $tab) {
@@ -148,12 +144,6 @@ struct MainTabs: View {
                 .presentationDetents([.medium])
         }
         .sheet(isPresented: $paywall) { PaywallView() }
-        .sheet(isPresented: $askStats) { ConsentSheet() }
-        .task {
-            guard Analytics.shared.consent == nil, Shot.name == nil else { return }
-            try? await Task.sleep(for: .seconds(1.5))
-            if incomingIsFree { askStats = true }
-        }
         // capture : la feuille de partage telle qu'elle s'ouvre depuis une autre app
         .sheet(isPresented: .constant(Shot.name == "share")) {
             ShareSheet(model: ShareModel(url: Demo.prefix + "partage", text: tr("La nouvelle chanson en live 🎶 #musique #concert", "The new song live 🎶 #music #concert"), snapshot: store.snapshot) { _ in }) { _ in }

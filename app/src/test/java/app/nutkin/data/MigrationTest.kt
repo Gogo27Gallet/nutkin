@@ -40,7 +40,7 @@ class MigrationTest {
         raw.version = 3
         raw.close()
 
-        val db = Room.databaseBuilder(ctx, NutkinDb::class.java, name).addMigrations(NutkinDb.MIGRATION_3_4, NutkinDb.MIGRATION_4_5).allowMainThreadQueries().build()
+        val db = Room.databaseBuilder(ctx, NutkinDb::class.java, name).addMigrations(NutkinDb.MIGRATION_3_4, NutkinDb.MIGRATION_4_5, NutkinDb.MIGRATION_5_6).allowMainThreadQueries().build()
         runBlocking {
             val saves = db.saves().getAll()
             assertEquals(2, saves.size)
@@ -77,7 +77,7 @@ class MigrationTest {
         raw.version = 4
         raw.close()
 
-        val db = Room.databaseBuilder(ctx, NutkinDb::class.java, name).addMigrations(NutkinDb.MIGRATION_3_4, NutkinDb.MIGRATION_4_5).allowMainThreadQueries().build()
+        val db = Room.databaseBuilder(ctx, NutkinDb::class.java, name).addMigrations(NutkinDb.MIGRATION_3_4, NutkinDb.MIGRATION_4_5, NutkinDb.MIGRATION_5_6).allowMainThreadQueries().build()
         runBlocking {
             val c = db.collections().getAll().single()
             assertEquals("Posters", c.name)

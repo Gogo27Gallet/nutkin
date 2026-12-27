@@ -273,7 +273,6 @@ private fun NutkinNav() {
             }
         }
 
-        if (route == Route.HOME) app.nutkin.ui.screens.ConsentSheet()
         if (route in tabs.map { it.route }) {
             NkNavBar(
                 tabs, route, onSelect = { nav.tab(it) }, onAdd = { adding = true },

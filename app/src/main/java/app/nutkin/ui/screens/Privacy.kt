@@ -1,5 +1,11 @@
 package app.nutkin.ui.screens
 
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.height
@@ -54,36 +60,38 @@ internal fun LegalLinks(modifier: Modifier = Modifier, start: Boolean = false) {
     }
 }
 
-/** Les deux réponses ont la même taille et le même poids : refuser est aussi facile qu'accepter. */
+/** « En continuant, tu acceptes… » : une ligne, les deux textes à un toucher. */
 @Composable
-private fun ConsentAnswers(onAnswer: (Boolean) -> Unit) {
-    val haptics = app.nutkin.ui.components.rememberHaptics()
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        NkButton(tr("D'accord", "OK"), { onAnswer(true) }, full = true)
-        Row(
-            Modifier.clip(NkShapes.pill).clickable(role = Role.Button) { haptics.tick(); onAnswer(false) }.padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(Modifier.size(14.dp).border(1.5.dp, NK.muted, RoundedCornerShape(4.dp)))
-            Text(tr("Continuer sans statistiques", "Continue without statistics"), style = NkText.small, color = NK.muted)
-        }
-    }
+internal fun AcceptLine(modifier: Modifier = Modifier) {
+    val link = TextLinkStyles(SpanStyle(color = NK.ink2, textDecoration = TextDecoration.Underline))
+    Text(
+        buildAnnotatedString {
+            append(tr("En continuant, tu acceptes les ", "By continuing, you accept the "))
+            withLink(LinkAnnotation.Url(Legal.terms, link)) { append(tr("Conditions", "Terms")) }
+            append(tr(" et la ", " and the "))
+            withLink(LinkAnnotation.Url(Legal.privacy, link)) { append(tr("Politique de confidentialité", "Privacy Policy")) }
+            append(".")
+        },
+        modifier.fillMaxWidth().padding(horizontal = 8.dp), style = NkText.caption, color = NK.muted, textAlign = TextAlign.Center,
+    )
 }
 
-private val consentText get() = tr(
-    "Écrans ouverts, temps passé, boutons utilisés, langue et provenance, sous un numéro au hasard. Jamais tes liens, titres ou lieux. Modifiable dans Moi.",
-    "Screens opened, time spent, buttons used, language and how you found us, under a random number. Never your links, titles or places. You can change this in Me.",
-)
+/**
+ * Accepter en continuant : les mesures d'audience anonymes, décrites dans la politique, démarrent ; elles se coupent
+ * dans Profil. Un refus déjà donné reste un refus.
+ */
+internal fun acceptTerms() {
+    if (Analytics.consent.value == null) Analytics.setConsent(true)
+}
 
-/** D'où tu viens, ton code, puis la question des statistiques (qui fait passer à la suite). */
+/** D'où tu viens et ton code. */
 @Composable
 internal fun AboutPage(onNext: () -> Unit) {
     var source by remember { mutableStateOf(Analytics.source) }
     var code by remember { mutableStateOf(Analytics.ref) }
-    fun answer(yes: Boolean) {
+    fun done() {
         Analytics.source = source
         Telemetry.refCode(code)?.let { Analytics.ref = it }
-        Analytics.setConsent(yes)
         onNext()
     }
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -92,7 +100,7 @@ internal fun AboutPage(onNext: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(tr("Comment tu as connu Nutkin ?", "How did you hear about Nutkin?"), style = NkText.title1, color = NK.ink)
-            val card = if (NK.light) NK.white else NK.surface
+            val card = NK.surface
             val haptics = rememberHaptics()
             // trois par ligne, des pastilles blanches : la même grille que sur iPhone
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -110,26 +118,7 @@ internal fun AboutPage(onNext: () -> Unit) {
                 }
             }
             NkField(code, { code = it.take(20) }, tr("Tu as un code ? (facultatif)", "Got a code? (optional)"), label = tr("Code", "Code"), tone = card)
-            Column(Modifier.fillMaxWidth().clip(NkShapes.card).background(card).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(tr("Tu nous aides à améliorer Nutkin ?", "Help us improve Nutkin?"), style = NkText.bodyStrong, color = NK.ink)
-                Text(consentText, style = NkText.small, color = NK.muted)
-                LegalLinks(start = true)
-            }
         }
-        Box(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp, bottom = bottomInset())) { ConsentAnswers(::answer) }
-    }
-}
-
-/** Pour ceux qui avaient Nutkin avant que la question existe. */
-@Composable
-internal fun ConsentSheet() {
-    val consent by Analytics.consent.collectAsStateWithLifecycle()
-    var dismissed by remember { mutableStateOf(false) }
-    if (consent != null || dismissed) return
-    app.nutkin.ui.NkSheet(onDismiss = { dismissed = true }) {
-        Text(tr("Tu nous aides à améliorer Nutkin ?", "Help us improve Nutkin?"), style = NkText.title2, color = NK.ink)
-        Text(consentText, style = NkText.body, color = NK.muted)
-        LegalLinks()
-        ConsentAnswers { Analytics.setConsent(it) }
+        Box(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp, bottom = bottomInset())) { NkButton(tr("Continuer", "Continue"), ::done, full = true) }
     }
 }

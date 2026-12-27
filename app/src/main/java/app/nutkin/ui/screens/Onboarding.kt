@@ -1,5 +1,7 @@
 package app.nutkin.ui.screens
 
+import app.nutkin.ui.theme.ThemeMode
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.height
 import app.nutkin.ui.components.rememberHaptics
 import app.nutkin.ui.components.softShadow
@@ -398,12 +400,13 @@ private fun Welcome(vm: OnboardingViewModel, onNext: () -> Unit, onConnected: ()
             Modifier.padding(horizontal = 20.dp).padding(top = 20.dp, bottom = bottomInset()).fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            NkButton(tr("Commencer", "Get started"), onNext, full = true, modifier = Modifier.enter(1_100, 16.dp))
+            NkButton(tr("Commencer", "Get started"), { acceptTerms(); onNext() }, full = true, modifier = Modifier.enter(1_100, 16.dp))
             var explain by remember { mutableStateOf(false) }
             GoogleWhiteButton(tr("Sauvegarder avec Google Drive", "Back up with Google Drive"), Modifier.enter(1_180, 14.dp)) { explain = true }
             Text(tr("Facultatif, sans créer de compte", "Optional, no account to create"), style = NkText.caption, color = NK.muted)
             if (explain) DriveExplainer({ explain = false }) {
                 explain = false
+                acceptTerms()
                 withToken { token ->
                     scope.launch {
                         val name = backup.accountFirstName(token)
@@ -416,9 +419,9 @@ private fun Welcome(vm: OnboardingViewModel, onNext: () -> Unit, onConnected: ()
             state.problem?.let { Text(it, style = NkText.small, color = NK.red, textAlign = TextAlign.Center) }
             Text(
                 tr("J'ai déjà un fichier Nutkin", "I already have a Nutkin file"), style = NkText.small, color = NK.muted,
-                modifier = Modifier.clip(NkShapes.pill).clickable(role = Role.Button) { haptics.tick(); open.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }.padding(horizontal = 14.dp, vertical = 6.dp),
+                modifier = Modifier.clip(NkShapes.pill).clickable(role = Role.Button) { haptics.tick(); acceptTerms(); open.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }.padding(horizontal = 14.dp, vertical = 6.dp),
             )
-            LegalLinks(Modifier.enter(1_300, 0.dp))
+            AcceptLine(Modifier.enter(1_300, 0.dp))
         }
     }
 }
@@ -468,9 +471,50 @@ private fun NamePage(vm: OnboardingViewModel, onNext: () -> Unit) {
         NkField(
             vm.name, vm::updateName, tr("Ton prénom", "Your first name"), label = tr("Prénom", "First name"), modifier = Modifier.enter(350, 14.dp),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-            keyboardActions = KeyboardActions(onNext = { focus.clearFocus(); onNext() }), tone = if (NK.light) NK.white else NK.surface,
+            keyboardActions = KeyboardActions(onNext = { focus.clearFocus(); onNext() }), tone = NK.surface,
         )
         if (vm.name.isNotBlank()) Text(tr("Enchanté, ${vm.name.trim()}.", "Nice to meet you, ${vm.name.trim()}."), Modifier.enter(0, 8.dp), style = NkText.bodyStrong, color = NK.ink)
+        ThemeChoice(Modifier.enter(420, 14.dp))
+    }
+}
+
+/** Blanc ou noir, choisi dès le départ ; modifiable ensuite dans Profil. */
+@Composable
+private fun ThemeChoice(modifier: Modifier = Modifier) {
+    val ui = LocalContext.current.uiPrefs
+    val haptics = rememberHaptics()
+    Column(modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(tr("Ton appli en clair ou en sombre ?", "Light or dark?"), style = NkText.bodyStrong, color = NK.ink)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf(false, true).forEach { dark ->
+                val on = if (dark) ui.themeMode == ThemeMode.Dark else ui.themeMode == ThemeMode.Light
+                val label = if (dark) tr("Sombre", "Dark") else tr("Clair", "Light")
+                Column(
+                    Modifier.weight(1f).clip(NkShapes.card).border(2.dp, if (on) NK.accent else NK.line, NkShapes.card)
+                        .selectable(selected = on, role = Role.RadioButton) { haptics.tick(); ui.themeMode = if (dark) ThemeMode.Dark else ThemeMode.Light }
+                        .padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ThemePreview(dark)
+                    Text(label, style = NkText.label, color = if (on) NK.accent else NK.ink)
+                }
+            }
+        }
+    }
+}
+
+/** Une petite maquette de l'app dans ce thème. */
+@Composable
+private fun ThemePreview(dark: Boolean) {
+    val back = if (dark) Color(0xFF000000) else Color(0xFFFFFFFF)
+    val card = if (dark) Color(0xFF1C1C1E) else Color(0xFFF1F1F3)
+    val ink = if (dark) Color(0xFFF5F5F7) else Color(0xFF111111)
+    Column(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(12.dp)).background(back).border(1.dp, NK.line, RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.fillMaxWidth(0.55f).height(8.dp).clip(NkShapes.pill).background(ink))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(2) { Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(8.dp)).background(card)) }
+        }
+        Box(Modifier.fillMaxWidth().height(10.dp).clip(NkShapes.pill).background(NK.accent))
     }
 }
 
@@ -509,7 +553,7 @@ private fun SyncPage(onNext: () -> Unit) {
 /** 📱 ↔ ☁️ ↔ 💻 : ce que la sauvegarde relie. */
 @Composable
 private fun CloudHero(modifier: Modifier) {
-    val card = if (NK.light) NK.white else NK.surface
+    val card = NK.surface
     Row(
         modifier.fillMaxWidth().padding(vertical = 6.dp).clearAndSetSemantics { },
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
@@ -535,7 +579,7 @@ private fun ChoiceRow(emoji: String, title: String, subtitle: String, modifier: 
     val haptics = rememberHaptics()
     Row(
         modifier.fillMaxWidth().then(if (NK.light) Modifier.softShadow(NkShapes.card, 6.dp) else Modifier).clip(NkShapes.card)
-            .background(if (NK.light) NK.white else NK.surface).clickable(role = Role.Button) { haptics.tick(); onClick() }.padding(14.dp),
+            .background(NK.surface).clickable(role = Role.Button) { haptics.tick(); onClick() }.padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) leading() else Text(emoji, fontSize = 22.sp)
@@ -557,7 +601,7 @@ private fun AllowPage(onNext: () -> Unit) {
         Heading(tr("Une dernière chose", "One last thing"), tr("Facultatif. Tu peux changer d'avis à tout moment dans Moi.", "Optional. You can change your mind any time in Me."))
         Column(
             Modifier.enter(300, 14.dp).fillMaxWidth().then(if (NK.light) Modifier.softShadow(NkShapes.card, 6.dp) else Modifier)
-                .clip(NkShapes.card).background(if (NK.light) NK.white else NK.surface).padding(16.dp),
+                .clip(NkShapes.card).background(NK.surface).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("🔔 " + tr("Notifications", "Notifications"), style = NkText.bodyStrong, color = NK.ink)

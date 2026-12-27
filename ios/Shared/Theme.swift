@@ -3,7 +3,7 @@ import CryptoKit
 import SwiftUI
 import UIKit
 
-/// La palette de Nutkin (crème et noisette, une seule couleur vive) sur les composants d'Apple.
+/// La palette de Nutkin (blanc ou noir, une seule couleur vive) sur les composants d'Apple.
 /// Règle des directives Apple suivie partout : le verre est réservé à la navigation et aux commandes,
 /// le contenu reste sur des fonds pleins, lisibles.
 enum Theme {
@@ -16,10 +16,10 @@ enum Theme {
     }
 
     static let accent = dynamic(0xE8590C, 0xFF7A33)
-    static let canvas = dynamic(0xFBF7F0, 0x13100D)
-    static let card = dynamic(0xFFFDF9, 0x201B16)
-    static let soft = dynamic(0xF3ECE1, 0x2D261F)
-    static let line = dynamic(0xE7DCCB, 0x3A322A)
+    static let canvas = dynamic(0xFFFFFF, 0x000000)
+    static let card = dynamic(0xF4F4F5, 0x1C1C1E)
+    static let soft = dynamic(0xEAEAEC, 0x2C2C2E)
+    static let line = dynamic(0xE6E6E9, 0x343436)
 }
 
 extension View {

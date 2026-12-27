@@ -1,5 +1,6 @@
 package app.nutkin.ui
 
+import app.nutkin.data.Analytics
 import app.nutkin.core.Lang
 import app.nutkin.core.tr
 import android.content.Context
@@ -98,11 +99,12 @@ class UiPrefs private constructor(val app: Context) {
         set(v) {
             themeState.value = v
             sp.edit().putString("theme_mode", v.name).apply()
+            Analytics.log("theme", "mode" to v.name)
             NK.mode = v
             Theming.applyNightMode(app, v)
         }
     private val themeState = mutableStateOf(
-        ThemeMode.entries.firstOrNull { it.name == sp.getString("theme_mode", null) } ?: ThemeMode.Light, // clair par défaut : crème et noisette, c'est l'identité de Nutkin
+        ThemeMode.entries.firstOrNull { it.name == sp.getString("theme_mode", null) } ?: ThemeMode.Light, // clair (blanc) par défaut ; le noir se choisit à l'accueil ou dans Profil
     )
 
     /** Langue choisie dans Profil : "fr", "en", ou null pour suivre le téléphone. Appliquée tout de suite. */

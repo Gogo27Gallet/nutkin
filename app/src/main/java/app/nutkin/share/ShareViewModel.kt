@@ -45,6 +45,8 @@ data class ShareState(
     val caption: String = "",
     val author: String = "",
     val thumbnailUrl: String? = null,
+    val music: String = "",
+    val transcript: String = "",
     val fetch: Fetch = Fetch.Loading,
     /** Lieu principal (premier lieu coché), pour l'affichage à un seul lieu. Null si aucun lieu coché. */
     val place: Place? = null,
@@ -136,12 +138,13 @@ class ShareViewModel(
                             fetch = Fetch.Done,
                             title = if (titleEdited) it.title else md.title.orEmpty(),
                             caption = md.caption.orEmpty(), author = md.author.orEmpty(), thumbnailUrl = md.thumbnailUrl,
+                            music = md.music, transcript = md.transcript,
                         )
                     }
                     // tous les lieux du titre, de la légende, du texte partagé et de la balise de lieu de la page
                     val text = listOfNotNull(md.title, md.caption, sharedCaption).filter { it.isNotBlank() }.distinct().joinToString("\n")
                     val source = if (platform == Platform.TikTok) PlaceSource.TIKTOK_POI else PlaceSource.PAGE
-                    val found = PlaceExtractor.extractAll(text, poi = md.place, poiSource = source, author = md.author)
+                    val found = PlaceExtractor.extractAll(text, poi = md.place, poiSource = source, author = md.author, transcript = md.transcript)
                     setPlaces { PlaceChoices.merge(it, found, removedKeys) }
                 }
                 is FetchResult.Failure -> _state.update { it.copy(fetch = if (result.offline) Fetch.Offline else Fetch.Failed) }
@@ -281,7 +284,7 @@ class ShareViewModel(
                 Draft(
                     url = s.url, platform = s.platform, title = title, caption = s.caption.ifBlank { sharedCaption },
                     author = s.author, thumbnailUrl = s.thumbnailUrl, collectionId = s.collectionId,
-                    place = chosen.firstOrNull()?.toPlace(), places = chosen, metaStatus = status,
+                    place = chosen.firstOrNull()?.toPlace(), places = chosen, metaStatus = status, music = s.music, transcript = s.transcript,
                 ),
             )
             s.collectionId?.let { prefs.lastCollection = it }
@@ -297,5 +300,5 @@ class ShareViewModel(
         }
     }
 
-    companion object { const val FETCH_TIMEOUT_MS = 9_000L }
+    companion object { const val FETCH_TIMEOUT_MS = 12_000L }
 }

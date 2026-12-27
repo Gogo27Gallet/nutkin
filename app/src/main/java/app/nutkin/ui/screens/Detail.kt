@@ -53,7 +53,25 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-class DetailViewModel(private val repo: SaveRepository, private val id: Long) : ViewModel() {
+class DetailViewModel(private val repo: SaveRepository, private val id: Long, private val fetcher: app.nutkin.core.MetadataFetcher) : ViewModel() {
+    /** Message après « Analyser à nouveau » ; « … » pendant la lecture. */
+    val analysis = MutableStateFlow<String?>(null)
+
+    fun reanalyze() {
+        if (analysis.value == "…") return
+        analysis.value = "…"
+        viewModelScope.launch {
+            val added = repo.reanalyze(id, fetcher)
+            analysis.value = when {
+                added == null -> tr("La vidéo n'a pas répondu, réessaie plus tard.", "The video didn't answer, try again later.")
+                added == 0 -> tr("C'est à jour : pas de nouveau lieu trouvé.", "Up to date: no new place found.")
+                else -> tr("Lieux ajoutés : $added", "Places added: $added")
+            }
+        }
+    }
+
+    fun setAlso(cid: Long, on: Boolean) { viewModelScope.launch { repo.setAlso(id, cid, on) } }
+
     val save: StateFlow<SaveEntity?> = repo.observe(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val collections: StateFlow<List<CollectionWithCount>> = repo.observeCollections().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private val all = repo.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -98,7 +116,7 @@ class DetailViewModel(private val repo: SaveRepository, private val id: Long) : 
 
 @Composable
 fun DetailScreen(id: Long, onBack: () -> Unit, onMap: (Long) -> Unit, onOpenSave: (Long) -> Unit = {}) {
-    val vm = appViewModel(key = "detail-$id") { DetailViewModel(it.repository, id) }
+    val vm = appViewModel(key = "detail-$id") { DetailViewModel(it.repository, id, it.fetcher) }
     val save by vm.save.collectAsStateWithLifecycle()
     val collections by vm.collections.collectAsStateWithLifecycle()
     val places by vm.places.collectAsStateWithLifecycle()
@@ -109,6 +127,8 @@ fun DetailScreen(id: Long, onBack: () -> Unit, onMap: (Long) -> Unit, onOpenSave
     val actions = rememberSaveActions()
     var pickPlace by remember { mutableStateOf(false) }
     var pickCollection by remember { mutableStateOf(false) }
+    var cooking by remember { mutableStateOf(false) }
+    val analysis by vm.analysis.collectAsStateWithLifecycle()
     val deleteSave = rememberDeleter()
     val s = save ?: return
     val platform = s.platformEnum()
@@ -117,6 +137,9 @@ fun DetailScreen(id: Long, onBack: () -> Unit, onMap: (Long) -> Unit, onOpenSave
     val favorite = flags.favorite(s)
     val done = flags.done(s)
 
+    val lines = remember(s.transcript) { app.nutkin.core.Transcript.parse(s.transcript) }
+    val recipe = remember(s.title, s.caption, s.transcript) { app.nutkin.core.RecipeParser.parse(s.title, s.caption, s.transcript) }
+    LaunchedEffect(s.id) { app.nutkin.data.Analytics.log("save_opened", "platform" to s.platform) }
     var title by remember(s.id) { mutableStateOf(s.title) }
     var note by remember(s.id) { mutableStateOf(s.note) }
     LaunchedEffect(title, note) { if (title != s.title || note != s.note) { delay(500); vm.saveText(title, note) } }
@@ -173,6 +196,16 @@ fun DetailScreen(id: Long, onBack: () -> Unit, onMap: (Long) -> Unit, onOpenSave
                     }
                 }
 
+                AlsoInRow(s, collections) { cid, on -> haptics.tick(); vm.setAlso(cid, on) }
+
+                recipe?.let { r ->
+                    NkButton(
+                        tr("Cuisiner · ${r.ingredients.size} ingrédients, ${r.steps.size} étapes", "Cook · ${r.ingredients.size} ingredients, ${r.steps.size} steps"),
+                        { app.nutkin.data.Analytics.feature("cook"); cooking = true }, full = true, variant = ButtonVariant.Accent,
+                    )
+                }
+                if (s.music.isNotBlank()) MusicCard(s.music)
+
                 // lieux
                 if (app.nutkin.core.Features.PLACES) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -184,7 +217,7 @@ fun DetailScreen(id: Long, onBack: () -> Unit, onMap: (Long) -> Unit, onOpenSave
                         )
                     }
                     places.forEachIndexed { i, p ->
-                        PlaceDetailCard(p, Modifier.enter(80 + i * 60, 12.dp), onRemove = { vm.removePlace(p) })
+                        PlaceDetailCard(p, Modifier.enter(80 + i * 60, 12.dp), at = app.nutkin.core.Transcript.timeOf(p.name, lines), onRemove = { vm.removePlace(p) })
                     }
                     val located = places.filter { it.located }
                     if (located.size > 1) NkButton(
@@ -220,6 +253,13 @@ fun DetailScreen(id: Long, onBack: () -> Unit, onMap: (Long) -> Unit, onOpenSave
                         }
                     }
                 }
+                if (!s.isExample && platform in setOf(Platform.TikTok, Platform.Instagram, Platform.YouTube)) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NkButton(
+                        if (analysis == "…") tr("Analyse en cours…", "Analyzing…") else tr("Analyser à nouveau la vidéo", "Analyze the video again"),
+                        { vm.reanalyze() }, full = true, size = ButtonSize.Md, variant = ButtonVariant.Secondary,
+                    )
+                    analysis?.takeIf { it != "…" }?.let { Text(it, style = NkText.small, color = NK.muted) }
+                }
                 if (!s.isExample) KeptCopyCard(s) { openLink(context, s.url) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!s.isExample) NkButton(tr("Partager", "Share"), { shareLink(context, s.url, s.displayTitle()) }, variant = ButtonVariant.Secondary, size = ButtonSize.Md, modifier = Modifier.weight(1f))
@@ -246,6 +286,7 @@ fun DetailScreen(id: Long, onBack: () -> Unit, onMap: (Long) -> Unit, onOpenSave
         s.collectionId, collections, { vm.setCollection(it); pickCollection = false },
         { n, e -> pickCollection = false; vm.createAndAssign(n, e) }, { pickCollection = false },
     )
+    if (cooking) recipe?.let { r -> CookScreen(s.displayTitle(), r, { openLink(context, s.url) }) { cooking = false } }
     if (pickPlace) PlaceSearchSheet(vm, onDismiss = { pickPlace = false })
 }
 
@@ -269,7 +310,7 @@ private fun ToggleChip(label: String, glyph: String, on: Boolean, modifier: Modi
  * (Itinéraire, Site, Appeler, retirer). Un lieu pas encore localisé le dit.
  */
 @Composable
-fun PlaceDetailCard(p: PlaceUi, modifier: Modifier = Modifier, onRemove: (() -> Unit)? = null) {
+fun PlaceDetailCard(p: PlaceUi, modifier: Modifier = Modifier, at: Int? = null, onRemove: (() -> Unit)? = null) {
     val context = LocalContext.current
     Column(
         modifier.fillMaxWidth().clip(NkShapes.card).background(NK.surface).padding(14.dp),
@@ -285,6 +326,7 @@ fun PlaceDetailCard(p: PlaceUi, modifier: Modifier = Modifier, onRemove: (() -> 
                     NkIcon("schedule", size = 14.dp, tint = NK.muted)
                     Text(p.openingHours, style = NkText.small, color = NK.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
+                if (at != null) app.nutkin.core.Transcript.clock(at).let { Text(tr("🕒 à $it dans la vidéo", "🕒 at $it in the video"), style = NkText.small, color = NK.accent) }
                 if (!p.located) Text(tr("Pas encore placé sur la carte", "Not on the map yet"), style = NkText.small, color = NK.muted)
             }
             if (onRemove != null) NkIconButton("close", tr("Retirer ${p.name}", "Remove ${p.name}"), onRemove, style = IconButtonStyle.Plain, tint = NK.muted, modifier = Modifier.offset(x = 8.dp, y = (-8).dp))
