@@ -136,7 +136,7 @@ private struct CountUp: View {
     @State private var shown = 0
 
     var body: some View {
-        Text("\(shown)").font(.system(size: 110, weight: .heavy)).monospacedDigit().contentTransition(.numericText(value: Double(shown)))
+        Text("\(shown)").font(.system(size: 110, weight: .heavy, design: .serif)).monospacedDigit().contentTransition(.numericText(value: Double(shown)))
             .onAppear { withAnimation(.smooth(duration: 0.9)) { shown = value } }
     }
 }

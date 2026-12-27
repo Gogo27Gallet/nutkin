@@ -78,7 +78,7 @@ public struct Game: Codable, Sendable, Equatable {
     public static let levels: [Level] = [
         Level(emoji: "🌰", fr: "Graine", en: "Seed", threshold: 0),
         Level(emoji: "🌱", fr: "Pousse", en: "Sprout", threshold: 25),
-        Level(emoji: "🪴", fr: "Arbuste", en: "Shrub", threshold: 100),
+        Level(emoji: "🌿", fr: "Arbuste", en: "Shrub", threshold: 100),
         Level(emoji: "🌳", fr: "Chêne", en: "Oak", threshold: 300),
         Level(emoji: "🐿️", fr: "Grand écureuil", en: "Great squirrel", threshold: 750),
     ]

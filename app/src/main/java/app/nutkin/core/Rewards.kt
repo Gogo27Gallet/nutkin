@@ -105,7 +105,7 @@ data class Game(
         val levels = listOf(
             Level("🌰", "Graine", "Seed", 0),
             Level("🌱", "Pousse", "Sprout", 25),
-            Level("🪴", "Arbuste", "Shrub", 100),
+            Level("🌿", "Arbuste", "Shrub", 100),
             Level("🌳", "Chêne", "Oak", 300),
             Level("🐿️", "Grand écureuil", "Great squirrel", 750),
         )
