@@ -31,6 +31,11 @@ struct GlobeView: View {
                      emojis: Dictionary(store.playlists.map { ($0.id, $0.emoji) }, uniquingKeysWith: { a, _ in a }),
                      onDistance: { distance = $0 }, onTap: tap)
             .ignoresSafeArea()
+            // comme sur Android : un voile en haut, pour que l'heure reste lisible au-dessus du ciel noir
+            .overlay(alignment: .top) {
+                LinearGradient(colors: [Theme.canvas.opacity(0.85), Theme.canvas.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 100).ignoresSafeArea().allowsHitTesting(false)
+            }
             .safeAreaInset(edge: .top) { chips }
             .safeAreaInset(edge: .bottom) { cards }
             .toolbar(.hidden, for: .navigationBar)

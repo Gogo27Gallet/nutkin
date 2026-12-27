@@ -23,6 +23,7 @@ enum Shot {
         s.spots = [Spot(name: "Da Enzo al 29", address: "Via dei Vascellari 29", lat: 41.8883, lon: 12.4776, emoji: "🍽️"),
                    Spot(name: "Roscioli", address: "Via dei Giubbonari 21", lat: 41.8943, lon: 12.4746, emoji: "🍝"),
                    Spot(name: "Forno Campo de' Fiori", lat: 41.8956, lon: 12.4722, emoji: "🥐")]
+        s.isExample = true
         return s
     }
 
