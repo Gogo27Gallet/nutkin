@@ -159,18 +159,8 @@ fun MapScreen(focusId: Long?, onOpen: (Long) -> Unit) {
         controller.setRoute(route)
     }
 
-    // le monde à débloquer : les pays où l'on a gardé une adresse s'allument
-    val points = remember(data) { worldPoints(data.saves.values.toList(), all.map { it.saveId to (it.lat to it.lon) }) }
-    val countries by produceState(emptyList<String>(), points) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { app.nutkin.core.Atlas.default?.unlocked(points)?.sorted().orEmpty() }
-    }
-    LaunchedEffect(countries) {
-        val atlas = app.nutkin.core.Atlas.default ?: return@LaunchedEffect
-        controller.setCountries(countries.flatMap { atlas.rings(it) }.map { r -> r.map { it.lat to it.lon } })
-    }
-
     MapScreenContent(
-        data = data, countries = countries, visible = visible, all = all, filter = filter, onFilter = { filter = it; selectedKey = null },
+        data = data, visible = visible, all = all, filter = filter, onFilter = { filter = it; selectedKey = null },
         selected = selected, onSelect = { select(it) }, controller = controller, onOpen = onOpen,
         onExamples = vm::addExamples, vm = vm,
         onBrowse = { p -> selectedKey = p.key; controller.panTo(p.lat!!, p.lon!!) },
@@ -193,9 +183,7 @@ fun MapScreenContent(
     vm: MapViewModel? = null,
     /** Carrousel : on glisse d'un lieu au suivant, la carte suit (sans changer d'échelle). */
     onBrowse: (PlaceUi) -> Unit = { onSelect(it.key) },
-    countries: List<String> = emptyList(),
 ) {
-    var world by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val ui = context.uiPrefs
     val dark = !NK.light
@@ -225,12 +213,6 @@ fun MapScreenContent(
         // voile en haut : la barre d'état reste lisible sur la carte
         Box(Modifier.fillMaxWidth().height(topInset() + 36.dp).background(Brush.verticalGradient(listOf(NK.canvas.copy(alpha = 0.85f), Color.Transparent))))
 
-        if (world) NkSheet({ world = false }) {
-            WorldCard(countries, null)
-            val locale = java.util.Locale(app.nutkin.core.Lang.code)
-            Text(countries.joinToString("  ·  ") { java.util.Locale("", it).getDisplayCountry(locale) }, style = NkText.body, color = NK.muted)
-        }
-
         // en haut : la recherche (avec le nombre de lieux) et la boussole, puis les filtres
         Column(Modifier.fillMaxWidth().padding(top = topInset() - 4.dp).enter(0, 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -241,11 +223,6 @@ fun MapScreenContent(
                 Compass(controller.bearing) { haptics.tick(); controller.resetNorth() }
             }
             if (all.isNotEmpty() && selected == null) FilterRow(all, data.collections, filter, onFilter, onPlaylists = { playlists = true })
-            if (countries.isNotEmpty() && selected == null) Text(
-                "🌍 " + tr("${countries.size} pays sur ${app.nutkin.core.Atlas.WORLD_TOTAL}", "${countries.size} of ${app.nutkin.core.Atlas.WORLD_TOTAL} countries"),
-                Modifier.padding(start = 16.dp).clip(NkShapes.pill).background(NK.paper).clickable(role = Role.Button) { haptics.tick(); world = true }.padding(horizontal = 14.dp, vertical = 9.dp),
-                style = NkText.label, color = NK.ink,
-            )
         }
         AnimatedVisibility(
             controller.status == MapStatus.Offline, Modifier.align(Alignment.TopCenter).padding(top = topInset() + 128.dp),

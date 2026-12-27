@@ -35,7 +35,6 @@ targets:
       - path: Generated/words.dat
         buildPhase: resources
       - path: ../app/src/main/assets/places.tsv
-      - path: ../app/src/main/assets/countries.tsv
     info:
       path: Nutkin/Info.plist
       properties:

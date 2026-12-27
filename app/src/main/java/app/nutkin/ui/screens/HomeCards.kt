@@ -126,7 +126,7 @@ fun ageLabel(createdAt: Long, now: Long = System.currentTimeMillis()): String {
 }
 
 /**
- * Trouvaille du coffre : la plus ancienne jamais revue (d'au moins un jour), sinon celle revue
+ * Trouvaille à faire resurgir aujourd'hui : la plus ancienne jamais revue (au moins 3 jours), sinon celle revue
  * il y a le plus longtemps. Le choix tient toute la journée. Les exemples ne comptent pas.
  */
 fun pickRediscovery(saves: List<SaveEntity>, ui: UiPrefs, now: Long = System.currentTimeMillis()): SaveEntity? {
@@ -136,8 +136,8 @@ fun pickRediscovery(saves: List<SaveEntity>, ui: UiPrefs, now: Long = System.cur
         val id = parts.getOrNull(1)?.toLongOrNull() ?: return null
         return saves.firstOrNull { it.id == id }
     }
-    val old = saves.filter { !it.isExample && now - it.createdAt >= DAY_MS }
-    if (old.isEmpty()) return null
+    val old = saves.filter { !it.isExample && now - it.createdAt >= 3 * DAY_MS }
+    if (old.size < 2) return null
     val seen = ui.rediscovered
     return old.filter { it.id.toString() !in seen }.minByOrNull { it.createdAt }
         ?: old.minByOrNull { seen.indexOf(it.id.toString()) }

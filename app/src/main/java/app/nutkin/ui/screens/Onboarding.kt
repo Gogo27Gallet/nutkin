@@ -134,29 +134,6 @@ class OnboardingViewModel(
 
     private fun Set<String>.toggle(v: String) = if (v in this) this - v else this + v
 
-    /** Première victoire : la vraie vidéo collée, telle que Nutkin l'a rangée. */
-    data class Win(val save: SaveEntity, val playlist: String, val emoji: String, val places: List<String>)
-    var win by mutableStateOf<Win?>(null); private set
-
-    fun tryLink(text: String) {
-        if (busy.value) return
-        viewModelScope.launch {
-            busy.value = true; error.value = null
-            repo.seedCollections(goals)
-            val r = runCatching { saver.save(text) }.getOrNull()
-            val id = ((r as? LinkSaver.Result.Done)?.outcome as? SaveOutcome.Saved)?.id ?: ((r as? LinkSaver.Result.Done)?.outcome as? SaveOutcome.Duplicate)?.id
-            val saved = id?.let { repo.get(it) }
-            if (saved == null) error.value = tr("Je ne trouve pas de lien. Copie celui d'une vidéo TikTok, Insta ou YouTube.", "I can't find a link. Copy one from a TikTok, Insta or YouTube video.")
-            else {
-                val col = repo.collectionList().firstOrNull { it.id == saved.collectionId }
-                val places = repo.observePlacesOf(saved.id).first().map { it.name }
-                win = Win(saved, col?.name.orEmpty(), col?.emoji ?: "🎬", places.ifEmpty { listOfNotNull(saved.placeName.ifBlank { null }) })
-                app.nutkin.data.Analytics.feature("first_win")
-            }
-            busy.value = false
-        }
-    }
-
     fun save(text: String) {
         viewModelScope.launch {
             busy.value = true; error.value = null
@@ -650,63 +627,12 @@ private fun AllowPage(onNext: () -> Unit) {
 
 @Composable
 private fun Gesture(vm: OnboardingViewModel, onNext: () -> Unit) {
-    var trying by rememberSaveable { mutableStateOf(false) }
-    if (trying || vm.win != null) { TryVideo(vm, onNext); return }
     val first = vm.goalDefs.first()
-    Page(
-        tr("Essayer avec une vraie vidéo", "Try it with a real video"), { trying = true },
-        secondary = { NkButton(tr("Plus tard", "Later"), onNext, full = true, variant = ButtonVariant.Ghost, size = ButtonSize.Md) },
-    ) {
+    Page(tr("Continuer", "Continue"), onNext) {
         Heading(tr("Partage, c'est rangé", "Share, and it's sorted"), tr("Dans n'importe quelle app : Partager, Nutkin. La playlist est proposée toute seule, tu la touches et c'est rangé.", "In any app: Share, Nutkin. The playlist is suggested for you, tap it and it's saved."))
         Box(Modifier.fillMaxWidth().padding(top = 4.dp).enter(380, 28.dp), contentAlignment = Alignment.Center) {
-            ShareDemo(height = 360.dp, emoji = first.emoji, collection = first.name, goalKey = first.key)
+            ShareDemo(height = 390.dp, emoji = first.emoji, collection = first.name, goalKey = first.key)
         }
-    }
-}
-
-/** La première victoire en moins d'une minute : coller un lien et voir ce que Nutkin en tire. */
-@Composable
-private fun TryVideo(vm: OnboardingViewModel, onNext: () -> Unit) {
-    val busy by vm.busy.collectAsStateWithLifecycle()
-    val error by vm.error.collectAsStateWithLifecycle()
-    var link by rememberSaveable { mutableStateOf("") }
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    val haptics = rememberHaptics()
-    val win = vm.win
-    LaunchedEffect(win != null) { if (win != null) haptics.success() }
-    Box {
-        Page(
-            when {
-                win != null -> tr("Continuer", "Continue")
-                busy -> tr("Je regarde ta vidéo…", "Looking at your video…")
-                link.isBlank() -> tr("Coller le lien", "Paste the link")
-                else -> tr("Ranger", "Save it")
-            },
-            {
-                if (win != null) onNext()
-                else if (link.isBlank()) { link = clipboard.getText()?.text.orEmpty().trim(); if (link.isNotEmpty()) vm.tryLink(link) }
-                else vm.tryLink(link)
-            },
-            enabled = !busy,
-            secondary = if (win != null) null else { { NkButton(tr("Passer", "Skip"), onNext, full = true, variant = ButtonVariant.Ghost, size = ButtonSize.Md) } },
-        ) {
-            if (win == null) {
-                Heading(tr("Colle une vidéo", "Paste a video"), tr("Dans TikTok, Insta ou YouTube : Partager, puis Copier le lien. Reviens et colle-le ici.", "In TikTok, Insta or YouTube: Share, then Copy link. Come back and paste it here."))
-                NkField(link, { link = it }, "https://…", label = tr("Lien de la vidéo", "Video link"), icon = "link", tone = NK.surface, modifier = Modifier.enter(300, 14.dp))
-                if (busy) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { SkeletonRow(); SkeletonRow() }
-                if (error != null) Text(error!!, style = NkText.small, color = NK.red)
-            } else {
-                Heading(tr("C'est rangé !", "Saved!"), tr("Voilà ce que ça donne, et ça prend deux secondes depuis n'importe quelle app.", "That's how it looks, and it takes two seconds from any app."))
-                Column(Modifier.fillMaxWidth().enter(150, 24.dp).clip(NkShapes.card).background(NK.surface).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Thumbnail(win.save, Modifier.fillMaxWidth().height(190.dp).clip(NkShapes.thumb), win.emoji, 48.dp)
-                    Text(win.save.title.ifBlank { win.save.url }, style = NkText.bodyStrong, color = NK.ink, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    Text(tr("Dans ${win.emoji} ${win.playlist}", "In ${win.emoji} ${win.playlist}"), Modifier.enter(400, 10.dp), style = NkText.label, color = NK.accent)
-                    win.places.take(5).forEachIndexed { i, name -> Text("📍 $name", Modifier.enter(550 + i * 180, 12.dp), style = NkText.body, color = NK.ink) }
-                    Text("+1 🌰", Modifier.enter(800, 12.dp), style = NkText.title3, color = NK.accent)
-                }
-            }
-        }
-        if (win != null) ConfettiBurst(win.save.id, Modifier.matchParentSize(), count = 60)
     }
 }
 

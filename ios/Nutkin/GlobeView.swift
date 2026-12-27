@@ -13,9 +13,6 @@ struct GlobeView: View {
     /// L'épingle touchée : une vidéo à plusieurs lieux en a plusieurs.
     @State private var touched: MapCluster.Group?
     @Namespace private var zoom
-    /// Pays débloqués par les lieux gardés.
-    @State private var countries: [String] = []
-    @State private var world = false
 
     private var placed: [Save] {
         store.library.active.filter { s in !s.placed.isEmpty && (filter.map(s.isIn) ?? true) }
@@ -32,26 +29,14 @@ struct GlobeView: View {
         NavigationStack {
             GlobeMap(groups: MapCluster.groups(placed, distance: distance), selected: focused, flight: flight,
                      emojis: Dictionary(store.playlists.map { ($0.id, $0.emoji) }, uniquingKeysWith: { a, _ in a }),
-                     countries: countries, onDistance: { distance = $0 }, onTap: tap)
+                     onDistance: { distance = $0 }, onTap: tap)
             .ignoresSafeArea()
             // comme sur Android : un voile en haut, pour que l'heure reste lisible au-dessus du ciel noir
             .overlay(alignment: .top) {
                 LinearGradient(colors: [Theme.canvas.opacity(0.85), Theme.canvas.opacity(0)], startPoint: .top, endPoint: .bottom)
                     .frame(height: 100).ignoresSafeArea().allowsHitTesting(false)
             }
-            .safeAreaInset(edge: .top) {
-                VStack(alignment: .leading, spacing: 2) {
-                    chips
-                    if !countries.isEmpty {
-                        Button("🌍 " + tr("\(countries.count) pays sur \(Atlas.worldTotal)", "\(countries.count) of \(Atlas.worldTotal) countries")) { world = true }
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 14).padding(.vertical, 9)
-                            .glassEffect(.regular.interactive(), in: .capsule)
-                            .buttonStyle(.plain)
-                            .padding(.leading, 16)
-                    }
-                }
-            }
+            .safeAreaInset(edge: .top) { chips }
             .safeAreaInset(edge: .bottom) { cards }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: UUID.self) { id in
@@ -68,25 +53,6 @@ struct GlobeView: View {
             }
         }
         .sensoryFeedback(.selection, trigger: focused)
-        .task(id: store.library.counted.flatMap(\.placed).count) {
-            countries = Atlas.bundled.map { store.library.countries($0).sorted() } ?? []
-        }
-        .sheet(isPresented: $world) {
-            VStack(alignment: .leading, spacing: 14) {
-                WorldCard(countries: countries)
-                Text(countries.compactMap { Locale(identifier: L10n.french ? "fr" : "en").localizedString(forRegionCode: $0) }.joined(separator: "  ·  ")).foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-            }
-            .padding(24)
-            .presentationDetents([.medium])
-        }
-        .onChange(of: store.mapFocus, initial: true) { _, id in
-            guard let id else { return }
-            filter = nil
-            store.mapFocus = nil
-            // le temps que le globe ait sa taille avant de voler
-            Task { try? await Task.sleep(for: .seconds(0.4)); withAnimation(.smooth) { focused = id } }
-        }
         .task {
             guard Shot.name == "zoom" else { return }
             try? await Task.sleep(for: .seconds(3))

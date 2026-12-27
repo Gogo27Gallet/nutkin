@@ -46,8 +46,6 @@ internal interface MapEngine {
     fun panTo(lat: Double, lon: Double)
     /** Itinéraire pointillé entre des lieux, dans l'ordre (vide = aucun). */
     fun setRoute(points: List<Pair<Double, Double>>)
-    /** Pays débloqués, coloriés sous les épingles (contours en latitude, longitude). Globe natif seulement. */
-    fun setCountries(rings: List<List<Pair<Double, Double>>>) {}
 }
 
 enum class MapStatus { Loading, Ready, Offline }
@@ -95,7 +93,6 @@ class MapController {
     fun lookAt(lat: Double, lon: Double) = run { it.lookAt(lat, lon) }
     fun panTo(lat: Double, lon: Double) = run { it.panTo(lat, lon) }
     fun setRoute(points: List<Pair<Double, Double>>) = run { it.setRoute(points) }
-    fun setCountries(rings: List<List<Pair<Double, Double>>>) = run { it.setCountries(rings) }
     fun setPadding(bottomDp: Float) { padding = bottomDp; engine?.setPadding(bottomDp) }
     fun reload() { status = MapStatus.Loading; retry++ }
 }
