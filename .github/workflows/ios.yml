@@ -47,7 +47,7 @@ jobs:
           xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/Nutkin.app
           # un premier lancement à blanc : sur cette machine, le tout premier écran met longtemps à venir
           xcrun simctl launch "$UDID" app.nutkin.ios -shot home; sleep 40
-          for s in onboardingname onboardingabout onboardingbackup onboardingglobe onboardingallow onboardinggoals onboardinggesture onboardingsetup home detail cook library examples collection newplaylist share globe zoom swipe me paywall demo onboarding; do
+          for s in onboardingname onboardingabout onboardingbackup onboardingglobe onboardingallow onboardinggoals onboardinggesture onboardingsetup home detail cook library examples collection newplaylist share globe zoom swipe me paywall demo reveal recap levelup onboarding; do
             xcrun simctl terminate "$UDID" app.nutkin.ios 2>/dev/null || true
             xcrun simctl launch "$UDID" app.nutkin.ios -shot $s -AppleLanguages "(fr)" -AppleLocale fr_FR
             case $s in globe|zoom) sleep 14 ;; demo) sleep 5 ;; onboardingsetup) sleep 20 ;; *) sleep 18 ;; esac

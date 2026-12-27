@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package app.nutkin
 
 import android.content.Intent
@@ -29,6 +31,20 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.nutkin.ui.appViewModel
 import app.nutkin.ui.UndoDeletes
+import app.nutkin.ui.Overlay
+import app.nutkin.ui.Overlays
+import app.nutkin.ui.uiPrefs
+import app.nutkin.ui.components.RevealOverlay
+import app.nutkin.ui.components.LevelUpOverlay
+import app.nutkin.ui.theme.NkShapes
+import app.nutkin.ui.theme.NkText
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import app.nutkin.ui.components.NavItem
@@ -157,6 +173,89 @@ private fun NavHostController.tool(t: HomeTool, cid: Long) {
     }
 }
 
+/** Les moments de récompense, au-dessus de tout : bilan, adresses qui tombent, niveau, défi, puis Nutkin Pro au bon moment. */
+@Composable
+private fun Moments(nav: NavHostController, route: String, adding: Boolean) {
+    val context = LocalContext.current
+    val container = context.container
+    val game by container.game.state.collectAsState()
+    val ui = context.uiPrefs
+    val count by remember { container.repository.observeCount() }.collectAsState(0)
+    var nudge by remember { mutableStateOf<String?>(null) }
+    var toast by remember { mutableStateOf(false) }
+    var seenChallenge by remember { mutableStateOf(container.game.value.challengeWeek) }
+    // jamais au milieu d'un geste : seulement sur les écrans de lecture
+    val calm = !adding && (route == Route.HOME || route == Route.SETTINGS || route == "detail" || route == Route.MAP_TAB || route == "collection")
+    // Pro proposé juste après une belle réussite, au plus une fois par semaine, et pas avant d'avoir essayé l'app
+    fun praise(what: String) {
+        val now = System.currentTimeMillis()
+        if (container.prefs.isPro.value || count < 8 || now - (ui.proNudgeAt.toLongOrNull() ?: 0) < 7 * 86_400_000L) return
+        ui.proNudgeAt = now.toString()
+        nudge = what
+    }
+    LaunchedEffect(game.challengeWeek) {
+        if (game.challengeWeek != null && game.challengeWeek != seenChallenge) {
+            seenChallenge = game.challengeWeek
+            toast = true
+            kotlinx.coroutines.delay(3_200)
+            toast = false
+        }
+    }
+    // « +1 🌰 » à chaque noisette gagnée dans l'app
+    var lastAcorns by remember { mutableIntStateOf(container.game.value.acorns) }
+    var gained by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val haptics = app.nutkin.ui.components.rememberHaptics()
+    LaunchedEffect(game.acorns) {
+        val delta = game.acorns - lastAcorns
+        lastAcorns = game.acorns
+        if (delta > 0 && delta < 20) { gained = delta to game.acorns; haptics.tick() }
+    }
+    gained?.let { g ->
+        Box(Modifier.fillMaxSize()) {
+            app.nutkin.ui.components.FloatingReward("+${g.first} 🌰", g.second, Modifier.align(Alignment.TopCenter).padding(top = app.nutkin.ui.components.topInset() + 56.dp))
+        }
+    }
+    when (val o = Overlays.current) {
+        is Overlay.Recap -> RecapStories(o.story, game, onClose = {
+            container.game.update { it.seeRecap() }
+            Overlays.current = null
+        })
+        is Overlay.Reveal -> RevealOverlay(
+            o.pins, o.emoji,
+            onSee = { Overlays.current = null; nav.navigate("map?focus=${o.saveId}") },
+            onClose = { Overlays.current = null; praise(app.nutkin.core.tr("${o.pins.size} adresses d'un coup !", "${o.pins.size} places in one go!")) },
+        )
+        null -> if (calm && game.pendingLevel != null) LevelUpOverlay(game, onDone = {
+            val level = game.level.name
+            container.game.update { it.acknowledgeLevel() }
+            praise(app.nutkin.core.tr("Te voilà $level !", "You're now a $level!"))
+        })
+    }
+    if (toast) Box(Modifier.fillMaxSize()) {
+        app.nutkin.ui.components.ConfettiBurst(seenChallenge, Modifier.fillMaxSize(), count = 70, power = 1.3f)
+        Text(
+            app.nutkin.core.tr("🏆 Défi réussi ! +20 🌰", "🏆 Challenge done! +20 🌰"),
+            Modifier.align(Alignment.TopCenter).padding(top = app.nutkin.ui.components.topInset() + 12.dp)
+                .clip(NkShapes.pill).background(NK.ink).padding(horizontal = 20.dp, vertical = 12.dp),
+            style = NkText.bodyStrong, color = NK.onInk,
+        )
+    }
+    nudge?.let { reason ->
+        app.nutkin.ui.NkSheet({ nudge = null }) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("✨", style = NkText.title1)
+                Text(reason, style = NkText.title2, color = NK.ink, textAlign = TextAlign.Center)
+                Text(
+                    app.nutkin.core.tr("Avec Nutkin Pro, ta réserve n'a plus de limite : tout ce que tu gardes reste là.", "With Nutkin Pro your stash has no limit: everything you keep stays."),
+                    style = NkText.body, color = NK.muted, textAlign = TextAlign.Center,
+                )
+                app.nutkin.ui.components.NkButton(app.nutkin.core.tr("Découvrir Nutkin Pro", "Discover Nutkin Pro"), { nudge = null; nav.navigate(Route.PAYWALL) }, full = true)
+                app.nutkin.ui.components.NkButton(app.nutkin.core.tr("Plus tard", "Later"), { nudge = null }, full = true, variant = app.nutkin.ui.components.ButtonVariant.Ghost, size = app.nutkin.ui.components.ButtonSize.Md)
+            }
+        }
+    }
+}
+
 @Composable
 private fun NutkinNav() {
     val nav = rememberNavController()
@@ -189,6 +288,8 @@ private fun NutkinNav() {
     }
 
     Box(Modifier.fillMaxSize().background(NK.canvas).nestedScroll(app.nutkin.ui.components.EnterGate.connection)) {
+        androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(app.nutkin.ui.LocalSharedScope provides this) {
         NavHost(
             nav, startDestination = start, modifier = Modifier.fillMaxSize(),
             enterTransition = { fadeIn() + slideInHorizontally { it / 12 } },
@@ -208,13 +309,13 @@ private fun NutkinNav() {
                 })
             }
             composable(Route.HOME) {
-                HomeScreen(
+                CompositionLocalProvider(app.nutkin.ui.LocalNavScope provides this) { HomeScreen(
                     onOpen = { nav.navigate("detail/$it") }, onSearch = { nav.tab(Route.SEARCH) }, onAdd = { adding = true },
                     onCollection = { nav.navigate("collection/$it") }, onAll = { nav.navigate("collection/0") },
                     onMap = { id -> nav.navigate(if (id != null) "map?focus=$id" else Route.MAP_TAB) },
                     onTool = { t -> nav.tool(t, 0L) },
                     onImport = { nav.navigate(Route.IMPORT) { launchSingleTop = true } },
-                )
+                ) }
             }
             composable(Route.DEMO) {
                 DemoImportScreen(
@@ -235,17 +336,17 @@ private fun NutkinNav() {
                 MapScreen(it.arguments?.getLong("focus")?.takeIf { f -> f > 0 }, onOpen = { id -> nav.navigate("detail/$id") })
             }
             composable(Route.COLLECTION, listOf(navArgument("id") { type = NavType.LongType }, navArgument("tab") { type = NavType.StringType; defaultValue = "All" })) {
-                CollectionDetailScreen(
+                CompositionLocalProvider(app.nutkin.ui.LocalNavScope provides this) { CollectionDetailScreen(
                     it.arguments!!.getLong("id"), onBack = { nav.popBackStack() }, onOpen = { id -> nav.navigate("detail/$id") },
                     onTool = { t, cid -> nav.tool(t, cid) }, onAdd = { adding = true },
                     startTab = PlaylistTab.entries.firstOrNull { t -> t.name == it.arguments?.getString("tab") } ?: PlaylistTab.All,
-                )
+                ) }
             }
             composable(Route.DETAIL, listOf(navArgument("id") { type = NavType.LongType })) {
-                DetailScreen(
+                CompositionLocalProvider(app.nutkin.ui.LocalNavScope provides this) { DetailScreen(
                     it.arguments!!.getLong("id"), onBack = { nav.popBackStack() }, onMap = { id -> nav.navigate("map?focus=$id") },
                     onOpenSave = { id -> nav.navigate("detail/$id") },
-                )
+                ) }
             }
             composable(Route.DECIDE, listOf(navArgument("id") { type = NavType.LongType })) {
                 DecideScreen(it.arguments!!.getLong("id"), onBack = { nav.popBackStack() }, onOpen = { id -> nav.navigate("detail/$id") })
@@ -272,6 +373,8 @@ private fun NutkinNav() {
                 )
             }
         }
+        }
+        }
 
         if (route in tabs.map { it.route }) {
             NkNavBar(
@@ -279,6 +382,8 @@ private fun NutkinNav() {
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
+        Moments(nav, route, adding)
+
         if (adding) AddLinkSheet(
             onDismiss = { adding = false },
             onSaved = { id -> adding = false; nav.navigate("detail/$id") },

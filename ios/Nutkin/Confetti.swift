@@ -1,11 +1,16 @@
 import SwiftUI
 
 /// Les confettis d'Android (ConfettiBurst) : jaillissent d'un point, freinent, retombent, s'effacent.
-struct Confetti: View {
+struct Confetti: View, Animatable {
     var progress: Double
     var origin = UnitPoint(x: 0.5, y: 0.2)
     var count = 70
     var power = 1.15
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
 
     private static let colors: [Color] = [Theme.accent, .yellow, .green, .blue, .pink, .purple]
 

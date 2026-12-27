@@ -60,6 +60,9 @@ struct HomeView: View {
     @AppStorage("mapVisited") private var mapVisited = false
     @AppStorage("importHidden") private var importHidden = false
     @AppStorage("rediscovered") private var rediscovered = ""
+    @AppStorage("chestPick") private var chestPick = ""
+    @AppStorage("revealed") private var revealed = ""
+    @State private var streakOpen = false
     @State private var creating = false
     @State private var editing: Playlist?
     @State private var deleting: Playlist?
@@ -81,10 +84,9 @@ struct HomeView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
                     if lib.hasExamples { examplesBanner }
-                    if !importHidden && real.isEmpty { importCard }
-                    if !checklistDismissed { StartChecklist(steps: steps(real)) { withAnimation { checklistDismissed = true } } }
-                    if let pick = rediscovery(real) { RediscoverCard(save: pick, namespace: zoom) { dismissRediscovery(pick) } }
-                    if checklistDismissed, let recap = weekRecap(real) { recap }
+                    hero(real)
+                    // départ déjà lancé : une fine barre, pas un bloc de plus
+                    if !checklistDismissed { startProgress(real) }
                     if !saves.isEmpty { tools(todo) }
 
                     sectionTitle(tr("Les dernières", "Latest"), action: saves.isEmpty ? nil : tr("Tout voir", "See all")) { path.append(HomeRoute.playlist(nil)) }
@@ -107,6 +109,11 @@ struct HomeView: View {
             .nutkinBackground()
             .navigationTitle(store.firstName.isEmpty ? tr("Tes trouvailles", "Your finds") : tr("Salut \(store.firstName)", "Hi \(store.firstName)"))
             .navigationSubtitle(real.isEmpty ? tr("Ta réserve t'attend", "Your stash is waiting") : countsLine(real.count, real.filter { $0.place != nil }.count))
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { streakOpen = true } label: { FlameLabel(streak: lib.game.currentStreak()) }
+                }
+            }
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
                 case .playlist(let id): PlaylistView(id: id)
@@ -119,6 +126,9 @@ struct HomeView: View {
                 DetailView(id: id).navigationTransition(.zoom(sourceID: id, in: zoom))
             }
         }
+        // « 5 adresses trouvées ! » : une vidéo récente à plusieurs lieux, fêtée une seule fois
+        .task(id: revealKey(real)) { reveal(real) }
+        .sheet(isPresented: $streakOpen) { StreakSheet() }
         .fullScreenCover(isPresented: $tidying) { TidyView(playlist: nil) }
         .sheet(isPresented: $importing) { ImportView() }
         .sheet(isPresented: $howTo) { HowToView() }
@@ -179,6 +189,7 @@ struct HomeView: View {
 
     private func steps(_ real: [Save]) -> [StartStep] {
         [
+            StartStep(title: tr("Créer ta réserve", "Set up your stash"), hint: tr("Fait.", "Done."), done: true, action: nil),
             StartStep(title: tr("Découvrir Nutkin", "Discover Nutkin"), hint: tr("Fait : tu connais le geste.", "Done: you know the move."), done: true, action: nil),
             StartStep(title: tr("Partage ta première vidéo", "Share your first video"), hint: tr("Partager, puis Nutkin, depuis TikTok, Insta ou YouTube", "Share, then Nutkin, from TikTok, Insta or YouTube"), done: !real.isEmpty) { howTo = true },
             StartStep(title: tr("Essaie la carte", "Try the map"), hint: tr("Tes lieux sur le globe", "Your places on the globe"), done: mapVisited) { openMap() },
@@ -186,27 +197,69 @@ struct HomeView: View {
         ]
     }
 
-    /// La plus ancienne jamais revue (au moins 3 jours) ; « pas maintenant » la met de côté jusqu'à demain.
-    private func rediscovery(_ real: [Save]) -> Save? {
-        let parts = rediscovered.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-        let today = String(Int(Date().timeIntervalSince1970 / 86_400))
-        if parts.first == today { return nil }
-        let seen = Set(parts.dropFirst())
-        let old = real.filter { Date().timeIntervalSince($0.createdAt) >= 3 * 86_400 }
-        if old.count < 2 { return nil }
+    /// Un seul gros bloc à la fois : le bilan, puis le coffre du jour, le défi du week-end, sinon l'import.
+    @ViewBuilder private func hero(_ real: [Save]) -> some View {
+        let lib = store.library
+        let game = lib.game
+        let chest = chestSave(Shot.name == nil ? real : lib.saves)
+        let story: WeekStory? = real.isEmpty || !game.recapReady() ? nil : Game.recapKey().map { lib.weekStory($0, atlas: Atlas.bundled) }.flatMap { $0.saves.count >= 2 ? $0 : nil }
+        let weekend = Game.isWeekend()
+        let challenge = weekend && (game.challengeDone() || real.contains { $0.doneAt == nil && !$0.placed.isEmpty })
+        if let story {
+            StoryCard { store.moment = .recap(story) }
+        } else if let chest, game.chestReady() {
+            chestCard(chest, opened: false)
+        } else if challenge {
+            ChallengeCard(done: game.challengeDone()) { path.append(HomeRoute.todo) }
+        } else if let chest {
+            chestCard(chest, opened: true)
+        } else if real.isEmpty && !importHidden {
+            importCard
+        }
+    }
+
+    private func chestCard(_ s: Save, opened: Bool) -> some View {
+        ChestCard(save: s, playlist: store.playlist(s.category), opened: opened, open: {
+            chestPick = "\(Game.epochDay(Date())):\(s.id.uuidString)"
+            rediscovered = (rediscovered.split(separator: ",").map(String.init).filter { $0 != s.id.uuidString }.suffix(199) + [s.id.uuidString]).joined(separator: ",")
+            store.openChest()
+        }, see: { path.append(s.id) })
+        .id(s.id)
+        .matchedTransitionSource(id: s.id, in: zoom)
+    }
+
+    /// Une trouvaille d'au moins un jour, la même toute la journée : d'abord celles jamais ressorties.
+    private func chestSave(_ real: [Save]) -> Save? {
+        let pick = chestPick.split(separator: ":").map(String.init)
+        if pick.count == 2, pick[0] == String(Game.epochDay(Date())) { return real.first { $0.id.uuidString == pick[1] } }
+        let old = real.filter { Date().timeIntervalSince($0.createdAt) >= 86_400 }
+        let seen = rediscovered.split(separator: ",").map(String.init)
         return old.filter { !seen.contains($0.id.uuidString) }.min { $0.createdAt < $1.createdAt }
+            ?? old.min { (seen.firstIndex(of: $0.id.uuidString) ?? -1) < (seen.firstIndex(of: $1.id.uuidString) ?? -1) }
     }
 
-    private func dismissRediscovery(_ s: Save) {
-        let seen = rediscovered.split(separator: "|").dropFirst().map(String.init).suffix(200)
-        withAnimation { rediscovered = ([String(Int(Date().timeIntervalSince1970 / 86_400))] + seen + [s.id.uuidString]).joined(separator: "|") }
+    @ViewBuilder private func startProgress(_ real: [Save]) -> some View {
+        let all = steps(real)
+        let done = all.filter(\.done).count
+        if let next = all.first(where: { !$0.done }) {
+            StartProgress(done: done, total: all.count, next: next.title, open: { next.action?() }) { withAnimation { checklistDismissed = true } }
+        }
     }
 
-    private func weekRecap(_ real: [Save]) -> WeekRecapCard? {
-        let week = real.filter { Date().timeIntervalSince($0.createdAt) < 7 * 86_400 }
-        if week.count < 2 { return nil }
-        let top = Dictionary(grouping: week, by: \.category).max { $0.value.count < $1.value.count }?.key
-        return WeekRecapCard(saves: week.count, places: week.filter { $0.place != nil }.count, top: top.map { store.playlist($0) }) { path.append(HomeRoute.playlist(nil)) }
+    private func revealKey(_ real: [Save]) -> String {
+        "\(real.count).\(real.prefix(10).reduce(0) { $0 + $1.placed.count }).\(store.locating.count)"
+    }
+
+    private func reveal(_ real: [Save]) {
+        guard Shot.name == nil, store.moment == nil else { return }
+        let seen = revealed.split(separator: ",").map(String.init)
+        for s in real where Date().timeIntervalSince(s.createdAt) < 2 * 86_400 && !seen.contains(s.id.uuidString) {
+            let places = s.spots.compactMap(\.place)
+            if places.count < 2 || store.locating.contains(s.id) { continue }
+            revealed = (seen.suffix(99) + [s.id.uuidString]).joined(separator: ",")
+            store.moment = .reveal(places.map { RevealPin(name: $0.name, lat: $0.lat, lon: $0.lon) }, emoji: store.playlist(s.category).emoji, save: s.id)
+            break
+        }
     }
 
     // MARK: - outils
@@ -353,7 +406,7 @@ struct HomeView: View {
                 let list = byList[p.id] ?? []
                 HStack(spacing: 0) {
                     NavigationLink(value: HomeRoute.playlist(p.id)) {
-                        PlaylistRow(emoji: p.emoji, name: p.name, detail: countsLine(list.count, list.filter { $0.place != nil }.count), tint: Theme.color(p.hex),
+                        PlaylistRow(emoji: p.emoji, pics: coverSaves(list), name: p.name, detail: countsLine(list.count, list.filter { $0.place != nil }.count), tint: Theme.color(p.hex),
                                     starred: store.library.focus.contains(p.id))
                     }
                     .buttonStyle(PressStyle())
@@ -430,6 +483,8 @@ func playlistText(_ p: Playlist?, _ saves: [Save]) -> String {
 /// Une playlist en ligne : son emoji en tuile, son nom, ses comptes.
 struct PlaylistRow: View {
     let emoji: String
+    /// Les images de la playlist (4 au plus) : sa couverture.
+    var pics: [Save] = []
     let name: String
     let detail: String
     var tint: Color?
@@ -438,7 +493,7 @@ struct PlaylistRow: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            EmojiTile(emoji: emoji, tint: tint)
+            if pics.isEmpty { EmojiTile(emoji: emoji, tint: tint) } else { PlaylistCover(pics: pics, emoji: emoji) }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(name).font(.headline).lineLimit(1)
@@ -460,110 +515,4 @@ struct StartStep {
     let hint: String
     let done: Bool
     let action: (() -> Void)?
-}
-
-/// « Pour bien démarrer » : quatre petits pas, l'anneau avance.
-struct StartChecklist: View {
-    let steps: [StartStep]
-    let dismiss: () -> Void
-
-    var body: some View {
-        let done = steps.filter(\.done).count
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 14) {
-                Gauge(value: Double(done), in: 0...Double(steps.count)) { EmptyView() } currentValueLabel: { Text("\(done)/\(steps.count)").font(.caption) }
-                    .gaugeStyle(.accessoryCircularCapacity).tint(Theme.accent)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(done == steps.count ? tr("Tout est prêt", "All set") : tr("Pour bien démarrer", "Getting started")).font(.headline)
-                    Text(done == steps.count ? tr("Bonnes trouvailles !", "Happy finding!") : tr("Encore \(steps.count - done) petits pas.", "\(steps.count - done) small steps to go."))
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button(action: dismiss) { Image(systemName: "xmark").foregroundStyle(.secondary).frame(width: 32, height: 32) }
-                    .buttonStyle(.plain).accessibilityLabel(tr("Masquer", "Hide"))
-            }
-            if done < steps.count {
-                ForEach(steps.indices, id: \.self) { i in
-                    let st = steps[i]
-                    Button { st.action?() } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: st.done ? "checkmark.circle.fill" : "\(i + 1).circle")
-                                .font(.title2).foregroundStyle(st.done ? .green : .secondary)
-                                .frame(width: 44)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(st.title).font(.subheadline.weight(.semibold)).strikethrough(st.done)
-                                Text(st.hint).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
-                            }
-                            Spacer()
-                        }
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(st.done)
-                }
-            }
-        }
-        .padding(16).card()
-    }
-}
-
-/// « Tu avais gardé ça » : une trouvaille oubliée remise sous les yeux.
-struct RediscoverCard: View {
-    @Environment(Store.self) private var store
-    let save: Save
-    let namespace: Namespace.ID
-    let dismiss: () -> Void
-
-    var body: some View {
-        let p = store.playlist(save.category)
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 14) {
-                Thumb(save: save, emoji: p.emoji, tint: p.hex).frame(width: 76, height: 96).clipShape(.rect(cornerRadius: 14))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(tr("Tu avais gardé ça", "You saved this")).font(.footnote.weight(.bold)).foregroundStyle(Theme.accent)
-                    Text(save.displayTitle).font(.subheadline.weight(.semibold)).lineLimit(2)
-                    Text(tr("Rangé \(ageLabel(save.createdAt))", "Saved \(ageLabel(save.createdAt))") + " · \(p.emoji) \(p.name)")
-                        .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
-                }
-                Spacer(minLength: 0)
-                Button(action: dismiss) { Image(systemName: "xmark").foregroundStyle(.secondary).frame(width: 32, height: 32) }
-                    .buttonStyle(.plain).accessibilityLabel(tr("Pas maintenant", "Not now"))
-            }
-            HStack(spacing: 8) {
-                NavigationLink(value: save.id) { Label(tr("Revoir", "Look again"), systemImage: "arrow.counterclockwise") }
-                    .buttonStyle(.glassProminent)
-                Menu {
-                    ForEach(store.playlists) { other in
-                        Button("\(other.emoji) \(other.name)") { store.move([save.id], to: other.id); dismiss() }
-                    }
-                } label: { Label(tr("Ranger ailleurs", "Move it"), systemImage: "folder") }
-                    .buttonStyle(.glass)
-            }
-        }
-        .padding(14).card()
-        .matchedTransitionSource(id: save.id, in: namespace)
-    }
-}
-
-struct WeekRecapCard: View {
-    let saves: Int
-    let places: Int
-    let top: Playlist?
-    let open: () -> Void
-
-    var body: some View {
-        Button(action: open) {
-            HStack {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(tr("Cette semaine", "This week")).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
-                    Text(countsLine(saves, places)).font(.title3.bold())
-                    if let top { Text(tr("Surtout dans \(top.emoji) \(top.name)", "Mostly in \(top.emoji) \(top.name)")).font(.footnote).foregroundStyle(.secondary) }
-                }
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
-            }
-            .padding(16).card()
-        }
-        .buttonStyle(PressStyle())
-    }
 }

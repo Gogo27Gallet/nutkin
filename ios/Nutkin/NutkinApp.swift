@@ -23,7 +23,7 @@ struct NutkinApp: App {
         .onChange(of: phase) { _, now in
             if now == .active {
                 Analytics.shared.foreground()
-                Task { await store.drainInbox(pro: pro.isPro); await backup.sync(); await WeekendIdeas.schedule(store.library); await store.repairPreviews() }
+                Task { await store.drainInbox(pro: pro.isPro); await backup.sync(); await WeekendIdeas.schedule(store.library); await StreakReminder.schedule(store.library.game); await store.repairPreviews() }
             }
             else if now == .background { store.flush(); Analytics.shared.background() }
         }
@@ -147,6 +147,16 @@ struct MainTabs: View {
         // capture : la feuille de partage telle qu'elle s'ouvre depuis une autre app
         .sheet(isPresented: .constant(Shot.name == "share")) {
             ShareSheet(model: ShareModel(url: Demo.prefix + "partage", text: tr("La nouvelle chanson en live 🎶 #musique #concert", "The new song live 🎶 #music #concert"), snapshot: store.snapshot) { _ in }) { _ in }
+        }
+        .modifier(Moments(calm: !adding && !paywall && store.bottomTaken.isEmpty, showOnMap: { id in store.mapFocus = id; tab = .globe }, paywall: { paywall = true }))
+        // captures : le bilan et les adresses qui tombent
+        .onAppear {
+            if Shot.name == "recap" {
+                store.moment = .recap(store.library.weekStory(Game.week(Date()), atlas: Atlas.bundled))
+            }
+            if Shot.name == "reveal", let video = store.library.saves.first(where: { $0.id == Shot.videoID }) {
+                store.moment = .reveal(video.spots.compactMap(\.place).map { RevealPin(name: $0.name, lat: $0.lat, lon: $0.lon) }, emoji: "🍝", save: video.id)
+            }
         }
         .onChange(of: store.wantsGlobe) { _, wants in
             if wants { tab = .globe; store.wantsGlobe = false }

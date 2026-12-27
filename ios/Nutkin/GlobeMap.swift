@@ -18,6 +18,8 @@ struct GlobeMap: UIViewRepresentable {
     let selected: UUID?
     let flight: Flight
     let emojis: [String: String]
+    /// Pays débloqués, coloriés sur le globe.
+    var countries: [String] = []
     var onDistance: (Double) -> Void
     var onTap: (MapCluster.Group) -> Void
 
@@ -40,6 +42,18 @@ struct GlobeMap: UIViewRepresentable {
     func updateUIView(_ map: MKMapView, context: Context) {
         let c = context.coordinator
         c.parent = self
+        // le monde à débloquer : un voile orange sur les pays où l'on a gardé une adresse
+        if c.painted != countries, let atlas = Atlas.bundled {
+            c.painted = countries
+            map.removeOverlays(map.overlays)
+            for code in countries {
+                let polygons = atlas.rings(code).filter { $0.count >= 4 }.map { ring in
+                    let points = ring.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
+                    return MKPolygon(coordinates: points, count: points.count)
+                }
+                if !polygons.isEmpty { map.addOverlay(MKMultiPolygon(polygons), level: .aboveRoads) }
+            }
+        }
         let wanted = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let current = map.annotations.compactMap { $0 as? PinAnnotation }
         let stale = current.filter { wanted[$0.group.id] != $0.group }
@@ -84,10 +98,20 @@ struct GlobeMap: UIViewRepresentable {
     final class Coordinator: NSObject, MKMapViewDelegate {
         var parent: GlobeMap
         var flown = 0
+        var painted: [String] = []
         private var photos: [String: UIImage] = [:]
         private var loading: Set<String> = []
 
         init(_ parent: GlobeMap) { self.parent = parent }
+
+        func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            guard let shape = overlay as? MKMultiPolygon else { return MKOverlayRenderer(overlay: overlay) }
+            let r = MKMultiPolygonRenderer(multiPolygon: shape)
+            r.fillColor = UIColor(red: 1, green: 0.54, blue: 0.24, alpha: 0.26)
+            r.strokeColor = UIColor(red: 1, green: 0.69, blue: 0.43, alpha: 0.95)
+            r.lineWidth = 1.4
+            return r
+        }
 
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             guard let pin = annotation as? PinAnnotation else { return nil }

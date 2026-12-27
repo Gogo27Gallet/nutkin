@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package app.nutkin.ui.screens
 
 import app.nutkin.core.tr
@@ -146,7 +148,7 @@ fun DetailScreen(id: Long, onBack: () -> Unit, onMap: (Long) -> Unit, onOpenSave
 
     Box(Modifier.fillMaxSize().background(NK.canvas)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 120.dp)) {
-            Box(Modifier.fillMaxWidth().aspectRatio(if (linkLike) 1.45f else 0.95f).clipToBounds()) { Thumbnail(s, Modifier.fillMaxSize().heroEntrance(), col?.emoji, 72.dp) }
+            Box(Modifier.fillMaxWidth().aspectRatio(if (linkLike) 1.45f else 0.95f).clipToBounds()) { Thumbnail(s, if (LocalSharedScope.current != null) Modifier.fillMaxSize().hero(s.id) else Modifier.fillMaxSize().heroEntrance(), col?.emoji, 72.dp) }
             Column(
                 Modifier.offset(y = (-28).dp).clip(NkShapes.sheetTop).background(NK.canvas).padding(horizontal = 20.dp).padding(top = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),

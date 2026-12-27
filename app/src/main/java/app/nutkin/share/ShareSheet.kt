@@ -47,6 +47,8 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 
 private const val CONFIRM_MS = 1_500L
+/** Assez long pour voir la trouvaille arriver dans sa playlist. */
+private const val SAVED_MS = 2_300L
 
 @Composable
 fun ShareSheet(vm: ShareViewModel, onClose: () -> Unit, onPaywall: () -> Unit) {
@@ -54,7 +56,7 @@ fun ShareSheet(vm: ShareViewModel, onClose: () -> Unit, onPaywall: () -> Unit) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     LaunchedEffect(state.phase) {
-        if (state.phase == Phase.Saved || state.phase == Phase.Duplicate) { delay(CONFIRM_MS); onClose() }
+        if (state.phase == Phase.Saved || state.phase == Phase.Duplicate) { delay(if (state.phase == Phase.Saved) SAVED_MS else CONFIRM_MS); onClose() }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -462,7 +464,8 @@ private fun Confirm(title: String, sub: String, state: ShareState) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        if (state.phase == Phase.Saved) FlyToPlaylist(state)
+        else Box(contentAlignment = Alignment.Center) {
             PulseRing(color = NK.green, size = 120.dp)
             Box(
                 Modifier.size(76.dp).graphicsLayerScale(pop.value).clip(NkShapes.pill).background(NK.ink),
@@ -475,6 +478,48 @@ private fun Confirm(title: String, sub: String, state: ShareState) {
         val kept = state.selectedPlaces
         if (app.nutkin.core.Features.PLACES && kept.size > 1) Box(Modifier.enter(420, 10.dp)) { PlaceTag(tr("${kept.size} lieux sur ta carte", "${kept.size} places on your map"), true) }
         else if (app.nutkin.core.Features.PLACES && state.place != null) Box(Modifier.enter(420, 10.dp)) { PlaceTag(state.place.name, state.place.located) }
+    }
+}
+
+/** La trouvaille s'envole vers sa playlist, qui rebondit : « +1 🌰 ». [progress] fige l'instant (captures). */
+@Composable
+internal fun FlyToPlaylist(state: ShareState, progress: Float? = null) {
+    val haptics = app.nutkin.ui.components.rememberHaptics()
+    val fly = remember { androidx.compose.animation.core.Animatable(0f) }
+    val bounce = remember { androidx.compose.animation.core.Animatable(1f) }
+    var landed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(350)
+        haptics.tick()
+        fly.animateTo(1f, androidx.compose.animation.core.tween(620, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        landed = true
+        haptics.success()
+        bounce.snapTo(1.35f)
+        bounce.animateTo(1f, spring(Spring.DampingRatioHighBouncy, Spring.StiffnessMedium))
+    }
+    Box(Modifier.fillMaxWidth().height(170.dp), contentAlignment = Alignment.TopCenter) {
+        app.nutkin.ui.components.StickerTile(
+            state.collection?.emoji ?: "🌰", 88.dp, Modifier.padding(top = 4.dp).graphicsLayerScale(bounce.value),
+        )
+        val p = progress ?: fly.value
+        if (p < 1f) Box(
+            Modifier.padding(top = 76.dp).size(68.dp, 88.dp).graphicsLayer {
+                translationY = -p * 76.dp.toPx()
+                translationX = kotlin.math.sin(p * Math.PI).toFloat() * 46.dp.toPx()
+                rotationZ = -8f + 26f * p
+                val k = 1f - 0.78f * p
+                scaleX = k; scaleY = k
+                alpha = if (p > 0.85f) (1f - p) / 0.15f else 1f
+                shadowElevation = 12.dp.toPx()
+                shape = NkShapes.thumb
+                clip = true
+            }.background(NK.surface),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (state.thumbnailUrl != null) AsyncImage(state.thumbnailUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Text("🎬", style = NkText.title1)
+        }
+        app.nutkin.ui.components.FloatingReward("+1 🌰", landed, Modifier.padding(start = 130.dp, top = 30.dp))
     }
 }
 

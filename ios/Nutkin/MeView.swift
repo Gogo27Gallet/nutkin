@@ -8,7 +8,6 @@ struct MeView: View {
     @Environment(Store.self) private var store
     @Environment(Pro.self) private var pro
     @Environment(Backup.self) private var backup
-    @AppStorage("dailyReminder") private var reminder = false
     @AppStorage("weekendIdeas") private var weekend = false
     @State private var enteringCode = false
     @State private var draftCode = ""
@@ -240,10 +239,7 @@ struct MeView: View {
                 ForEach(badges, id: \.title) { b in badge(b) }
             }
             .padding(.vertical, 6)
-            Toggle(tr("Pioche du jour à 18 h 30", "Daily pick at 6:30 pm"), isOn: Binding(
-                get: { reminder },
-                set: { on in Task { reminder = await store.setDailyReminder(on) } }
-            ))
+            StreakReminderToggle()
             Toggle(isOn: Binding(
                 get: { weekend },
                 set: { on in Task { weekend = await WeekendIdeas.set(on, library: store.library); if weekend { Analytics.shared.feature("weekend_ideas") } } }
@@ -253,6 +249,9 @@ struct MeView: View {
                     Text(tr("Vendredi des adresses à tester, samedi de quoi regarder", "Places to try on Friday, something to watch on Saturday")).font(.caption).foregroundStyle(.secondary)
                 }
             }
+        }
+        Section(tr("Le monde", "The world")) {
+            WorldCard(countries: countries)
         }
         Section(tr("Ton mois", "Your month")) {
             RecapCard(recap: recap).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
@@ -391,6 +390,8 @@ struct MeView: View {
         return real.isEmpty ? store.library.saves : real
     }
 
+    private var countries: [String] { Atlas.bundled.map { store.library.countries($0).sorted() } ?? [] }
+
     // MARK: badges
 
     private struct Badge { let emoji: String; let title: String; let have: Int; let goal: Int }
@@ -479,7 +480,7 @@ struct GameHeader: View {
                 Text(game.level.emoji).font(.largeTitle)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(game.level.name).font(.headline)
-                    Text("\(game.acorns) 🌰").font(.subheadline).foregroundStyle(.secondary)
+                    Text("\(game.acorns) 🌰" + (game.next.map { tr(" · \($0.name) à \($0.threshold)", " · \($0.name) at \($0.threshold)") } ?? "")).font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
                 VStack(spacing: 0) {

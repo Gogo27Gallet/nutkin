@@ -51,6 +51,9 @@ class SettingsViewModel(private val repo: SaveRepository, private val billing: B
         val real = s.filterNot { it.isExample }
         Triple(real.size, real.filter { it.hasPlace }.map { it.placeName.lowercase() }.distinct().size, c.count { it.position != app.nutkin.core.DefaultCollections.INBOX_POSITION })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val saves = repo.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val collections = repo.observeCollections().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val places = repo.observePlaces().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val firstCollection = repo.observeCollections().map { it.firstOrNull() }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val message = MutableStateFlow<String?>(null)
 
@@ -110,6 +113,30 @@ fun SettingsScreen(onPaywall: () -> Unit, onWiped: () -> Unit, onImport: () -> U
         ProfileHeader(vm.name, isPro, { renaming = true }, Modifier.enter(0))
 
         StatsRow(stats, Modifier.enter(50))
+
+        val game by context.container.game.state.collectAsStateWithLifecycle()
+        val saves by vm.saves.collectAsStateWithLifecycle()
+        val collections by vm.collections.collectAsStateWithLifecycle()
+        val places by vm.places.collectAsStateWithLifecycle()
+        val index = remember(collections) { collections.index() }
+        val points = remember(places, saves) { worldPoints(saves, places.map { it.place.saveId to (it.place.lat to it.place.lon) }) }
+        val countries by produceState(emptyList<String>(), points) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { app.nutkin.core.Atlas.default?.unlocked(points)?.sorted().orEmpty() }
+        }
+        Group(tr("Ta série", "Your streak"), Modifier.enter(70)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                StreakHeader(game)
+                BadgeGrid(saves, index, stats?.second ?: 0, game)
+                StreakReminderRow()
+            }
+        }
+        WorldCard(countries, null, Modifier.enter(75))
+        if (saves.isNotEmpty()) Group(tr("Ton mois", "Your month"), Modifier.enter(78)) {
+            MonthRecapCard(saves, index, stats?.second ?: 0, { text ->
+                app.nutkin.data.Analytics.feature("recap_share")
+                runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)) }
+            })
+        }
 
         if (!isPro) ProCard(count, onPaywall, Modifier.enter(80))
         else NkCard(Modifier.fillMaxWidth().enter(80), tone = NK.accentSoft) {

@@ -37,6 +37,8 @@ import app.nutkin.data.SaveEntity
 import app.nutkin.data.SaveRepository
 import app.nutkin.ui.*
 import app.nutkin.ui.components.*
+import app.nutkin.ui.Overlay
+import app.nutkin.ui.Overlays
 import app.nutkin.ui.places.PlaceUi
 import app.nutkin.ui.places.rememberSaveFlags
 import app.nutkin.ui.theme.NK
@@ -147,19 +149,47 @@ fun HomeScreen(
     }
 
     val steps = listOf(
+        StartStep(tr("Créer ta réserve", "Set up your stash"), tr("Fait.", "Done."), true, null),
         StartStep(tr("Découvrir Nutkin", "Discover Nutkin"), tr("Fait : tu connais le geste.", "Done: you know the move."), true, null),
         StartStep(tr("Partage ta première vidéo", "Share your first video"), tr("Partager, puis Nutkin, depuis TikTok, Insta ou YouTube", "Share, then Nutkin, from TikTok, Insta or YouTube"), real.isNotEmpty()) { showHow = true },
         StartStep(tr("Essaie la carte", "Try the map"), tr("Tes lieux sur une vraie carte, jusqu'à la rue", "Your places on a real map, down to the street"), ui.mapVisited) { onMap(null) },
         StartStep(tr("Crée une playlist", "Create a playlist"), tr("Un voyage, un menu, un projet", "A trip, a menu, a project"), state.collections.any(::isUserPlaylist)) { creating = true },
     )
     val showChecklist = state.loaded && !ui.checklistDismissed
+    val game by LocalContext.current.container.game.state.collectAsStateWithLifecycle()
+    val gameStore = LocalContext.current.container.game
+    // le coffre du jour : la même trouvaille toute la journée, qu'il soit ouvert ou non
+    // la couverture de chaque playlist : ses propres images (y compris les trouvailles rangées « aussi » dedans)
+    val covers = remember(saves, state.collections) {
+        state.collections.associate { c -> c.id to coverSaves(saves.filter { it.collectionId == c.id || c.uid in it.alsoUids }) }
+    }
     val rediscover = remember(saves, ui.rediscoverPick) { pickRediscovery(saves, ui) }
     LaunchedEffect(rediscover?.id) {
         val r = rediscover ?: return@LaunchedEffect
         val today = (System.currentTimeMillis() / DAY_MS).toString()
         if (!ui.rediscoverPick.startsWith("$today:")) ui.rediscoverPick = "$today:${r.id}"
     }
-    val recap = remember(saves, index) { weekRecap(saves, index) }
+    val recapKey = app.nutkin.core.Game.recapKey()
+    val story = remember(saves, index, places, recapKey) {
+        recapKey?.let { key ->
+            val points = places.filter { it.located }.groupBy({ it.saveId }, { it.lat!! to it.lon!! })
+            weekStory(key, real, points, index, app.nutkin.core.Atlas.default)
+        }?.takeIf { it.saves.size >= 2 }
+    }
+    var streakOpen by remember { mutableStateOf(false) }
+    // « 5 adresses trouvées ! » : une vidéo récente à plusieurs lieux, fêtée une seule fois
+    LaunchedEffect(places, real.size) {
+        if (!state.loaded || Overlays.current != null) return@LaunchedEffect
+        val fresh = real.filter { System.currentTimeMillis() - it.createdAt < 2 * DAY_MS && it.id.toString() !in ui.revealed }
+        for (s in fresh) {
+            val mine = places.filter { it.saveId == s.id }
+            val located = mine.filter { it.located }
+            if (located.size < 2 || mine.any { it.locating }) continue
+            ui.revealed = (ui.revealed + s.id.toString()).takeLast(100)
+            Overlays.current = Overlay.Reveal(located.map { RevealPin(it.name, it.lat!!, it.lon!!) }, index[s.collectionId]?.emoji ?: "📍", s.id)
+            break
+        }
+    }
     val lists = when (order) {
         // la playlist qui vient de recevoir quelque chose en haut ; les vides ensuite, dans l'ordre de la bibliothèque
         ListOrder.Recent -> {
@@ -190,6 +220,7 @@ fun HomeScreen(
                             style = NkText.body, color = NK.muted,
                         )
                     }
+                    FlameChip(game.currentStreak(), { streakOpen = true }, Modifier.padding(end = 8.dp))
                     Box(
                         Modifier.size(48.dp).clip(NkShapes.pill).background(NK.surface).clickable(role = Role.Button, onClick = onSearch)
                             .semantics { contentDescription = tr("Chercher", "Search") },
@@ -203,23 +234,40 @@ fun HomeScreen(
                 NoticeCard(tr("Les exemples sont partis : place à tes vraies trouvailles.", "The examples are gone: make room for your real finds."), { vm.examplesCleared.value = false }, Modifier.padding(horizontal = 20.dp).animateItem())
             }
             val importBusy = importState.phase != app.nutkin.data.Importer.Phase.IDLE
-            if (state.loaded && (importBusy || !importHidden)) item(key = "import") {
-                ImportHomeCard(importState, onImport, { importHidden = true; prefs.importCardHidden = true }, Modifier.padding(horizontal = 20.dp).animateItem().enter(140, 14.dp))
+            val chest = rediscover?.takeIf { real.isNotEmpty() }
+            val challengeOpen = app.nutkin.core.Game.isWeekend() && !game.challengeDone() && real.any { it.hasPlace && !it.done }
+            val hero = when {
+                !state.loaded -> null
+                importBusy -> "import"
+                story != null && game.recapReady() -> "story"
+                chest != null && game.chestReady() -> "chest"
+                challengeOpen || (game.challengeDone() && app.nutkin.core.Game.isWeekend()) -> "challenge"
+                chest != null -> "chest"
+                real.isEmpty() && !importHidden -> "import"
+                else -> null
             }
-            if (showChecklist) item(key = "checklist") {
-                StartChecklistCard(steps, { ui.checklistDismissed = true }, Modifier.padding(horizontal = 20.dp).animateItem().enter(160, 14.dp))
+            if (hero != null) item(key = "hero-$hero") {
+                val m = Modifier.padding(horizontal = 20.dp).animateItem().enter(140, 16.dp)
+                when (hero) {
+                    "import" -> ImportHomeCard(importState, onImport, { importHidden = true; prefs.importCardHidden = true }, m)
+                    "story" -> StoryCard({ Overlays.current = Overlay.Recap(story!!) }, m)
+                    "chest" -> ChestCard(
+                        chest!!, index[chest.collectionId]?.emoji ?: "🌰", opened = !game.chestReady(),
+                        onOpenChest = {
+                            gameStore.update { it.openChest() }
+                            ui.rediscovered = (ui.rediscovered.filterNot { it == chest.id.toString() } + chest.id.toString()).takeLast(200)
+                            app.nutkin.data.Analytics.feature("chest")
+                        },
+                        onSee = { onOpen(chest.id) }, modifier = m,
+                    )
+                    else -> ChallengeCard(game.challengeDone(), { onTool(HomeTool.Todo) }, m)
+                }
             }
-            if (rediscover != null) item(key = "rediscover") {
-                RediscoverCard(
-                    rediscover, index,
-                    onReview = { markRediscovered(ui, rediscover.id); onOpen(rediscover.id) },
-                    onMove = { markRediscovered(ui, rediscover.id); actions.open(rediscover, SaveActionsState.Mode.Collection) },
-                    onDismiss = { markRediscovered(ui, rediscover.id) },
-                    modifier = Modifier.padding(horizontal = 20.dp).animateItem().enter(170, 14.dp),
-                )
-            }
-            if (recap != null && !showChecklist) item(key = "recap") {
-                WeekRecapCard(recap, onAll, Modifier.padding(horizontal = 20.dp).animateItem().enter(180, 14.dp))
+            // départ déjà lancé : une fine barre, pas un bloc de plus
+            val doneSteps = steps.count { it.done }
+            if (showChecklist && doneSteps < steps.size) item(key = "start") {
+                val next = steps.first { !it.done }
+                StartProgress(doneSteps, steps.size, next.title, { next.onClick?.invoke() }, { ui.checklistDismissed = true }, Modifier.padding(horizontal = 20.dp).animateItem().enter(180, 14.dp))
             }
 
             // envies : les outils en pilules orangées
@@ -279,6 +327,7 @@ fun HomeScreen(
                             c.emoji, c.name, countsLine(c.count, placesBySave[c.id]?.size ?: 0), { onCollection(c.id) },
                             Modifier.animateItem().enter(420 + lists.indexOf(c).coerceAtMost(8) * 50, 14.dp), onMenu = { menuFor = c },
                             menuLabel = tr("Options de ${c.name}", "Options for ${c.name}"),
+                            leading = covers[c.id]?.takeIf { it.isNotEmpty() }?.let { pics -> { PlaylistCover(pics, c.emoji, 64.dp) } },
                         )
                     }
                     item {
@@ -355,6 +404,7 @@ fun HomeScreen(
     deleting?.let { c ->
         ConfirmSheet(tr("Supprimer « ${c.name} » ?", "Delete “${c.name}”?"), tr("Tes trouvailles ne sont pas supprimées : elles passent dans « En vrac ».", "Your finds aren't deleted: they move to “Unsorted”."), tr("Supprimer", "Delete"), { vm.deleteCollection(c.id); deleting = null }, { deleting = null })
     }
+    if (streakOpen) StreakSheet { streakOpen = false }
     if (showHow) HowToSheet(state.collections.firstOrNull(), onAdd = { showHow = false; onAdd() }, onDismiss = { showHow = false })
     sharing?.let { id -> PlaylistShareSheet(id, onDismiss = { sharing = null }) }
 }

@@ -4,12 +4,14 @@ import Foundation
 /// On récompense surtout le fait d'utiliser ce qu'on a gardé (« fait »), pas seulement d'entasser.
 public struct Game: Codable, Sendable, Equatable {
     public enum Action: Sendable {
-        case saved, done, sorted
+        case saved, done, sorted, chest, challenge
         var points: Int {
             switch self {
             case .saved: return 1
             case .sorted: return 1
             case .done: return 5
+            case .chest: return 2
+            case .challenge: return 20
             }
         }
     }
@@ -21,6 +23,12 @@ public struct Game: Codable, Sendable, Equatable {
     /// Une « série gelée » par semaine : un jour raté ne casse pas la série.
     public var freezes = 1
     public var lastFreezeWeek: Int?
+    /// Jour du dernier coffre ouvert, semaines du dernier défi réussi et du dernier bilan vu, niveau déjà fêté.
+    /// Facultatifs : les sauvegardes d'avant s'ouvrent toujours.
+    public var chestDay: Int?
+    public var challengeWeek: Int?
+    public var recapWeek: Int?
+    public var seenLevel: Int?
 
     public init() {}
 

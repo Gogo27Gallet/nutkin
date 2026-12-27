@@ -22,6 +22,11 @@ struct OnboardingView: View {
     @State private var own: [OwnGoal] = []
     @State private var paywall = false
     @State private var notifications = WeekendIdeas.on
+    @State private var trying = false
+    @State private var link = ""
+    @State private var looking = false
+    @State private var linkProblem = false
+    @State private var win: UUID?
 
     private let last = 8
 
@@ -208,12 +213,106 @@ struct OnboardingView: View {
         return (d.emoji, d.name, d.key)
     }
 
-    private var gesturePage: some View {
-        scaffold(tr("Continuer", "Continue"), { go(6) }) {
-            heading(tr("Partage, c'est rangé", "Share, and it's sorted"),
-                    tr("Dans n'importe quelle app : Partager, Nutkin. La playlist est proposée toute seule, tu la touches et c'est rangé.", "In any app: Share, Nutkin. The playlist is suggested for you, tap it and it's saved."))
-            ShareDemoView(emoji: firstPlaylist.emoji, playlist: firstPlaylist.name, key: firstPlaylist.key)
-                .frame(maxWidth: .infinity).appear(3, scrolls: false)
+    @ViewBuilder private var gesturePage: some View {
+        if trying || win != nil { tryPage }
+        else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    heading(tr("Partage, c'est rangé", "Share, and it's sorted"),
+                            tr("Dans n'importe quelle app : Partager, Nutkin. La playlist est proposée toute seule, tu la touches et c'est rangé.", "In any app: Share, Nutkin. The playlist is suggested for you, tap it and it's saved."))
+                    ShareDemoView(emoji: firstPlaylist.emoji, playlist: firstPlaylist.name, key: firstPlaylist.key)
+                        .frame(maxWidth: .infinity).appear(3, scrolls: false)
+                }
+                .padding(.horizontal, 20).padding(.vertical, 16)
+            }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 0) {
+                    PrimaryButton(tr("Essayer avec une vraie vidéo", "Try it with a real video")) { withAnimation(.smooth) { trying = true } }
+                    later(tr("Plus tard", "Later"))
+                }
+            }
+        }
+    }
+
+    private func later(_ label: String) -> some View {
+        Button(label) { go(6) }.font(.headline).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 44).buttonStyle(PressStyle())
+    }
+
+    /// La première victoire en moins d'une minute : coller un lien et voir ce que Nutkin en tire.
+    private var tryPage: some View {
+        let save = win.flatMap { id in store.library.saves.first { $0.id == id } }
+        let done = save != nil && !looking
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if let save, done {
+                    heading(tr("C'est rangé !", "Saved!"), tr("Voilà ce que ça donne, et ça prend deux secondes depuis n'importe quelle app.", "That's how it looks, and it takes two seconds from any app."))
+                    winCard(save)
+                } else {
+                    heading(tr("Colle une vidéo", "Paste a video"), tr("Dans TikTok, Insta ou YouTube : Partager, puis Copier le lien. Reviens et colle-le ici.", "In TikTok, Insta or YouTube: Share, then Copy link. Come back and paste it here."))
+                    TextField("https://…", text: $link)
+                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .padding(16).background(Theme.card, in: .rect(cornerRadius: 18))
+                        .accessibilityLabel(tr("Lien de la vidéo", "Video link"))
+                        .onSubmit { tryLink() }
+                    if looking { ProgressView().frame(maxWidth: .infinity).padding(.top, 8) }
+                    if linkProblem {
+                        Text(tr("Je ne trouve pas de lien. Copie celui d'une vidéo TikTok, Insta ou YouTube.", "I can't find a link. Copy one from a TikTok, Insta or YouTube video."))
+                            .font(.footnote).foregroundStyle(.red)
+                    }
+                }
+            }
+            .padding(.horizontal, 20).padding(.vertical, 16)
+        }
+        .scrollDismissesKeyboard(.immediately)
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 0) {
+                PrimaryButton(done ? tr("Continuer", "Continue") : looking ? tr("Je regarde ta vidéo…", "Looking at your video…") : link.isEmpty ? tr("Coller le lien", "Paste the link") : tr("Ranger", "Save it"), enabled: !looking) {
+                    if done { go(6); return }
+                    if link.isEmpty { link = (UIPasteboard.general.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+                    if !link.isEmpty { tryLink() }
+                }
+                if !done { later(tr("Passer", "Skip")) }
+            }
+        }
+        .overlay { if done, let save { WinBurst().id(save.id) } }
+        .sensoryFeedback(.success, trigger: done)
+    }
+
+    private func winCard(_ save: Save) -> some View {
+        let p = store.playlist(save.category)
+        let places = save.spots.isEmpty ? (save.place.map { [$0.name] } ?? []) : save.spots.map(\.name)
+        return VStack(alignment: .leading, spacing: 10) {
+            Thumb(save: save, emoji: p.emoji, tint: p.hex).frame(maxWidth: .infinity).frame(height: 190).clipShape(.rect(cornerRadius: 14))
+            Text(save.displayTitle).font(.headline).lineLimit(2)
+            Text(tr("Dans \(p.emoji) \(p.name)", "In \(p.emoji) \(p.name)")).font(.subheadline.weight(.bold)).foregroundStyle(Theme.accent).appear(3, scrolls: false)
+            ForEach(Array(places.prefix(5).enumerated()), id: \.offset) { i, name in
+                Text("📍 \(name)").appear(i + 5, scrolls: false)
+            }
+            Text("+1 🌰").font(.title3.bold()).foregroundStyle(Theme.accent).appear(8, scrolls: false)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14).card()
+        .appear(1, scrolls: false)
+    }
+
+    private func tryLink() {
+        guard !looking else { return }
+        hideKeyboard()
+        linkProblem = false
+        store.start(goals: goals, custom: own.map { ($0.emoji, $0.name) })
+        var id: UUID?
+        switch store.add(link: link, pro: true) {
+        case .added(let i), .duplicate(let i): id = i
+        default: linkProblem = true
+        }
+        guard let id else { return }
+        looking = true
+        win = id
+        Task {
+            // le temps de l'aperçu et des lieux, sans faire attendre plus de 12 secondes
+            for _ in 0..<60 where store.enriching.contains(id) { try? await Task.sleep(for: .milliseconds(200)) }
+            looking = false
+            Analytics.shared.feature("first_win")
         }
     }
 
@@ -528,5 +627,13 @@ struct ThemeChoice: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// Les confettis de la première victoire.
+private struct WinBurst: View {
+    @State private var t = 0.0
+    var body: some View {
+        Confetti(progress: t, count: 60).onAppear { withAnimation(.linear(duration: 2)) { t = 1 } }
     }
 }

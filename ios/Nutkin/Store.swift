@@ -6,7 +6,19 @@ import UserNotifications
 @MainActor
 @Observable
 final class Store {
-    private(set) var library: Library { didSet { persist() } }
+    private(set) var library: Library {
+        didSet {
+            persist()
+            // la série a bougé : le rappel du soir est recalé
+            if library.game != oldValue.game { let game = library.game; Task { await StreakReminder.schedule(game) } }
+        }
+    }
+    /// Bilan ou adresses qui tombent, à montrer en plein écran.
+    var moment: Moment?
+    /// Vidéos dont les lieux sont en train d'être situés : on les fête une fois tous posés.
+    private(set) var locating: Set<UUID> = []
+    /// Liens collés dont l'aperçu et les lieux arrivent encore.
+    private(set) var enriching: Set<UUID> = []
     var onboarded: Bool { didSet { UserDefaults.standard.set(onboarded, forKey: "onboarded") } }
     var firstName: String { didSet { UserDefaults.standard.set(firstName, forKey: "firstName") } }
     /// « fr », « en » ou nil (comme le téléphone).
@@ -30,6 +42,8 @@ final class Store {
     var bottomTaken: Set<UUID> = []
     /// « Voir sur le globe » depuis la démo.
     var wantsGlobe = false
+    /// La trouvaille que le globe doit montrer (« Les voir sur la carte »).
+    var mapFocus: UUID?
     /// La clé de l'IA (collée dans « Moi ») et ce qui ne va pas, le cas échéant.
     var aiKey: String { didSet { Shared.aiKey = aiKey; aiProblem = "" } }
     private(set) var aiProblem = ""
@@ -160,7 +174,8 @@ final class Store {
             library = lib
             Analytics.shared.feature("add_link")
             Analytics.shared.log("save_added", ["platform": .text(save.platform.rawValue), "via": .text("add")])
-            Task { await enrich(id, sort: playlist == nil) }
+            enriching.insert(id)
+            Task { await enrich(id, sort: playlist == nil); enriching.remove(id) }
         case .limit: limitHit = true
         case .duplicate: break
         }
@@ -217,6 +232,8 @@ final class Store {
 
     @discardableResult
     private func analyze(_ id: UUID, poi: Place? = nil) async -> Int {
+        locating.insert(id)
+        defer { locating.remove(id) }
         let added = await extract(id, poi: poi)
         await locate(id)
         return added
@@ -425,6 +442,9 @@ final class Store {
 
     func markShown(_ id: UUID) { library.update(id) { $0.lastShownAt = Date() } }
     func earnSorted() { library.game.earn(.sorted) }
+    func openChest() { if library.game.openChest() { Analytics.shared.feature("chest") } }
+    func seeRecap() { library.game.seeRecap() }
+    func acknowledgeLevel() { library.game.acknowledgeLevel() }
 
     // MARK: - exemples
 
@@ -462,20 +482,6 @@ final class Store {
         library = Library()
         firstName = ""
         onboarded = false
-    }
-
-    // MARK: - rappel quotidien
-
-    func setDailyReminder(_ on: Bool) async -> Bool {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: ["daily"])
-        guard on, (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return false }
-        let content = UNMutableNotificationContent()
-        content.title = tr("Ta pioche du jour 🌰", "Today's pick 🌰")
-        content.body = tr("Une trouvaille que tu avais oubliée t'attend.", "A find you had forgotten is waiting.")
-        let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 18, minute: 30), repeats: true)
-        try? await center.add(UNNotificationRequest(identifier: "daily", content: content, trigger: trigger))
-        return true
     }
 }
 

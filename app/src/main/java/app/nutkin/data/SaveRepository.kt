@@ -168,6 +168,8 @@ class SaveRepository(
     val aiAvailable: Boolean get() = ai != null
     /** Faux avec la clé directe (test) : pas besoin de compte pour utiliser l'IA. */
     var aiNeedsAccount: Boolean = true
+    /** Noisettes et série (absent dans les tests unitaires de la base). */
+    var game: GameStore? = null
     private val aiCache = object : LinkedHashMap<String, app.nutkin.core.ai.AiResult?>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, app.nutkin.core.ai.AiResult?>?) = size > 32
     }
@@ -311,6 +313,7 @@ class SaveRepository(
         // ce que l'analyse a trouvé, jamais quoi : des nombres et des oui / non
         Analytics.log("save_analyzed", "platform" to draft.platform.name, "places" to list.size, "speech" to draft.transcript.isNotBlank(), "music" to draft.music.isNotBlank())
         if (draft.metaStatus != MetaStatus.DONE || draft.thumbnailUrl != null || needsPlace) scheduleEnrich(id)
+        if (!draft.url.startsWith(app.nutkin.ui.Examples.PREFIX)) game?.earn(app.nutkin.core.Game.Action.SAVED)
         onChanged()
         return SaveOutcome.Saved(id)
     }
@@ -521,7 +524,16 @@ class SaveRepository(
     }
 
     suspend fun setFavorite(id: Long, value: Boolean) { saves.setFavorite(id, value); onChanged() }
-    suspend fun setDone(id: Long, value: Boolean) { saves.setDone(id, value); onChanged() }
+    /** « Fait » : des noisettes la première fois, et le défi du week-end pour une adresse. */
+    suspend fun setDone(id: Long, value: Boolean) {
+        val before = saves.get(id)
+        saves.setDone(id, value)
+        if (value && before != null && !before.done && !before.url.startsWith(app.nutkin.ui.Examples.PREFIX)) {
+            game?.earn(app.nutkin.core.Game.Action.DONE)
+            if (before.hasPlace || places.getOf(id).isNotEmpty()) game?.update { it.completeChallenge() }
+        }
+        onChanged()
+    }
     fun observeFavorites(): Flow<List<SaveEntity>> = saves.observeFavorites()
     fun observeDone(): Flow<List<SaveEntity>> = saves.observeDone()
 
@@ -770,7 +782,7 @@ class SaveRepository(
             if (outcome is SaveOutcome.Saved) {
                 added++
                 if (o.optBoolean("favorite")) setFavorite(outcome.id, true)
-                if (o.optBoolean("done")) setDone(outcome.id, true)
+                if (o.optBoolean("done")) saves.setDone(outcome.id, true)
                 o.optJSONArray("also")?.let { a -> (0 until a.length()).mapNotNull { uidMap[a.optString(it)] }.forEach { setAlso(outcome.id, it, true) } }
             }
         }
@@ -782,6 +794,7 @@ class SaveRepository(
         db.clearAllTables()
         File(context.filesDir, "thumbs").deleteRecursively()
         prefs.clear()
+        game?.clear()
     }
 
     companion object {

@@ -62,6 +62,13 @@ class UiPrefs private constructor(val app: Context) {
     var coachSwipeSeen by Flag("coach_swipe")
     /** Étapes déjà fêtées : « 1 », « 5 », « 10 », « 25 », « map ». */
     var celebrated by Words("celebrated")
+    /** Vidéos à plusieurs lieux dont les épingles sont déjà tombées. */
+    var revealed by Words("revealed")
+    /** Dernière fois que Nutkin Pro a été proposé après une réussite (ms). */
+    var proNudgeAt: String
+        get() = proNudgeState.value
+        set(v) { proNudgeState.value = v; sp.edit().putString("pro_nudge", v).apply() }
+    private val proNudgeState = mutableStateOf(sp.getString("pro_nudge", "").orEmpty())
     var recentSearches by Words("recent_searches")
     /** Trouvailles déjà resurgies (« Tu avais gardé ça »), pour ne pas reproposer la même. */
     var rediscovered by Words("rediscovered")

@@ -226,8 +226,8 @@ fun CleanScreen(collectionId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) 
     LaunchedEffect(saves != null) { if (saves != null && total == 0) total = items.size }
     var sorted by remember { mutableIntStateOf(0) }
 
-    fun keep(c: CleanItem) { haptics.tick(); ui.cleanKept = ui.cleanKept + c.save.id.toString(); sorted++ }
-    fun drop(c: CleanItem) { haptics.success(); UndoDeletes.delete(repo, c.save); sorted++ }
+    fun keep(c: CleanItem) { haptics.tick(); ui.cleanKept = ui.cleanKept + c.save.id.toString(); sorted++; context.container.game.earn(app.nutkin.core.Game.Action.SORTED) }
+    fun drop(c: CleanItem) { haptics.success(); UndoDeletes.delete(repo, c.save); sorted++; context.container.game.earn(app.nutkin.core.Game.Action.SORTED) }
 
     Box(Modifier.fillMaxSize().background(NK.canvas)) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {

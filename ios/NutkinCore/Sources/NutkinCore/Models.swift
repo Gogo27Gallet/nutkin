@@ -313,7 +313,11 @@ public struct Library: Codable, Sendable {
         guard let i = saves.firstIndex(where: { $0.id == id }) else { return }
         if saves[i].doneAt == nil {
             saves[i].doneAt = now
-            if !saves[i].isExample { game.earn(.done, now: now) }
+            if !saves[i].isExample {
+                game.earn(.done, now: now)
+                // une adresse testée le week-end : le défi est réussi
+                if !saves[i].placed.isEmpty { game.completeChallenge(now) }
+            }
         } else {
             saves[i].doneAt = nil
         }

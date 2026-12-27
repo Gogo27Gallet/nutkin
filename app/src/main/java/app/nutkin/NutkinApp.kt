@@ -4,6 +4,7 @@ import app.nutkin.core.Veil
 import android.app.Application
 import app.nutkin.billing.BillingManager
 import app.nutkin.core.MetadataFetcher
+import app.nutkin.data.GameStore
 import app.nutkin.data.Connectors
 import app.nutkin.data.Backup
 import app.nutkin.data.Importer
@@ -26,7 +27,8 @@ class AppContainer(app: Application) {
     val db = NutkinDb.build(app)
     private val http = MetadataFetcher.defaultClient()
     val fetcher = MetadataFetcher(http)
-    val repository = SaveRepository(app, db, prefs, http)
+    val game = GameStore(app)
+    val repository = SaveRepository(app, db, prefs, http).also { it.game = game }
     val billing = BillingManager(app, prefs)
     val linkSaver = LinkSaver(repository, fetcher)
     val importer = Importer(app, repository, linkSaver, prefs, CoroutineScope(SupervisorJob() + Dispatchers.Default))
@@ -57,6 +59,7 @@ class NutkinApp : Application() {
         super.onCreate()
         app.nutkin.core.Lang.apply(app.nutkin.ui.UiPrefs.get(this).language)
         app.nutkin.core.Gazetteer.loader = { assets.open("places.tsv").bufferedReader().use { it.readText() } }
+        app.nutkin.core.Atlas.loader = { assets.open("countries.tsv").bufferedReader().use { it.readText() } }
         container = AppContainer(this)
         startStats()
         container.billing.start()

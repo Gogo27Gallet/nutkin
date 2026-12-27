@@ -167,7 +167,7 @@ fun SaveCard(
             .then(if (selected != null) Modifier.semantics { this.selected = selected } else Modifier),
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(aspect).graphicsLayer { scaleX = inset; scaleY = inset }.clip(NkShapes.card)
+        Box(Modifier.fillMaxWidth().aspectRatio(aspect).graphicsLayer { scaleX = inset; scaleY = inset }.hero(save.id).clip(NkShapes.card)
             .then(if (selected == true) Modifier.border(3.dp, NK.accent, NkShapes.card) else Modifier)) {
             Thumbnail(save, Modifier.fillMaxSize(), col?.emoji, 40.dp)
             if (selected != null) SelectionDot(selected, Modifier.align(Alignment.BottomEnd).padding(10.dp))

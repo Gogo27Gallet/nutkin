@@ -155,10 +155,19 @@ struct ShareSheet: View {
             switch model.phase {
             case .ready: ready
             case .saved:
-                confirm(model.selectedPlaylist.emoji, tr("Rangé", "Saved"), tr("dans \(model.selectedPlaylist.name)", "in \(model.selectedPlaylist.name)"))
+                VStack(spacing: 12) {
+                    Spacer()
+                    FlyToPlaylist(emoji: model.selectedPlaylist.emoji, thumbnail: model.thumbnail)
+                    Text(tr("Rangé", "Saved")).serifTitle()
+                    Text(tr("dans \(model.selectedPlaylist.name)", "in \(model.selectedPlaylist.name)")).foregroundStyle(.secondary)
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity)
+                .padding(24)
                     .task {
                         await Suggestions.donate(model.selectedPlaylist)
-                        try? await Task.sleep(for: .seconds(model.opensApp ? 0.6 : 1.1))
+                        // assez long pour voir la trouvaille arriver dans sa playlist
+                        try? await Task.sleep(for: .seconds(model.opensApp ? 1.6 : 2.3))
                         close(true)
                     }
             case .limit: confirm("🌰", tr("Tes 30 places gratuites sont prises", "Your 30 free spots are taken"), tr("Ouvre Nutkin pour passer à Pro.", "Open Nutkin to go Pro."))
@@ -290,11 +299,73 @@ struct ShareSheet: View {
             Text(title).serifTitle().multilineTextAlignment(.center)
             Text(subtitle).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Spacer()
-            if model.phase != .saved {
-                PrimaryButton("OK") { close(false) }
-            }
+            PrimaryButton("OK") { close(false) }
         }
         .padding(24)
+    }
+}
+
+/// La trouvaille s'envole vers sa playlist, qui rebondit : « +1 🌰 ».
+private struct FlyToPlaylist: View {
+    let emoji: String
+    let thumbnail: String?
+    @State private var fly = 0.0
+    @State private var bounce = 1.0
+    @State private var landed = false
+    @State private var started = false
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Text(emoji).font(.system(size: 46)).frame(width: 88, height: 88)
+                .background(Theme.card, in: .rect(cornerRadius: 26))
+                .scaleEffect(bounce).padding(.top, 4)
+            Color.clear.frame(width: 68, height: 88).modifier(Flight(progress: fly, card: card))
+                .padding(.top, 76)
+            Text("+1 🌰").font(.title2.weight(.heavy)).foregroundStyle(Theme.accent)
+                .offset(x: 66, y: landed ? 4 : 34).opacity(landed ? 1 : 0)
+        }
+        .frame(height: 170)
+        .sensoryFeedback(.impact, trigger: started)
+        .sensoryFeedback(.success, trigger: landed)
+        .task {
+            try? await Task.sleep(for: .milliseconds(350))
+            started = true
+            withAnimation(.easeInOut(duration: 0.62)) { fly = 1 }
+            try? await Task.sleep(for: .milliseconds(620))
+            bounce = 1.35
+            withAnimation(.spring(duration: 0.5, bounce: 0.6)) { bounce = 1 }
+            withAnimation(.easeOut(duration: 0.4)) { landed = true }
+        }
+    }
+
+    private var card: some View {
+        ZStack {
+            Theme.card
+            if let t = thumbnail, let u = URL(string: t) {
+                AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { Text("🎬").font(.title) }
+            } else {
+                Text("🎬").font(.title)
+            }
+        }
+        .frame(width: 68, height: 88).clipShape(.rect(cornerRadius: 14))
+        .shadow(color: .black.opacity(0.25), radius: 10, y: 5)
+    }
+
+    /// La trajectoire en arc, image par image.
+    private struct Flight<Card: View>: ViewModifier, Animatable {
+        var progress: Double
+        let card: Card
+        var animatableData: Double { get { progress } set { progress = newValue } }
+
+        func body(content: Content) -> some View {
+            content.overlay {
+                card
+                    .scaleEffect(1 - 0.78 * progress)
+                    .rotationEffect(.degrees(-8 + 26 * progress))
+                    .offset(x: sin(progress * .pi) * 46, y: -progress * 76)
+                    .opacity(progress >= 1 ? 0 : progress > 0.85 ? (1 - progress) / 0.15 : 1)
+            }
+        }
     }
 }
 

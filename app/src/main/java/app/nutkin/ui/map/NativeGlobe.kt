@@ -59,6 +59,7 @@ import com.mapbox.maps.extension.style.sources.addSource
 import com.mapbox.maps.extension.style.sources.generated.GeoJsonSource
 import com.mapbox.maps.extension.style.sources.generated.geoJsonSource
 import com.mapbox.maps.extension.style.sources.getSourceAs
+import com.mapbox.maps.extension.style.layers.generated.fillLayer
 import com.mapbox.maps.extension.localization.localizeLabels
 import com.mapbox.maps.plugin.animation.MapAnimationOptions
 import com.mapbox.maps.plugin.animation.easeTo
@@ -99,6 +100,7 @@ object NativeGlobe {
 
     internal const val SRC = "nk-places"
     internal const val SRC_ROUTE = "nk-route"
+    internal const val SRC_WORLD = "nk-world"
     internal const val SRC_ME = "nk-me"
     internal const val L_PINS = "nk-pins"
     internal const val L_CLUSTER = "nk-cluster-photo"
@@ -186,6 +188,7 @@ internal class GlobeState(private val context: Context) {
     private var spinning = false
     private var bottomPad = 0.0
     private var pins: List<MapPin> = emptyList()
+    private var world: List<List<Pair<Double, Double>>> = emptyList()
     private var selected: String? = null
     private val images = HashMap<String, String>()   // clé d'épingle → id d'image déjà ajoutée
     private val density = context.resources.displayMetrics.density
@@ -255,6 +258,10 @@ internal class GlobeState(private val context: Context) {
                 clusterProperty("ci", Expression.max(Expression.accumulated(), Expression.get("ci")), Expression.get("r"))
             })
             style.addSource(geoJsonSource(NativeGlobe.SRC_ROUTE) { featureCollection(FeatureCollection.fromFeatures(emptyList())) })
+            // les pays débloqués : un voile orange et leur contour, sous tout le reste
+            style.addSource(geoJsonSource(NativeGlobe.SRC_WORLD) { featureCollection(worldFeatures(world)) })
+            style.addLayer(fillLayer("nk-world-fill", NativeGlobe.SRC_WORLD) { fillColor(Color.rgb(255, 138, 61)); fillOpacity(0.26) })
+            style.addLayer(lineLayer("nk-world-line", NativeGlobe.SRC_WORLD) { lineColor(Color.rgb(255, 176, 110)); lineWidth(1.4); lineOpacity(0.95) })
             style.addSource(geoJsonSource(NativeGlobe.SRC_ME) { featureCollection(FeatureCollection.fromFeatures(emptyList())) })
             style.addLayer(lineLayer(NativeGlobe.L_ROUTE, NativeGlobe.SRC_ROUTE) {
                 lineColor(Color.WHITE); lineWidth(3.0); lineDasharray(listOf(1.2, 1.6)); lineCap(LineCap.ROUND); lineOpacity(0.9)
@@ -287,6 +294,10 @@ internal class GlobeState(private val context: Context) {
     }
 
     private val scope = kotlinx.coroutines.MainScope()
+
+    private fun worldFeatures(rings: List<List<Pair<Double, Double>>>) = FeatureCollection.fromFeatures(
+        rings.filter { it.size >= 4 }.map { r -> Feature.fromGeometry(com.mapbox.geojson.Polygon.fromLngLats(listOf(r.map { Point.fromLngLat(it.second, it.first) }))) },
+    )
 
     /** Épingles : d'abord l'emoji (immédiat), puis la photo dès qu'elle est décodée (hors du fil principal). */
     suspend fun setPins(list: List<MapPin>) {
@@ -438,6 +449,10 @@ internal class GlobeState(private val context: Context) {
             stopSpin()
             val z = m.cameraState.zoom
             m.easeTo(cam(Point.fromLngLat(lon, lat), if (z < 9) 13.0 else null), anim(if (z < 9) 1_200 else 500))
+        }
+        override fun setCountries(rings: List<List<Pair<Double, Double>>>) {
+            world = rings
+            map?.style?.getSourceAs<GeoJsonSource>(NativeGlobe.SRC_WORLD)?.featureCollection(worldFeatures(rings))
         }
         override fun setRoute(points: List<Pair<Double, Double>>) {
             val src = map?.style?.getSourceAs<GeoJsonSource>(NativeGlobe.SRC_ROUTE) ?: return
