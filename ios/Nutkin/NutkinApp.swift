@@ -33,7 +33,7 @@ struct NutkinApp: App {
 struct RootView: View {
     @Environment(Store.self) private var store
     @Environment(Pro.self) private var pro
-    @AppStorage("theme") private var theme = "system"
+    @AppStorage("theme") private var theme = "light"
 
     var body: some View {
         Group {

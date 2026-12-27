@@ -13,6 +13,10 @@ public struct PendingShare: Codable, Sendable, Equatable {
     public var newPlaylist: Playlist?
     public var place: Place?
     public var date: Date
+    public var music: String?
+    public var transcript: String?
+    /// La légende entière, quand elle est plus longue que le titre.
+    public var caption: String?
 
     public init(url: String, text: String = "", category: String? = nil, title: String? = nil, author: String? = nil,
                 thumbnail: String? = nil, newPlaylist: Playlist? = nil, place: Place? = nil, date: Date = Date()) {

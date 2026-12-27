@@ -7,6 +7,32 @@ public struct Place: Codable, Hashable, Sendable {
     public init(name: String, lat: Double, lon: Double) { self.name = name; self.lat = lat; self.lon = lon }
 }
 
+/// Un des lieux d'une vidéo. Sans coordonnées tant qu'il n'est pas situé.
+public struct Spot: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var name: String
+    public var address: String
+    public var lat: Double?
+    public var lon: Double?
+    public var emoji: String
+    /// Ville, région ou pays (et non un lieu précis).
+    public var isArea: Bool
+    /// La ville (ou le pays, si `wide`) citée avec lui : pour le chercher au bon endroit.
+    public var near: String
+    public var nearLat: Double?
+    public var nearLon: Double?
+    public var wide: Bool
+    public init(id: String = UUID().uuidString.lowercased(), name: String, address: String = "", lat: Double? = nil, lon: Double? = nil, emoji: String = "📍",
+                isArea: Bool = false, near: String = "", nearLat: Double? = nil, nearLon: Double? = nil, wide: Bool = false) {
+        self.id = id; self.name = name; self.address = address; self.lat = lat; self.lon = lon; self.emoji = emoji
+        self.isArea = isArea; self.near = near; self.nearLat = nearLat; self.nearLon = nearLon; self.wide = wide
+    }
+    public var place: Place? {
+        guard let lat, let lon else { return nil }
+        return Place(name: name, lat: lat, lon: lon)
+    }
+}
+
 public struct Save: Codable, Identifiable, Hashable, Sendable {
     public var id: UUID
     public var url: String
@@ -27,6 +53,13 @@ public struct Save: Codable, Identifiable, Hashable, Sendable {
     public var archived: Bool
     public var lastShownAt: Date?
     public var isExample: Bool
+    /// Tous les lieux de la vidéo (le principal est aussi dans `place`).
+    public var spots: [Spot] = []
+    public var music = ""
+    /// Voir `Transcript`.
+    public var transcript = ""
+    /// Les playlists en plus de la principale, ajoutées à la main.
+    public var also: [String] = []
 
     public init(id: UUID = UUID(), url: String, platform: Platform, title: String = "", caption: String = "", author: String = "",
                 thumbnail: String? = nil, category: String = DefaultCollections.inboxID, place: Place? = nil, note: String = "",
@@ -55,6 +88,19 @@ public struct Save: Codable, Identifiable, Hashable, Sendable {
         archived = try c.decodeIfPresent(Bool.self, forKey: .archived) ?? false
         lastShownAt = try c.decodeIfPresent(Date.self, forKey: .lastShownAt)
         isExample = try c.decodeIfPresent(Bool.self, forKey: .isExample) ?? false
+        spots = try c.decodeIfPresent([Spot].self, forKey: .spots) ?? []
+        music = try c.decodeIfPresent(String.self, forKey: .music) ?? ""
+        transcript = try c.decodeIfPresent(String.self, forKey: .transcript) ?? ""
+        also = try c.decodeIfPresent([String].self, forKey: .also) ?? []
+    }
+
+    /// Sa playlist principale, ou une de celles ajoutées à la main.
+    public func isIn(_ playlist: String) -> Bool { category == playlist || also.contains(playlist) }
+
+    /// Les lieux situés, à mettre sur le globe : ceux de la vidéo, sinon le principal.
+    public var placed: [Place] {
+        let found = spots.compactMap(\.place)
+        return found.isEmpty ? place.map { [$0] } ?? [] : found
     }
 
     public var displayTitle: String { title.isEmpty ? Links.host(url) ?? url : title }
@@ -118,7 +164,7 @@ public struct Library: Codable, Sendable {
     public var hasExamples: Bool { saves.contains { $0.isExample } }
 
     public func saves(in playlist: String) -> [Save] {
-        active.filter { $0.category == playlist }.sorted { $0.createdAt > $1.createdAt }
+        active.filter { $0.isIn(playlist) }.sorted { $0.createdAt > $1.createdAt }
     }
 
     // MARK: - playlists
@@ -175,7 +221,10 @@ public struct Library: Codable, Sendable {
     /// Les trouvailles ne sont pas supprimées : elles passent dans « En vrac ».
     public mutating func deletePlaylist(_ id: String) {
         guard let p = playlists.first(where: { $0.id == id }), !p.isInbox else { return }
-        for i in saves.indices where saves[i].category == id { saves[i].category = DefaultCollections.inboxID }
+        for i in saves.indices {
+            if saves[i].category == id { saves[i].category = DefaultCollections.inboxID }
+            saves[i].also.removeAll { $0 == id }
+        }
         playlists.removeAll { $0.id == id }
         if !p.slug.isEmpty { deletedKeys.append(p.slug) }
     }
@@ -243,6 +292,15 @@ public struct Library: Codable, Sendable {
         for key in Set(list.map(\.category)) { _ = materialize(key) }
         saves.append(contentsOf: list)
         saves.sort { $0.createdAt > $1.createdAt }
+    }
+
+    /// Ranger aussi dans cette playlist (ou l'en retirer), sans la déplacer.
+    public mutating func setAlso(_ id: UUID, _ playlist: String, _ inIt: Bool) {
+        update(id) { s in
+            guard s.category != playlist else { return }
+            s.also.removeAll { $0 == playlist }
+            if inIt { s.also.append(playlist) }
+        }
     }
 
     public mutating func update(_ id: UUID, _ change: (inout Save) -> Void) {

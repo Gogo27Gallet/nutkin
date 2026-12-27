@@ -6,6 +6,13 @@ public struct Metadata: Equatable, Sendable {
     public var image: String?
     /// Le lieu indiqué par le créateur de la vidéo.
     public var place: Place?
+    /// La légende entière quand la page la donne (sinon le titre en tient lieu).
+    public var caption: String?
+    /// « Titre — artiste » ; vide pour un son original.
+    public var music = ""
+    /// Ce qui est écrit à l'écran et dit (voir `Transcript`).
+    public var transcript = ""
+    public var subtitles: String?
     public init(title: String? = nil, author: String? = nil, image: String? = nil, place: Place? = nil) {
         self.title = title; self.author = author; self.image = image; self.place = place
     }
@@ -55,9 +62,74 @@ public enum MetadataParser {
            let lat = Double("\(poi["latitude"] ?? "")"), let lon = Double("\(poi["longitude"] ?? "")") {
             place = Place(name: name, lat: lat, lon: lon)
         }
-        let m = Metadata(title: text(item["desc"]), author: text(author?["nickname"]) ?? text(author?["uniqueId"]),
+        let desc = text(item["desc"])
+        // publications en photos : leur titre est à part de la légende
+        let photoTitle = text((item["imagePost"] as? [String: Any])?["title"]).flatMap { $0 == desc ? nil : $0 }
+        let caption = [photoTitle, desc].compactMap { $0 }.joined(separator: "\n")
+        var m = Metadata(title: caption.isEmpty ? nil : caption, author: text(author?["nickname"]) ?? text(author?["uniqueId"]),
                          image: text(video?["cover"]) ?? text(video?["originCover"]) ?? photo, place: place)
+        m.caption = m.title
+        if let song = item["music"] as? [String: Any] {
+            m.music = musicName(song["title"] as? String ?? "", song["authorName"] as? String ?? "", original: song["original"] as? Bool ?? false)
+        }
+        let screen = (item["stickersOnItem"] as? [[String: Any]] ?? []).compactMap { sticker -> TimedLine? in
+            let t = (sticker["stickerText"] as? [String] ?? []).map { $0.replacingOccurrences(of: "\u{00a0}", with: " ").trimmingCharacters(in: .whitespaces) }
+                .joined(separator: " ").trimmingCharacters(in: .whitespaces)
+            return t.isEmpty ? nil : TimedLine(-1, t)
+        }
+        m.transcript = Transcript.encode(screen)
+        m.subtitles = subtitles(video)
         return m.title == nil && m.image == nil ? nil : m
+    }
+
+    /// Les sous-titres écrits par le créateur, sinon ceux reconnus dans la langue de la vidéo, sinon une traduction.
+    private static func subtitles(_ video: [String: Any]?) -> String? {
+        func rank(_ s: [String: Any]) -> Int {
+            switch s["Source"] as? String { case "LC": 0; case "ASR": 1; case "MT": 3; default: 2 }
+        }
+        return (video?["subtitleInfos"] as? [[String: Any]] ?? [])
+            .filter { ($0["Url"] as? String)?.hasPrefix("https://") == true }
+            .min { rank($0) < rank($1) }?["Url"] as? String
+    }
+
+    public static func musicName(_ title: String, _ artist: String, original: Bool) -> String {
+        let t = title.trimmingCharacters(in: .whitespaces)
+        let originals = ["original sound", "original audio", "son original", "sonido original", "suono originale", "som original", "originalton", "оригинальный", "オリジナル", "الصوت الأصلي"]
+        if original || t.isEmpty || originals.contains(where: { t.lowercased().hasPrefix($0) }) { return "" }
+        let a = artist.trimmingCharacters(in: .whitespaces)
+        return String((a.isEmpty ? t : "\(t) — \(a)").prefix(160))
+    }
+
+    private static let igContext = Rx(#""contextJSON":("[^"\\]*+(?:\\.[^"\\]*+)*+")"#)
+    private static let ytDescription = Rx(#""attributedDescription":\{"content":("[^"\\]*+(?:\\.[^"\\]*+)*+")|"shortDescription":("[^"\\]*+(?:\\.[^"\\]*+)*+")"#)
+
+    private static func unquote(_ s: String) -> String? {
+        (try? JSONSerialization.jsonObject(with: Data(s.utf8), options: [.fragmentsAllowed])) as? String
+    }
+
+    /// Page intégrable d'une publication Instagram publique : légende, auteur, image, lieu et musique, sans connexion.
+    public static func parseInstagramEmbed(_ html: String) -> Metadata? {
+        guard let quoted = igContext.find(html)?.group(1), let text = unquote(quoted),
+              let root = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
+              let media = (root["gql_data"] as? [String: Any])?["shortcode_media"] as? [String: Any] else { return nil }
+        let edges = (media["edge_media_to_caption"] as? [String: Any])?["edges"] as? [[String: Any]]
+        let caption = (edges?.first?["node"] as? [String: Any])?["text"] as? String
+        let owner = (media["owner"] as? [String: Any])?["username"] as? String
+        let image = (media["display_url"] as? String).flatMap { $0.hasPrefix("https://") ? $0 : nil }
+        var m = Metadata(title: caption.flatMap { $0.isEmpty ? nil : $0 }, author: owner, image: image)
+        m.caption = m.title
+        if let song = media["clips_music_attribution_info"] as? [String: Any] {
+            m.music = musicName(song["song_name"] as? String ?? "", song["artist_name"] as? String ?? "", original: song["uses_original_audio"] as? Bool ?? false)
+        }
+        return m.title == nil && m.image == nil ? nil : m
+    }
+
+    /// La description d'une vidéo YouTube (les adresses et recettes y sont souvent).
+    public static func parseYouTubeDescription(_ html: String) -> String? {
+        guard let match = ytDescription.find(html),
+              let text = unquote(match.group(1).isEmpty ? match.group(2) : match.group(1))?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.isEmpty else { return nil }
+        return String(text.prefix(5000))
     }
 
     /// Balises og: d'une page web.

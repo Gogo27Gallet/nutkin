@@ -21,6 +21,8 @@ final class Store {
     /// Message bref en haut de l'écran (« Rangé dans … »).
     var notice: String?
     @ObservationIgnored private var repaired: Set<UUID> = []
+    /// Lieux déjà cherchés sur la carte pendant ce lancement.
+    @ObservationIgnored private var tried: Set<String> = []
     /// La synchro du compte : prévenue après chaque modification.
     @ObservationIgnored var onLibraryChange: (() -> Void)?
     @ObservationIgnored private var applyingSync = false
@@ -167,14 +169,20 @@ final class Store {
 
     private func enrich(_ id: UUID, sort: Bool) async {
         guard let save = library.saves.first(where: { $0.id == id }) else { return }
+        var metaPlace: Place?
         if let meta = await Fetcher.metadata(for: save.url) {
+            metaPlace = meta.place
             if let image = meta.image { await RemoteImage.keep(image) }
             var lib = library
             guard var s = lib.saves.first(where: { $0.id == id }) else { return }
             if let t = meta.title, !t.isEmpty {
                 s.title = String(t.prefix(140))
-                s.caption = t
+                s.caption = meta.caption ?? t
+            } else if let c = meta.caption {
+                s.caption = c
             }
+            s.music = meta.music.isEmpty ? s.music : meta.music
+            s.transcript = meta.transcript.isEmpty ? s.transcript : meta.transcript
             s.author = meta.author ?? s.author
             s.thumbnail = meta.image ?? s.thumbnail
             s.place = meta.place ?? s.place
@@ -184,6 +192,62 @@ final class Store {
             library = lib
         }
         if sort { await assist(id) }
+        await analyze(id, poi: metaPlace)
+        if let s = library.saves.first(where: { $0.id == id }) {
+            Analytics.shared.log("save_analyzed", ["platform": .text(s.platform.rawValue), "places": .number(s.spots.count),
+                                                   "speech": .flag(!s.transcript.isEmpty), "music": .flag(!s.music.isEmpty)])
+        }
+    }
+
+    // MARK: - ce que dit la vidéo
+
+    /// Tous les lieux de la légende et des paroles. Rend le nombre ajouté.
+    private func extract(_ id: UUID, poi: Place? = nil) async -> Int {
+        guard let s = library.saves.first(where: { $0.id == id }), !s.isExample else { return 0 }
+        let text = s.caption.hasPrefix(s.title) ? s.caption : "\(s.title)\n\(s.caption)"
+        let author = s.author, transcript = s.transcript
+        let found = await Task.detached(priority: .utility) {
+            PlaceFinder.all(text, gazetteer: Shared.places, poi: poi, author: author, transcript: transcript)
+        }.value
+        var lib = library
+        let added = lib.addFound(id, found)
+        if added > 0 { library = lib }
+        return added
+    }
+
+    @discardableResult
+    private func analyze(_ id: UUID, poi: Place? = nil) async -> Int {
+        let added = await extract(id, poi: poi)
+        await locate(id)
+        return added
+    }
+
+    /// Situe sur la carte les lieux pas encore trouvés.
+    func locate(_ id: UUID) async {
+        guard let s = library.saves.first(where: { $0.id == id }), !s.isExample else { return }
+        for spot in s.spots.filter({ $0.lat == nil && !tried.contains($0.id) }).prefix(15) {
+            tried.insert(spot.id)
+            guard let at = await Geocoder.find(spot) else { continue }
+            library.locate(id, spot: spot.id, lat: at.lat, lon: at.lon, address: at.address)
+        }
+    }
+
+    /// « Analyser à nouveau » : pour les vidéos gardées avant que l'app sache lire les paroles.
+    /// Rend le nombre de lieux ajoutés, ou nil si la page n'a pas répondu.
+    func reanalyze(_ id: UUID) async -> Int? {
+        guard let save = library.saves.first(where: { $0.id == id }), let meta = await Fetcher.metadata(for: save.url) else { return nil }
+        library.update(id) { s in
+            // une légende coupée (aperçu court) est remplacée par la complète
+            if let c = meta.caption ?? meta.title, c.count > s.caption.count { s.caption = c }
+            if s.author.isEmpty { s.author = meta.author ?? "" }
+            s.thumbnail = s.thumbnail ?? meta.image
+            if !meta.music.isEmpty { s.music = meta.music }
+            if !meta.transcript.isEmpty { s.transcript = meta.transcript }
+        }
+        tried.subtract(library.saves.first(where: { $0.id == id })?.spots.map(\.id) ?? [])
+        let added = await analyze(id, poi: meta.place)
+        Analytics.shared.log("reanalyze", ["platform": .text(save.platform.rawValue), "added": .number(added)])
+        return added
     }
 
     /// Les vidéos gardées sans titre ni image (lecture ratée) sont relues, une fois par lancement.
@@ -261,9 +325,11 @@ final class Store {
         let url = Links.normalize(share.url)
         let caption = share.text.replacingOccurrences(of: share.url, with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
         var save = Save(url: url, platform: Links.platform(url), title: String((share.title ?? caption).prefix(140)),
-                        caption: share.title ?? caption, author: share.author ?? "", thumbnail: share.thumbnail,
+                        caption: share.caption ?? share.title ?? caption, author: share.author ?? "", thumbnail: share.thumbnail,
                         createdAt: share.date)
         save.place = share.place
+        save.music = share.music ?? ""
+        save.transcript = share.transcript ?? ""
         if let t = share.thumbnail { Task { await RemoteImage.keep(t) } }
         if let c = share.category {
             save.category = lib.materialize(c)
@@ -279,6 +345,8 @@ final class Store {
             Analytics.shared.log("save_added", ["platform": .text(save.platform.rawValue), "via": .text("share")])
             if share.title == nil || share.thumbnail == nil || share.category == nil {
                 Task { await enrich(id, sort: share.category == nil) }
+            } else {
+                Task { await analyze(id, poi: share.place) }
             }
             let p = playlist(save.category)
             return tr("\(p.emoji) Rangé dans \(p.name)", "\(p.emoji) Saved to \(p.name)")
@@ -303,13 +371,17 @@ final class Store {
             let meta = await Fetcher.metadata(for: item.url)
             var lib = library
             var save = Save(url: item.url, platform: item.platform, title: String((meta?.title ?? "").prefix(140)),
-                            caption: meta?.title ?? "", author: meta?.author ?? "", thumbnail: meta?.image,
+                            caption: meta?.caption ?? meta?.title ?? "", author: meta?.author ?? "", thumbnail: meta?.image,
                             createdAt: item.savedAt ?? Date())
+            save.music = meta?.music ?? ""
+            save.transcript = meta?.transcript ?? ""
             save = lib.file(save, sorter: Shared.sorter, places: Shared.places)
             // l'import a sa propre limite (100), la limite des 30 ne s'applique pas
             if case .added(let id) = lib.add(save, pro: true) {
                 added += 1
                 library = lib
+                // les lieux sont repérés tout de suite, situés à l'ouverture (la carte d'Apple limite les demandes)
+                _ = await extract(id, poi: meta?.place)
                 // ce que les mots n'ont pas su ranger : l'IA le relit
                 if save.category == DefaultCollections.inboxID { await assist(id) }
             }
@@ -321,13 +393,21 @@ final class Store {
 
     // MARK: - modifier
 
-    func toggleDone(_ id: UUID) { library.toggleDone(id) }
-    func toggleFavorite(_ id: UUID) { library.update(id) { $0.favorite.toggle() } }
+    func toggleDone(_ id: UUID) { library.toggleDone(id); Analytics.shared.log("done") }
+    func toggleFavorite(_ id: UUID) { library.update(id) { $0.favorite.toggle() }; Analytics.shared.log("favorite") }
+    func setAlso(_ id: UUID, _ playlist: String, _ on: Bool) {
+        var lib = library
+        let target = on ? lib.materialize(playlist) : playlist
+        lib.setAlso(id, target, on)
+        library = lib
+        Analytics.shared.log("also_playlist", ["on": .flag(on)])
+    }
     func update(_ id: UUID, _ change: (inout Save) -> Void) { library.update(id, change) }
-    func delete(_ id: UUID) { library.delete(id) }
+    func delete(_ id: UUID) { library.delete(id); Analytics.shared.log("delete") }
     func move(_ ids: Set<UUID>, to playlist: String) {
         var lib = library
-        for id in ids { lib.update(id) { $0.category = playlist } }
+        for id in ids { lib.update(id) { $0.category = playlist; $0.also.removeAll { $0 == playlist } } }
+        Analytics.shared.log("move_playlist", ["count": .number(ids.count)])
         library = lib
     }
     func delete(_ ids: Set<UUID>) {

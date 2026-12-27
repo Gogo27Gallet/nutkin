@@ -6,6 +6,10 @@ struct DetailView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     let id: UUID
+    @State private var cooking = false
+    @State private var picking = false
+    @State private var reading = false
+    @State private var message = ""
 
     var body: some View { screenBody.tracked("detail") }
 
@@ -19,6 +23,8 @@ struct DetailView: View {
 
     private func content(_ save: Save) -> some View {
         let p = store.playlist(save.category)
+        let lines = Transcript.parse(save.transcript)
+        let recipe = RecipeParser.parse(title: save.title, caption: save.caption, transcript: save.transcript)
         return ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Color.clear.frame(height: 360)
@@ -35,16 +41,26 @@ struct DetailView: View {
                         }
                     } label: { Label("\(p.emoji) \(p.name)", systemImage: "chevron.up.chevron.down") }
                     .buttonStyle(.glass)
-                    if let place = save.place {
-                        Button {
-                            if let u = URL(string: "http://maps.apple.com/?q=\(place.name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")&ll=\(place.lat),\(place.lon)") { openURL(u) }
-                        } label: {
-                            Label(tr("\(place.name) dans Plans", "\(place.name) in Maps"), systemImage: "mappin.and.ellipse")
+                    extraPlaylists(save)
+                    if let recipe {
+                        Button { cooking = true; Analytics.shared.log("cook") } label: {
+                            Label(tr("Cuisiner · \(recipe.ingredients.count) ingrédients, \(recipe.steps.count) étapes",
+                                     "Cook · \(recipe.ingredients.count) ingredients, \(recipe.steps.count) steps"), systemImage: "frying.pan")
+                                .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.glass)
+                        .buttonStyle(.glassProminent)
                     }
+                    if !save.music.isEmpty { music(save.music) }
+                    places(save, lines)
                     TextField(tr("Une note pour toi…", "A note to self…"), text: binding(save, \.note), axis: .vertical)
                         .padding(14).card(radius: 16)
+                    if !save.isExample && save.url.hasPrefix("http") {
+                        Button { reread(save.id) } label: {
+                            Label(reading ? tr("Lecture de la vidéo…", "Reading the video…") : tr("Analyser à nouveau la vidéo", "Read the video again"), systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(.glass).disabled(reading)
+                        if !message.isEmpty { Text(message).font(.footnote).foregroundStyle(.secondary) }
+                    }
                 }
                 .padding(.horizontal, 20)
             }
@@ -74,7 +90,7 @@ struct DetailView: View {
                     }
                     .buttonStyle(.glass)
                     if !save.isExample, let u = URL(string: save.url) {
-                        Button { openURL(u) } label: { Label(tr("Ouvrir", "Open"), systemImage: "play.fill") }
+                        Button { openURL(u); Analytics.shared.log("open_external", ["site": .text(save.platform.rawValue.lowercased())]) } label: { Label(tr("Ouvrir", "Open"), systemImage: "play.fill") }
                             .buttonStyle(.glassProminent)
                     }
                 }
@@ -83,6 +99,110 @@ struct DetailView: View {
         }
         .ownsBottom()
         .sensoryFeedback(.success, trigger: save.doneAt != nil)
+        .task {
+            Analytics.shared.log("save_opened", ["platform": .text(save.platform.rawValue)])
+            await store.locate(save.id)
+        }
+        .fullScreenCover(isPresented: $cooking) {
+            if let recipe { CookView(title: save.displayTitle, recipe: recipe, video: save.isExample ? nil : URL(string: save.url)) }
+        }
+        .sheet(isPresented: $picking) { AlsoPicker(id: save.id).presentationDetents([.medium, .large]) }
+    }
+
+    /// La même vidéo peut être à plusieurs endroits : sa playlist principale, et celles cochées ici.
+    private func extraPlaylists(_ save: Save) -> some View {
+        let extras = store.playlists.filter { save.also.contains($0.id) && $0.id != save.category }
+        return Flow(spacing: 8) {
+            ForEach(extras) { p in Chip(label: p.name, emoji: p.emoji, selected: true) { picking = true } }
+            Chip(label: extras.isEmpty ? tr("Ajouter à une autre playlist", "Add to another playlist") : tr("Modifier", "Edit"), symbol: "plus") { picking = true }
+        }
+    }
+
+    /// La musique de la vidéo, à retrouver sur Spotify.
+    private func music(_ title: String) -> some View {
+        Button {
+            let q = title.replacingOccurrences(of: "—", with: " ").addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+            if let u = URL(string: "https://open.spotify.com/search/\(q)") { openURL(u); Analytics.shared.log("open_external", ["site": .text("spotify")]) }
+        } label: {
+            HStack(spacing: 12) {
+                Text("🎵").font(.title)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("Musique", "Music")).font(.caption).foregroundStyle(.secondary)
+                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Text(tr("Écouter", "Listen")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+            }
+            .padding(14).card(radius: 16)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Tous les lieux de la vidéo, avec le moment où chacun est cité.
+    @ViewBuilder private func places(_ save: Save, _ lines: [TimedLine]) -> some View {
+        if save.spots.isEmpty {
+            if let place = save.place {
+                Button { maps(place.name, place.lat, place.lon) } label: {
+                    Label(tr("\(place.name) dans Plans", "\(place.name) in Maps"), systemImage: "mappin.and.ellipse")
+                }
+                .buttonStyle(.glass)
+            }
+        } else {
+            Text(save.spots.count == 1 ? tr("Le lieu", "The place") : tr("\(save.spots.count) lieux dans la vidéo", "\(save.spots.count) places in the video"))
+                .font(.headline)
+            ForEach(save.spots) { spot in
+                Button { maps(spot.name, spot.lat, spot.lon) } label: {
+                    HStack(spacing: 12) {
+                        Text(spot.emoji).font(.title2)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(spot.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+                            if !spot.address.isEmpty { Text(spot.address).font(.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading) }
+                            if let at = Transcript.timeOf(spot.name, in: lines) {
+                                Text("🕒 " + tr("à \(Transcript.clock(at)) dans la vidéo", "at \(Transcript.clock(at)) in the video"))
+                                    .font(.caption).foregroundStyle(Theme.accent)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: spot.lat == nil ? "magnifyingglass" : "arrow.up.right").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .padding(14).card(radius: 16)
+                }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    // le dernier reste : la synchro garderait ceux du serveur
+                    if save.spots.count > 1 {
+                    Button(tr("Retirer ce lieu", "Remove this place"), systemImage: "minus.circle", role: .destructive) {
+                        store.update(save.id) { s in
+                            s.spots.removeAll { $0.id == spot.id }
+                            if s.place == spot.place { s.place = s.spots.compactMap(\.place).first }
+                        }
+                    }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Ouvre Plans : à l'endroit trouvé, sinon sur une recherche du nom.
+    private func maps(_ name: String, _ lat: Double?, _ lon: Double?) {
+        var link = "http://maps.apple.com/?q=\(name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")"
+        if let lat, let lon { link += "&ll=\(lat),\(lon)" }
+        if let u = URL(string: link) { openURL(u); Analytics.shared.log("directions") }
+    }
+
+    private func reread(_ id: UUID) {
+        reading = true
+        message = ""
+        Task {
+            let added = await store.reanalyze(id)
+            reading = false
+            message = switch added {
+            case nil: tr("La page de la vidéo n'a pas répondu.", "The video page didn't answer.")
+            case 0?: tr("Rien de nouveau dans cette vidéo.", "Nothing new in this video.")
+            case 1?: tr("1 lieu ajouté.", "1 place added.")
+            case let n?: tr("\(n) lieux ajoutés.", "\(n) places added.")
+            }
+        }
     }
 
     private func binding(_ save: Save, _ key: WritableKeyPath<Save, String>) -> Binding<String> {
@@ -110,15 +230,15 @@ struct SearchView: View {
             .overlay { if results.isEmpty && !query.isEmpty { ContentUnavailableView.search(text: query) } }
         }
         .searchable(text: $query, prompt: tr("Un titre, un lieu, une playlist…", "A title, a place, a playlist…"))
+        .onChange(of: query) { old, new in
+            // une fois par recherche, jamais le texte tapé
+            if old.isEmpty && !new.isEmpty { Analytics.shared.log("search") }
+        }
     }
 
     private var results: [Save] {
-        let q = TextFold.fold(query)
         let all = store.library.active.sorted { $0.createdAt > $1.createdAt }
-        guard !q.isEmpty else { return all }
-        return all.filter { s in
-            TextFold.fold([s.title, s.caption, s.author, s.note, s.place?.name ?? "", store.playlist(s.category).name, s.platform.label].joined(separator: " ")).contains(q)
-        }
+        return Search.saves(query, in: store.library, from: all)
     }
 }
 

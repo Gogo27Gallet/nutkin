@@ -123,15 +123,15 @@ struct PlaylistView: View {
     }
 
     private func filtered(_ full: [Save], _ current: PlaylistTab) -> [Save] {
-        let q = TextFold.fold(query)
         let oldest: Date = days.map { Date().addingTimeInterval(-Double($0) * 86_400) } ?? .distantPast
-        return full.filter { s -> Bool in
+        let kept = full.filter { s -> Bool in
             if !current.keeps(s) { return false }
             if let platform, s.platform != platform { return false }
             if let city, s.place?.name != city { return false }
             if s.createdAt < oldest { return false }
-            return matches(s, q)
+            return true
         }
+        return Search.saves(query, in: store.library, from: kept)
     }
 
     private var dateLabel: String {
@@ -145,10 +145,6 @@ struct PlaylistView: View {
 
     private var title: String { playlist?.name ?? tr("Toutes mes trouvailles", "All my finds") }
     private var emojiText: String { playlist?.emoji ?? "🔖" }
-
-    private func matches(_ s: Save, _ q: String) -> Bool {
-        q.isEmpty || TextFold.fold([s.title, s.caption, s.note, s.author, s.place?.name ?? ""].joined(separator: " ")).contains(q)
-    }
 
     private func header(_ full: [Save]) -> some View {
         let places = Set(full.compactMap { $0.place?.name })

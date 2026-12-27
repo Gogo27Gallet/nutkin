@@ -177,6 +177,7 @@ struct OnboardingView: View {
             if !name.trimmingCharacters(in: .whitespaces).isEmpty {
                 Text(tr("Enchanté, \(name.trimmingCharacters(in: .whitespaces)).", "Nice to meet you, \(name.trimmingCharacters(in: .whitespaces)).")).font(.headline)
             }
+            ThemeChoice()
         }
     }
 
@@ -484,5 +485,48 @@ private struct SetupPage: View {
             PrimaryButton(tr("Continuer", "Continue"), action: next).padding(.horizontal, -20)
         }
         .task { store.start(goals: goals, custom: own.map { ($0.emoji, $0.name) }) }
+    }
+}
+
+/// Clair ou sombre, choisi dès le début (blanc par défaut).
+struct ThemeChoice: View {
+    @AppStorage("theme") private var theme = "light"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(tr("Tu préfères", "You prefer")).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                card(false)
+                card(true)
+            }
+        }
+        .sensoryFeedback(.selection, trigger: theme)
+    }
+
+    private func card(_ dark: Bool) -> some View {
+        let on = theme == (dark ? "dark" : "light")
+        let paper = dark ? Color.black : Color.white
+        let block = dark ? Color(red: 0.11, green: 0.11, blue: 0.12) : Color(red: 0.956, green: 0.956, blue: 0.96)
+        let ink = dark ? Color.white : Color.black
+        return Button {
+            withAnimation(.smooth) { theme = dark ? "dark" : "light" }
+            Analytics.shared.log("theme", ["mode": .text(theme)])
+        } label: {
+            VStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 7) {
+                    Capsule().fill(ink).frame(width: 52, height: 7)
+                    RoundedRectangle(cornerRadius: 8).fill(block).frame(height: 30)
+                    RoundedRectangle(cornerRadius: 8).fill(block).frame(height: 30)
+                }
+                .padding(12)
+                .background(paper, in: .rect(cornerRadius: 16))
+                .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(on ? Theme.accent : Theme.line, lineWidth: on ? 3 : 1) }
+                Label(dark ? tr("Sombre", "Dark") : tr("Clair", "Light"), systemImage: on ? "checkmark.circle.fill" : "circle")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(on ? Theme.accent : Color.secondary)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

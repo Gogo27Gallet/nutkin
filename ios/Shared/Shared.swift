@@ -95,7 +95,7 @@ enum Fetcher {
     private static let agent = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
 
     private static let desktop = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
-    private static let preview = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
+    private static let robot = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
 
     private static func get(_ u: URL, agent: String = Fetcher.agent) async -> (Data, URL)? {
         var r = URLRequest(url: u, timeoutInterval: 8)
@@ -123,15 +123,45 @@ enum Fetcher {
             full = Links.normalize(final.absoluteString)
         }
         if let m = await oembed(full) { return m }
-        guard let (d, _) = await get(u, agent: preview) else { return nil }
+        guard let (d, _) = await get(u, agent: robot) else { return nil }
         let m = MetadataParser.parseHTML(html(d))
         return m.title == nil && m.image == nil ? nil : m
+    }
+
+    private static let instagramCode = #"instagram\.com/(?:[^/?#]+/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)"#
+
+    private static func instagram(_ url: String) async -> Metadata? {
+        guard let r = url.range(of: instagramCode, options: .regularExpression),
+              let code = url[r].split(separator: "/").last,
+              let u = URL(string: "https://www.instagram.com/p/\(code)/embed/captioned/"),
+              // avec un nom de navigateur complet, Instagram sert une page vide de ces données
+              let (d, _) = await get(u, agent: "Mozilla/5.0") else { return nil }
+        return MetadataParser.parseInstagramEmbed(html(d))
+    }
+
+    /// Ce que la page ne donne pas d'un coup : les sous-titres TikTok, la description YouTube.
+    private static func complete(_ found: Metadata, _ url: String) async -> Metadata {
+        var m = found
+        if let s = m.subtitles, let u = URL(string: s), let (d, _) = await get(u) {
+            let spoken = Transcript.fromSubtitles(String(decoding: d.prefix(300_000), as: UTF8.self))
+            m.transcript = Transcript.encode(Transcript.parse(m.transcript) + spoken)
+        } else if Links.platform(url) == .youtube, let u = URL(string: url), let (d, _) = await get(u, agent: desktop),
+                  let description = MetadataParser.parseYouTubeDescription(html(d)) {
+            m.caption = [m.title, description].compactMap { $0 }.joined(separator: "\n")
+        }
+        return m
     }
 
     /// L'aperçu officiel (oEmbed) sinon les balises de la page. Jamais d'erreur : au pire, rien.
     static func metadata(for url: String) async -> Metadata? {
         if url.hasPrefix(Demo.prefix) { return nil }
+        guard let m = await preview(for: url) else { return nil }
+        return await complete(m, url)
+    }
+
+    private static func preview(for url: String) async -> Metadata? {
         if Links.platform(url) == .tiktok { return await tiktok(url) }
+        if Links.platform(url) == .instagram, let m = await instagram(url) { return m }
         if let m = await oembed(url) { return m }
         guard let u = URL(string: url), let (d, final) = await get(u) else { return nil }
         if final.absoluteString != url, let m = await oembed(Links.normalize(final.absoluteString)) { return m }

@@ -10,14 +10,16 @@ struct GlobeView: View {
     @State private var distance: Double = 30_000_000
     @State private var filter: String?
     @State private var focused: UUID?
+    /// L'épingle touchée : une vidéo à plusieurs lieux en a plusieurs.
+    @State private var touched: MapCluster.Group?
     @Namespace private var zoom
 
     private var placed: [Save] {
-        store.library.active.filter { $0.place != nil && (filter == nil || $0.category == filter) }
+        store.library.active.filter { s in !s.placed.isEmpty && (filter.map(s.isIn) ?? true) }
     }
 
     private var usedCategories: [String] {
-        let used = Set(store.library.active.filter { $0.place != nil }.map(\.category))
+        let used = Set(store.library.active.filter { !$0.placed.isEmpty }.flatMap { [$0.category] + $0.also })
         return store.playlists.map(\.id).filter(used.contains)
     }
 
@@ -36,7 +38,7 @@ struct GlobeView: View {
                 DetailView(id: id).navigationTransition(.zoom(sourceID: id, in: zoom))
             }
             .overlay {
-                if store.library.active.allSatisfy({ $0.place == nil }) {
+                if store.library.active.allSatisfy({ $0.placed.isEmpty }) {
                     VStack(spacing: 10) {
                         Text(tr("Aucun lieu pour l'instant", "No places yet")).font(.headline)
                         Button(tr("Voir avec des exemples", "Try with examples")) { store.addDemoLibrary() }.buttonStyle(.glassProminent)
@@ -108,8 +110,10 @@ struct GlobeView: View {
         }
         .padding(.bottom, 8)
         .onChange(of: focused) { _, id in
-            guard let id, let place = placed.first(where: { $0.id == id })?.place else { return }
-            fly(place.lat, place.lon, distance: 6_000, pitch: 45)
+            defer { touched = nil }
+            guard let id, let save = placed.first(where: { $0.id == id }) else { return }
+            if let t = touched, t.saves.first?.id == id { fly(t.lat, t.lon, distance: 6_000, pitch: 45) }
+            else if let place = save.place ?? save.placed.first { fly(place.lat, place.lon, distance: 6_000, pitch: 45) }
         }
     }
 
@@ -121,8 +125,10 @@ struct GlobeView: View {
     }
 
     private func tap(_ group: MapCluster.Group) {
+        Analytics.shared.log("map_pin")
         if group.saves.count == 1 {
-            withAnimation(.smooth) { focused = group.saves[0].id }
+            if focused == group.saves[0].id { fly(group.lat, group.lon, distance: 6_000, pitch: 45) }
+            else { touched = group; withAnimation(.smooth) { focused = group.saves[0].id } }
         } else {
             fly(group.lat, group.lon, distance: max(distance / 5, 3_000))
         }
@@ -134,7 +140,7 @@ struct GlobeView: View {
 
     /// Cadre tous les lieux : de près s'ils sont voisins, sinon le globe entier tourné vers eux.
     private func showAll() {
-        let points = placed.compactMap(\.place)
+        let points = placed.flatMap(\.placed)
         guard !points.isEmpty else { return fly(30, 8, distance: 30_000_000) }
         let lats = points.map(\.lat), lons = points.map(\.lon)
         let span = max(lats.max()! - lats.min()!, lons.max()! - lons.min()!)
@@ -153,7 +159,7 @@ struct PlaceCard: View {
             Thumb(save: save, emoji: p.emoji, tint: p.hex).frame(width: 72, height: 84).clipShape(.rect(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 4) {
                 Text(save.displayTitle).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
-                Label(save.place?.name ?? "", systemImage: "mappin").font(.caption).foregroundStyle(Theme.accent)
+                Label((save.place?.name ?? save.placed.first?.name ?? "") + (save.spots.count > 1 ? " +\(save.spots.count - 1)" : ""), systemImage: "mappin").font(.caption).foregroundStyle(Theme.accent)
                 Text("\(p.emoji) \(p.name)").font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)

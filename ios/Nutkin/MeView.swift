@@ -13,7 +13,7 @@ struct MeView: View {
     @State private var enteringCode = false
     @State private var draftCode = ""
     @AppStorage("devMode") private var devMode = false
-    @AppStorage("theme") private var theme = "system"
+    @AppStorage("theme") private var theme = "light"
     @AppStorage("checklistDismissed") private var checklistDismissed = false
     @AppStorage("importHidden") private var importHidden = false
     @AppStorage("rediscovered") private var rediscovered = ""
@@ -118,6 +118,7 @@ struct MeView: View {
                 Text(tr("Sombre", "Dark")).tag("dark")
             }
             .pickerStyle(.segmented)
+            .onChange(of: theme) { _, t in Analytics.shared.log("theme", ["mode": .text(t)]) }
         }
         Section(tr("Langue", "Language")) {
             Picker(tr("Langue", "Language"), selection: Binding(get: { store.language ?? "" }, set: { store.language = $0.isEmpty ? nil : $0 })) {

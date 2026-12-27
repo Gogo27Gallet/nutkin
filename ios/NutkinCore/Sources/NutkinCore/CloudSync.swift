@@ -119,13 +119,17 @@ public struct RemoteSave: SyncRow {
     public var favorite: Bool
     public var done: Bool
     public var places: JSONValue
+    public var music = ""
+    public var transcript = ""
+    /// Les playlists en plus : leurs identifiants, séparés par des virgules.
+    public var also = ""
     public var createdAt: Int64
     public var updatedAt: Int64
     public var syncedAt: Int64
     public var deletedAt: Int64?
 
     enum CodingKeys: String, CodingKey {
-        case uid, url, platform, title, caption, author, note, lat, lon, favorite, done, places
+        case uid, url, platform, title, caption, author, note, lat, lon, favorite, done, places, music, transcript, also
         case userID = "user_id", thumbnailURL = "thumbnail_url", collectionUID = "collection_uid", placeName = "place_name"
         case placeAddress = "place_address", metaStatus = "meta_status", createdAt = "created_at", updatedAt = "updated_at"
         case syncedAt = "synced_at", deletedAt = "deleted_at"
@@ -163,6 +167,9 @@ public struct RemoteSave: SyncRow {
         favorite = try c.decodeIfPresent(Bool.self, forKey: .favorite) ?? false
         done = try c.decodeIfPresent(Bool.self, forKey: .done) ?? false
         places = try c.decodeIfPresent(JSONValue.self, forKey: .places) ?? .array([])
+        music = try c.decodeIfPresent(String.self, forKey: .music) ?? ""
+        transcript = try c.decodeIfPresent(String.self, forKey: .transcript) ?? ""
+        also = try c.decodeIfPresent(String.self, forKey: .also) ?? ""
         createdAt = try c.decodeIfPresent(Int64.self, forKey: .createdAt) ?? 0
         updatedAt = try c.decodeIfPresent(Int64.self, forKey: .updatedAt) ?? 0
         syncedAt = try c.decodeIfPresent(Int64.self, forKey: .syncedAt) ?? 0
@@ -179,6 +186,7 @@ public struct RemoteSave: SyncRow {
         try c.encode(placeAddress, forKey: .placeAddress); try c.encode(lat, forKey: .lat); try c.encode(lon, forKey: .lon)
         try c.encode(metaStatus, forKey: .metaStatus); try c.encode(favorite, forKey: .favorite); try c.encode(done, forKey: .done)
         try c.encode(places, forKey: .places); try c.encode(createdAt, forKey: .createdAt)
+        try c.encode(music, forKey: .music); try c.encode(transcript, forKey: .transcript); try c.encode(also, forKey: .also)
         try c.encode(updatedAt, forKey: .updatedAt); try c.encode(syncedAt, forKey: .syncedAt)
         try c.encode(deletedAt, forKey: .deletedAt)
     }
@@ -393,6 +401,49 @@ public enum CloudSync {
 
     // MARK: - trouvailles
 
+    private static func uids(_ list: String?) -> [String] { (list ?? "").split(separator: ",").map(String.init) }
+
+    // MARK: - les lieux, au format d'Android (RemotePlace)
+
+    private static func number(_ v: Double?) -> JSONValue {
+        guard let v else { return .null }
+        // comme relu après écriture : 41.0 redevient 41
+        return v == v.rounded() ? .int(Int64(v)) : .double(v)
+    }
+
+    private static func spots(from places: JSONValue) -> [Spot] {
+        guard case .array(let list) = places else { return [] }
+        return list.compactMap { entry in
+            guard case .object(let o) = entry else { return nil }
+            func text(_ k: String) -> String { if case .string(let v)? = o[k] { v } else { "" } }
+            func real(_ k: String) -> Double? {
+                switch o[k] { case .double(let v)?: v; case .int(let v)?: Double(v); default: nil }
+            }
+            if text("name").isEmpty { return nil }
+            return Spot(id: text("uid").isEmpty ? UUID().uuidString.lowercased() : text("uid"), name: text("name"), address: text("address"),
+                        lat: real("lat"), lon: real("lon"), emoji: text("emoji").isEmpty ? "📍" : text("emoji"),
+                        isArea: text("kind") == "AREA", near: text("context"))
+        }
+    }
+
+    private static func json(of spots: [Spot], over base: JSONValue?) -> JSONValue {
+        var old: [String: [String: JSONValue]] = [:]
+        if case .array(let list)? = base {
+            for case .object(let o) in list { if case .string(let uid)? = o["uid"] { old[uid] = o } }
+        }
+        return .array(spots.enumerated().map { i, s in
+            // inchangé ici : on renvoie la ligne telle quelle
+            if let o = old[s.id], let before = self.spots(from: .array([.object(o)])).first,
+               (before.name, before.address, before.lat, before.lon, before.emoji) == (s.name, s.address, s.lat, s.lon, s.emoji) { return .object(o) }
+            var o = old[s.id] ?? ["category": .string("OTHER"), "kind": .string(s.isArea ? "AREA" : "VENUE"), "context": .string(s.near), "source": .string("LIST"),
+                                  "confidence": .int(1), "position": .int(Int64(i))]
+            o["uid"] = .string(s.id); o["name"] = .string(s.name); o["address"] = .string(s.address)
+            o["lat"] = number(s.lat); o["lon"] = number(s.lon); o["emoji"] = .string(s.emoji)
+            if old[s.id] == nil { o["enrich_status"] = .string(s.lat == nil ? "PENDING" : "DONE") }
+            return .object(o)
+        })
+    }
+
     private static func remote(_ s: Save, uid: String, base: RemoteSave?, state: SyncState, lib: Library) -> RemoteSave {
         let category = lib.playlist(s.category)
         var collection = known(state.collections, category.id) ?? defaultUID(category)
@@ -410,6 +461,13 @@ public enum CloudSync {
         } else if let base, base.lat == nil || base.lon == nil {
             row.placeName = base.placeName; row.placeAddress = base.placeAddress; row.places = base.places
         }
+        if !s.spots.isEmpty { row.places = json(of: s.spots, over: base?.places) }
+        row.music = s.music.isEmpty ? base?.music ?? "" : s.music
+        row.transcript = s.transcript.isEmpty ? base?.transcript ?? "" : s.transcript
+        // les playlists « en plus », et celles pas encore arrivées ici (on ne les perd pas)
+        let unknown = uids(base?.also).filter { state.collections[$0] == nil && !lib.playlists.map(\.id).contains(localID($0)) }
+        let mine = s.also.map { id in known(state.collections, id) ?? defaultUID(lib.playlist(id)) }
+        row.also = (unknown + mine).joined(separator: ",")
         row.metaStatus = base?.metaStatus == "DONE" || !s.title.isEmpty || row.thumbnailURL != nil ? "DONE" : "PENDING"
         return row
     }
@@ -429,6 +487,15 @@ public enum CloudSync {
         s.category = category
         if let lat = r.lat, let lon = r.lon, !r.placeName.isEmpty { s.place = Place(name: r.placeName, lat: lat, lon: lon) }
         else { s.place = nil }
+        s.spots = spots(from: r.places)
+        if !r.music.isEmpty { s.music = r.music }
+        if !r.transcript.isEmpty { s.transcript = r.transcript }
+        s.also = uids(r.also).compactMap { uid in
+            let local = st.collections[uid]?.local ?? localID(uid)
+            if local == category { return nil }
+            if lib.playlists.contains(where: { $0.id == local }) { return local }
+            return DefaultCollections.def(local) != nil && !lib.deletedKeys.contains(local) ? lib.materialize(local) : nil
+        }
         if r.createdAt > 0 { s.createdAt = date(r.createdAt) }
         s.favorite = r.favorite
         if !r.done { s.doneAt = nil } else if s.doneAt == nil { s.doneAt = date(r.updatedAt) }
@@ -473,6 +540,10 @@ public enum CloudSync {
             s.favorite = s.favorite || mine.favorite
             s.doneAt = s.doneAt ?? mine.doneAt
             if s.place == nil { s.place = mine.place }
+            if s.spots.isEmpty { s.spots = mine.spots }
+            if s.music.isEmpty { s.music = mine.music }
+            if s.transcript.isEmpty { s.transcript = mine.transcript }
+            if s.also.isEmpty { s.also = mine.also }
             if s.title.isEmpty { s.title = mine.title; s.caption = mine.caption; s.author = mine.author }
         }
         if let i = lib.saves.firstIndex(where: { $0.id == uuid }) { lib.saves[i] = s }

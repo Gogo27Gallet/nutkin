@@ -169,6 +169,32 @@ final class CloudSyncTests: XCTestCase {
         XCTAssertEqual(after.createdAt, 1_700_000_000_000)
     }
 
+    func testPlacesMusicAndExtraPlaylistsTravel() {
+        let server = FakeServer()
+        var a = Device(["cuisine", "tables"]), b = Device()
+        var s = save("https://t/9", "Rome")
+        s.music = "Espresso — Sabrina Carpenter"
+        s.transcript = "0|head to Da Enzo"
+        s.spots = [Spot(name: "Da Enzo", lat: 41.0, lon: 12.5), Spot(name: "Bonci")]
+        a.lib.add(s, pro: true)
+        a.lib.setAlso(s.id, "tables", true)
+        a.sync(server)
+        b.sync(server)
+        XCTAssertEqual(b.lib.saves[0].spots.map(\.name), ["Da Enzo", "Bonci"])
+        XCTAssertEqual(b.lib.saves[0].music, s.music)
+        XCTAssertEqual(b.lib.saves[0].transcript, s.transcript)
+        XCTAssertEqual(b.lib.saves[0].also, ["tables"])
+        XCTAssertTrue(a.isQuiet(server))
+        XCTAssertTrue(b.isQuiet(server))
+        b.lib.setAlso(b.lib.saves[0].id, "tables", false)
+        b.lib.update(b.lib.saves[0].id) { $0.spots.removeLast() }
+        b.sync(server)
+        a.sync(server)
+        XCTAssertEqual(a.lib.saves[0].also, [])
+        XCTAssertEqual(a.lib.saves[0].spots.map(\.name), ["Da Enzo"])
+        XCTAssertTrue(a.isQuiet(server))
+    }
+
     func testALinkSentFromTheComputerAsksForItsPreview() {
         let server = FakeServer()
         server.saves["x"] = RemoteSave(uid: "0f8a7c1e-2222-4333-8444-955555555555", url: "https://site/page", metaStatus: "PENDING",
