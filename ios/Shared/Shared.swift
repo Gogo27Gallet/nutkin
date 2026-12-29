@@ -69,6 +69,9 @@ enum Shared {
     /// Clé ajoutée à l'application au moment de la fabriquer (jamais dans le dépôt).
     static let builtInKey = Veil.reveal(text("index", "dat"))
 
+    /// Clé PUBLIQUE d'envoi PostHog, ajoutée de même. Vide : aucune mesure ne quitte le téléphone.
+    static let statsKey = Veil.reveal(text("stats", "dat"))
+
     /// La clé OpenRouter : celle collée dans « Moi », sinon celle de l'application.
     static var aiKey: String {
         get {

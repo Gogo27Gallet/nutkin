@@ -82,7 +82,7 @@ final class Analytics {
     }
 
     func flush() {
-        guard consent == true, !Telemetry.projectKey.isEmpty, !queue.isEmpty, let url = URL(string: Telemetry.endpoint) else { return }
+        guard consent == true, !Shared.statsKey.isEmpty, !queue.isEmpty, let url = URL(string: Telemetry.endpoint) else { return }
         let batch = queue
         queue = []
         var common: [String: TelemetryEvent.Value] = [
@@ -93,7 +93,7 @@ final class Analytics {
         ]
         if !ref.isEmpty { common["ref"] = .text(ref) }
         if !source.isEmpty { common["source"] = .text(source) }
-        guard let body = Telemetry.body(key: Telemetry.projectKey, id: id, events: batch, common: common) else { return }
+        guard let body = Telemetry.body(key: Shared.statsKey, id: id, events: batch, common: common) else { return }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

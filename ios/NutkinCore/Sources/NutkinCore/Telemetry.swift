@@ -12,8 +12,6 @@ public struct TelemetryEvent: Sendable {
 }
 
 public enum Telemetry {
-    /// Clé PUBLIQUE d'envoi PostHog (« phc_… »). Vide : aucune mesure ne quitte le téléphone.
-    public static let projectKey = ""
     public static let endpoint = "https://eu.i.posthog.com/batch/"
     public static let maxQueue = 500
 

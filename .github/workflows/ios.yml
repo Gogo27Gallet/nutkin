@@ -57,6 +57,7 @@ jobs:
       - name: Compiler pour iPhone et fabriquer le .ipa non signé
         env:
           AI_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          STATS_KEY: ${{ secrets.POSTHOG_KEY }}
         run: |
           set -o pipefail
           mkdir -p out
@@ -68,6 +69,7 @@ jobs:
           if [ -n "$AI_KEY" ]; then
             for d in "$APP" "$APP/PlugIns/ShareExtension.appex"; do printf %s "$AI_KEY" | python3 ios/veil.py "$d/index.dat"; done
           fi
+          if [ -n "$STATS_KEY" ]; then printf %s "$STATS_KEY" | python3 ios/veil.py "$APP/stats.dat"; fi
           # signature locale avec les droits (groupe d'apps) : l'outil d'installation les retrouve et les reprend
           codesign -f -s - --entitlements ios/ShareExtension/ShareExtension.entitlements "$APP/PlugIns/ShareExtension.appex"
           codesign -f -s - --entitlements ios/Nutkin/Nutkin.entitlements "$APP"
